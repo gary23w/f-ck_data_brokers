@@ -3,6 +3,7 @@
 Everything runs in a temporary folder with made-up people and brokers. Nothing is sent and nothing is downloaded.
 """
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import re
 import ssl
 import subprocess
 import tempfile
+import threading
 import unittest
 import urllib.parse
 from pathlib import Path
@@ -46,8 +48,9 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         os.environ['FDB_HOME'] = self.folder.name
-        for key in ('FDB_SMTP_HOST', 'FDB_SMTP_PASS', 'FDB_SMTP_USER', 'FDB_SMTP_PORT', 'FDB_SMTP_SSL'):
+        for key in ('FDB_SMTP_HOST', 'FDB_SMTP_PASS', 'FDB_SMTP_USER', 'FDB_SMTP_PORT', 'FDB_SMTP_SSL', 'FDB_IMAP_HOST', 'FDB_IMAP_PORT'):
             os.environ.pop(key, None)
+        os.environ['FDB_NO_KEYCHAIN'] = '1'  # the tests never touch the real Keychain
         self.state = fdb.load()
         # The tests build their own lists; the platform file shipped with the tool is used only by the tests that say so.
         self.platforms, fdb.APPS_LIST = fdb.APPS_LIST, Path(self.folder.name, 'no-platforms.json')
@@ -301,10 +304,13 @@ class Case(unittest.TestCase):
         box = {b'1': mail('Privacy Team <noreply@' + domain + '>', 'Re: ' + request['subject'], '<p>Your information <b>has&nbsp;been deleted</b>. We&#39;re done.</p>', '<one@example.com>', True),
                b'2': mail('helper@somewhere-else.example', 'Re: ' + request['subject'], 'Please send a copy of your passport.', '<two@example.com>'),
                b'3': mail(self.state['profile']['email'], request['subject'], 'my own letter', '<three@example.com>'),
-               b'4': None}  # a match whose body never comes back
+               b'4': None,  # a match whose body never comes back
+               b'5': mail('Support <help@mail.' + domain + '>', 'Ticket #4411 opened', 'We have received your request and will respond within 45 days.', '<five@example.com>'),  # their helpdesk dropped the reference
+               b'6': mail('news@shop.example', 'Our new privacy policy', 'We updated it.', '<six@example.com>'),
+               b'7': mail('friend@example.org', 'Lunch?', 'Tomorrow?', '<seven@example.com>')}
 
         class Mailbox:
-            def __init__(self, host, ssl_context=None):
+            def __init__(self, host, port=993, ssl_context=None):
                 calls.append(('connect', host, ssl_context is not None))
 
             def __enter__(self):
@@ -320,15 +326,26 @@ class Case(unittest.TestCase):
 
             def select(self, folder, readonly=False):
                 calls.append(('select', folder, readonly))
+                return 'OK', [str(len(box)).encode()]
 
-            def search(self, charset, key, value):
-                calls.append(('search', key, value))
-                return 'OK', [b' '.join(sorted(box)) if value == '"' + ref + '"' else b'']
+            def search(self, charset, *keys):
+                calls.append(('search',) + keys)
+                keys = [k for k in keys if k != 'OR']
+                if keys[0] == 'SINCE':
+                    keys = keys[2:]
+                pairs = list(zip(keys[::2], [k.strip('"').lower() for k in keys[1::2]]))
+                hits = [n for n, raw in sorted(box.items()) if not pairs or any(value in str(fdb.email.message_from_bytes(raw or b'Subject: ' + request['subject'].encode())[key] or '').lower() for key, value in pairs)]
+                return 'OK', [b' '.join(hits)]
 
             def fetch(self, number, what):
                 calls.append(('fetch', what))
+                raw = box[number]
+                if raw and 'HEADER' in what:
+                    raw = raw.split(b'\n\n')[0]
+                elif not raw and 'HEADER' in what:  # its headers come back, its body never does
+                    raw = b'From: x@' + domain.encode() + b'\nSubject: ' + request['subject'].encode() + b'\nMessage-ID: <four@example.com>'
                 # Servers may slip another message's flag change in first, or send no body at all (issue #21).
-                return 'OK', [b'9 (FLAGS (\\Seen))', (b'x', box[number]), b')'] if box[number] else [number + b' (BODY[] NIL)']
+                return 'OK', [b'9 (FLAGS (\\Seen))', (b'x', raw), b')'] if raw else [number + b' (BODY[] NIL)']
 
         with self.assertRaises(fdb.Oops, msg='a provider it does not know is said so, not guessed'):
             fdb.inbox(self.state, 'app-password-for-test', Mailbox)
@@ -337,18 +354,35 @@ class Case(unittest.TestCase):
         self.addCleanup(os.environ.pop, 'FDB_IMAP_HOST', None)
         with self.assertRaises(fdb.Oops):
             fdb.inbox(self.state, 'wrong', Mailbox)
-        found = fdb.inbox(self.state, 'app-password-for-test', Mailbox)
-        self.assertEqual([item['kind'] for item in found], ['done', 'stranger'])
+        counts = {}
+        found = fdb.inbox(self.state, 'app-password-for-test', Mailbox, counts)
+        self.assertEqual([item['kind'] for item in found], ['done', 'stranger', 'received'])
+        self.assertIn('sender\'s domain', found[2]['meaning'], 'a reply without its reference is tied to the request by the broker\'s domain, and says so')
+        # It says what it saw: the page shows these while it looks.
+        self.assertEqual({k: counts[k] for k in ('in_inbox', 'looked', 'privacy', 'by_ref', 'by_domain', 'new', 'strangers', 'yours', 'by_sender', 'unmatched')},
+                         {'in_inbox': 7, 'looked': 6, 'privacy': 5, 'by_ref': 3, 'by_domain': 1, 'new': 2, 'strangers': 1, 'yours': 1, 'by_sender': 0, 'unmatched': 1})
+        self.assertEqual([(o['subject'], o['broker'], o['ref']) for o in counts['others']],
+                         [('Our new privacy policy', '', '')], 'mail it could not tie to a reply is listed, and changes nothing')
+        self.assertTrue(all(str(n) in str(fdb.inbox_words(counts)) for n in (7, 6, 5)))
         self.assertEqual(request['state'], 'done', 'the reply from the broker\'s own domain was acted on; the stranger\'s was not')
         self.assertIn('somewhere-else.example', found[1]['meaning'])
-        # It only looks: the folder is opened read-only, messages are peeked at, and only its own references are searched for.
+        # It only looks: the folder is opened read-only, messages are peeked at, and only mail about its own requests is searched for.
         self.assertIn(('select', 'INBOX', True), calls)
-        self.assertEqual({call[1] for call in calls if call[0] == 'fetch'}, {'(BODY.PEEK[])'})
-        self.assertEqual({call[2] for call in calls if call[0] == 'search'}, {'"' + ref + '"'}, 'a letter that was never sent is not searched for')
+        self.assertTrue(all('PEEK' in call[1] for call in calls if call[0] == 'fetch'))
+        self.assertIn(('search', 'SINCE', fdb.time.strftime('%d-%b-%Y', fdb.time.localtime(request['sent_at'] - fdb.DAY)), 'SUBJECT', '"' + ref + '"'), calls, 'from the day before the first letter')
+        self.assertTrue(all(call[1] == 'SINCE' for call in calls if call[0] == 'search'), 'every search keeps to the start day')
+        self.assertEqual(counts['in_range'], 7)
+        self.assertNotIn(b'7', [call for call in calls if call[0] == 'fetch'], 'mail about nothing of yours is never opened')
+        self.assertEqual(sum(1 for call in calls if call[0] == 'fetch' and call[1] == '(BODY.PEEK[])'), 4, 'only mail tied to a request is read in full')
         self.assertTrue(all(call[2] for call in calls if call[0] == 'connect'))
         self.assertNotIn(draft['ref'], str(calls))
-        # A second look reads nothing twice.
-        self.assertEqual(fdb.inbox(self.state, 'app-password-for-test', Mailbox), [])
+        # A second look reads nothing twice, and mail from the broker after its request closed is listed, not acted on.
+        box[b'8'] = mail('help@' + domain, 'Following up', 'Anything else?', '<eight@example.com>')
+        counts = {}
+        self.assertEqual(fdb.inbox(self.state, 'app-password-for-test', Mailbox, counts), [])
+        self.assertEqual((counts['already'], counts['by_sender']), (3, 1))
+        self.assertEqual([(o['subject'], o['why']) for o in counts['others']][0], ('Following up', 'its request is closed, or was sent after this came'))
+        self.assertEqual(request['state'], 'done')
         self.assertNotIn('app-password-for-test', json.dumps(self.state))
 
     def test_form_sheets_can_be_kept_to_brokers_the_person_names(self):
@@ -519,8 +553,11 @@ class Case(unittest.TestCase):
         seen = {'messages': [], 'tls': None, 'login': None, 'host': None, 'implicit': False}
 
         class Server:
-            def __init__(self, host, port, local_hostname=None, timeout=None):
-                seen['host'], seen['hello'] = (host, port), local_hostname
+            def __init__(self, host, port, local_hostname=None, timeout=None, context=None):
+                seen['host'], seen['hello'], seen['ssl'] = (host, port), local_hostname, context
+
+            def close(self):
+                pass
 
             def __enter__(self):
                 return self
@@ -543,8 +580,8 @@ class Case(unittest.TestCase):
 
         class Implicit(Server):  # SMTPS: encrypted from the first byte, so the server offers no STARTTLS
             def __init__(self, host, port, local_hostname=None, timeout=None, context=None):
-                super().__init__(host, port, local_hostname, timeout)
-                seen['tls'], seen['implicit'] = context, True
+                super().__init__(host, port, local_hostname, timeout, context)
+                seen['implicit'] = True
 
             def starttls(self, context=None):
                 raise fdb.smtplib.SMTPNotSupportedError('STARTTLS extension not supported by server.')
@@ -562,8 +599,8 @@ class Case(unittest.TestCase):
                 fdb.send_all(self.state, 1, 'app-password-for-test')
             self.assertEqual(seen['host'], ('mail.example.org', port))
             self.assertTrue(seen['implicit'])
-            self.assertEqual(seen['tls'].verify_mode, ssl.CERT_REQUIRED, 'the server is checked before the password is given')
-            self.assertTrue(seen['tls'].check_hostname)
+            self.assertEqual(seen['ssl'].verify_mode, ssl.CERT_REQUIRED, 'the server is checked before the password is given')
+            self.assertTrue(seen['ssl'].check_hostname)
             self.assertEqual(seen['login'], ('avery@example.org', 'app-password-for-test'))
             self.assertEqual(len(seen['messages']), 1)
 
@@ -591,6 +628,31 @@ class Case(unittest.TestCase):
         self.assertNotIn('app-password-for-test', Path(self.folder.name, 'state.json').read_text(encoding='utf-8'), 'the password is never saved')
         with server, no_wait:
             self.assertEqual(fdb.send_all(self.state), [], 'nothing is sent twice')
+
+    def test_the_apple_account_sends_from_itself_through_icloud(self):
+        fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', 'Sampleville', 'CA', 'USA', 'california')
+        fdb.import_registry(self.state, REGISTRY)
+        answers = iter(['avery@avery-exampleton.example'])
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait, mock.patch('builtins.input', lambda prompt='': next(answers)), \
+                mock.patch.object(fdb.getpass, 'getpass', lambda prompt='': 'abcd-efgh-ijkl-mnop'), contextlib.redirect_stdout(io.StringIO()):
+            fdb.do_apple(self.state)
+            fdb.prepare(self.state, 2)
+            fdb.send_all(self.state, 20, 'abcd-efgh-ijkl-mnop')
+        self.assertEqual(seen['host'], ('smtp.mail.me.com', 587), 'iCloud is used even for an address on its own domain')
+        self.assertEqual(seen['login'], ('avery@avery-exampleton.example', 'abcd-efgh-ijkl-mnop'))
+        self.assertEqual({m['From'] for m in seen['messages']}, {'avery@avery-exampleton.example'})
+        self.assertIn('avery@avery-exampleton.example', seen['messages'][0].get_content())
+        self.assertNotIn('abcd-efgh-ijkl-mnop', Path(self.folder.name, 'state.json').read_text(encoding='utf-8'), 'the password is never saved')
+        self.assertEqual(fdb.imap_host(self.state['profile']), 'imap.mail.me.com')
+        kept = fdb.set_profile(self.state, 'Avery Exampleton', 'avery@avery-exampleton.example', '', '', '', 'california')
+        self.assertEqual((kept['mail']['provider'], kept['mail']['user']), ('icloud', 'avery@avery-exampleton.example'), 'running setup again keeps sending through iCloud')
+        with self.assertRaises(fdb.Oops):
+            fdb.set_apple_account(self.state, 'not an address')
+        fdb.stop_apple_account(self.state)
+        self.assertNotIn('mail', self.state['profile'])
+        moved = fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'california')
+        self.assertEqual((fdb.smtp_host(moved), fdb.login_of(moved)), ('smtp.gmail.com', 'avery@gmail.com'), 'ordinary sending is unchanged')
 
     def test_a_connection_lost_half_way_never_causes_a_second_copy(self):
         fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'other')
@@ -759,12 +821,14 @@ class Case(unittest.TestCase):
                 code = fdb.main(argv)
             return code, shown.getvalue()
 
-        self.assertEqual(run([], ['9', 'x'])[0], None, 'the menu ends quietly when input ends')
+        with mock.patch.object(fdb, 'serve_web', lambda port=0, open_browser=True: None):
+            self.assertEqual(run([])[0], 0, 'with no command it opens the web page')
         code, shown = run(['setup'], ['Avery Exampleton'])
         self.assertEqual(code, 130)
         self.assertIn('Stopped. Nothing was lost.', shown)
         self.assertEqual(run(['letters'])[0], 1, 'a command before setup explains itself')
         self.assertIn('app password, not your normal one', fdb.explain(fdb.smtplib.SMTPAuthenticationError(535, b'no')))
+        self.assertIn('never starts a new email from a Hide My Email address', fdb.explain(fdb.smtplib.SMTPSenderRefused(550, b'5.7.0 From address is not one of your addresses', 'alias@example.com')))
 
     def test_a_console_that_cannot_print_a_broker_name_does_not_crash(self):
         fdb.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'other')
@@ -818,6 +882,48 @@ class Case(unittest.TestCase):
         self.assertEqual(json.loads(call('fdb_status')[1])['requests'], 1)
         self.assertTrue(call('fdb_read_reply', ref='req-nope', text='x')[0])
 
+    def test_a_big_inbox_takes_a_few_searches_from_the_day_asked(self):
+        self.person()
+        with self.assertRaises(fdb.Oops, msg='with no letter sent there is no first day: the person picks one'):
+            fdb.search_start(self.state)
+        for i in range(300):
+            ref = 'req-%08x' % i
+            self.state['brokers']['b%d' % i] = {'name': 'Broker %d' % i, 'email': 'privacy@b%d.example' % i, 'website': ''}
+            self.state['requests'][ref] = {'ref': ref, 'broker': 'b%d' % i, 'state': 'sent', 'sent_at': fdb.now() - 30 * fdb.DAY, 'subject': ref}
+        self.assertEqual(fdb.search_start(self.state), fdb.now() - 31 * fdb.DAY)
+        for bad in ('soon', '2999-01-01'):
+            with self.assertRaises(fdb.Oops):
+                fdb.search_start(self.state, bad)
+        searches = []
+
+        class Mailbox:
+            def __init__(self, *a, **k):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *problem):
+                return False
+
+            def login(self, user, password):
+                pass
+
+            def select(self, folder, readonly=False):
+                return 'OK', [b'211127']
+
+            def search(self, charset, *keys):
+                searches.append(keys)
+                return 'OK', [b'']
+
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        self.addCleanup(os.environ.pop, 'FDB_IMAP_HOST', None)
+        counts = {}
+        fdb.inbox(self.state, 'app-password-for-test', Mailbox, counts, fdb.search_start(self.state, '2026-11-01'))
+        self.assertLess(len(searches), 40, '300 letters do not make 300 searches')
+        self.assertTrue(all(keys[:2] == ('SINCE', '01-Nov-2026') for keys in searches))
+        self.assertEqual((counts['in_inbox'], counts['since']), (211127, '2026-11-01'))
+
     def test_an_ai_can_read_the_mailbox_over_mcp_only_with_the_persons_app_password(self):
         def call(tool, **args):
             result = fdb.mcp_reply({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}})['result']
@@ -828,8 +934,9 @@ class Case(unittest.TestCase):
         fdb.save(self.state)
         looked = []
 
-        def fake_inbox(state, password=None, connect=None):
+        def fake_inbox(state, password=None, connect=None, counts=None, since=None):
             looked.append(password)
+            counts.update(fdb.inbox_counts(), others=[{'from': 'help@x.example', 'subject': 'Ticket', 'date': '', 'broker': '', 'ref': ''}])
             state['read'] = ['<one@example.com>']
             return [{'ref': request['ref'], 'broker': 'Example Broker 1', 'kind': 'wants_id', 'meaning': 'They want ID.', 'answer': {'subject': 'Re: x', 'body': 'No.'}},
                     {'ref': request['ref'], 'broker': 'Example Broker 1', 'kind': 'stranger', 'meaning': 'Someone else wrote.', 'answer': None}]
@@ -1260,6 +1367,227 @@ class Case(unittest.TestCase):
         if not names:  # not a git checkout: look at everything that is not obviously local
             names = [str(p.relative_to(root)).replace(os.sep, '/') for p in root.rglob('*') if p.is_file() and '.git/' not in str(p).replace(os.sep, '/') + '/' and '__pycache__' not in p.parts]
         return root, names
+
+    def test_the_mail_account_comes_from_a_provider_and_can_be_changed(self):
+        self.person()
+        mail = fdb.set_mail(self.state, 'yahoo')
+        self.assertEqual((mail['smtp_host'], mail['smtp_port'], mail['imap_host'], mail['imap_port'], mail['user']), ('smtp.mail.yahoo.com', 465, 'imap.mail.yahoo.com', 993, 'avery@example.com'))
+        mail = fdb.set_mail(self.state, 'custom', 'login-name', 'smtp.example.com', '2525', '', '')
+        self.assertEqual((fdb.smtp_host(self.state['profile']), fdb.smtp_port(self.state['profile']), fdb.login_of(self.state['profile'])), ('smtp.example.com', 2525, 'login-name'))
+        self.assertEqual(fdb.imap_host(self.state['profile']), 'imap.example.com', 'with no reading server given, the sending server\'s twin is tried')
+        for bad in [('mars',), ('custom', '', '', ''), ('gmail', '', '', '99999'), ('gmail', '', 'not a host!'), ('gmail', 'has space')]:
+            with self.assertRaises(fdb.Oops, msg=str(bad)):
+                fdb.set_mail(self.state, *bad)
+        with mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'smtp.override.example', 'FDB_SMTP_USER': 'someone-else'}):
+            self.assertEqual((fdb.smtp_host(self.state['profile']), fdb.smtp_port(self.state['profile']), fdb.login_of(self.state['profile'])), ('smtp.override.example', 587, 'someone-else'))
+        fdb.set_mail(self.state, 'fastmail')
+        fdb.prepare(self.state, 1)
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait:
+            fdb.send_all(self.state, 20, 'app-password-for-test')
+        self.assertEqual(seen['host'], ('smtp.fastmail.com', 465))
+        self.assertIsInstance(seen['ssl'], ssl.SSLContext, 'port 465 is encrypted from the first byte')
+        self.assertIsNone(seen['tls'])
+        self.assertEqual(seen['ssl'].verify_mode, ssl.CERT_REQUIRED)
+        # A profile from the version that had a separate Apple Account setting is carried over.
+        self.state['profile'].pop('mail')
+        self.state['profile']['apple_id'] = 'avery@avery-exampleton.example'
+        fdb.save(self.state)
+        again = fdb.load()['profile']
+        self.assertNotIn('apple_id', again)
+        self.assertEqual((fdb.smtp_host(again), fdb.login_of(again), fdb.imap_host(again)), ('smtp.mail.me.com', 'avery@avery-exampleton.example', 'imap.mail.me.com'))
+
+    def test_the_password_goes_to_the_keychain_on_its_input_never_on_its_command_line(self):
+        calls, saved = [], {}
+
+        def run(argv, input=None, **options):
+            calls.append((argv, input))
+            if argv[1] == '-i':
+                saved['line'] = input
+            found = argv[1] == 'find-generic-password' and 'line' in saved
+            return subprocess.CompletedProcess(argv, 0 if found else 44, stdout='pa"ss word\n' if found else '', stderr='')
+
+        with mock.patch.object(fdb, 'keychain_ready', lambda: True), mock.patch.object(fdb.subprocess, 'run', run):
+            self.assertEqual(fdb.keychain_get('avery@example.com'), '')
+            self.assertTrue(fdb.keychain_set('avery@example.com', 'pa"ss word'))
+            self.assertEqual(fdb.mail_password({'email': 'avery@example.com'}), 'pa"ss word')
+            self.assertEqual(fdb.mail_password({'email': 'avery@example.com'}, 'typed'), 'typed')
+            with mock.patch.dict(os.environ, {'FDB_SMTP_PASS': 'from-env'}):
+                self.assertEqual(fdb.mail_password({'email': 'avery@example.com'}), 'from-env')
+            fdb.keychain_forget('avery@example.com')
+        self.assertTrue(all('pa"ss word' not in ' '.join(argv) for argv, _ in calls), 'never visible in the list of running programs')
+        self.assertIn('-w "pa\\"ss word"', saved['line'])
+        self.assertEqual(calls[-1][0][1], 'delete-generic-password')
+        self.assertEqual(fdb.keychain_get('avery@example.com'), '', 'switched off, it does nothing')
+
+    def test_whoever_wrote_back_is_picked_from_a_list_and_one_email_is_marked_at_a_time(self):
+        request = self.sent_request()
+        fdb.prepare(self.state, 1)
+        picks = fdb.awaiting_reply(self.state)
+        self.assertEqual([item['ref'] for item in picks], [request['ref']], 'only letters that went out can be answered')
+        self.assertEqual(picks[0]['broker'], 'Example Broker 1')
+        fdb.read_reply(self.state, request['ref'], 'We are unable to process your request.')
+        self.state['requests'][request['ref']]['due_at'] = fdb.now() - 1
+        fdb.chase(self.state)
+        keys = [fdb.item_key(item) for item in fdb.unsent(self.state) if item['ref'] == request['ref']]
+        self.assertEqual(len(keys), 2, 'an answer and a reminder')
+        fdb.sent_one(self.state, keys[0])
+        self.assertEqual([fdb.item_key(item) for item in fdb.unsent(self.state) if item['ref'] == request['ref']], keys[1:], 'the other one still waits')
+        with self.assertRaises(fdb.Oops):
+            fdb.sent_one(self.state, keys[0])
+        draft = next(item for item in fdb.unsent(self.state) if item['label'] == 'request')
+        fdb.sent_one(self.state, fdb.item_key(draft))
+        self.assertEqual(self.state['requests'][draft['ref']]['state'], 'sent')
+        self.assertEqual([r['broker'] for r in fdb.requests_table(self.state)], ['Example Broker 1', 'Example Broker 10'])
+        with mock.patch('builtins.input', lambda prompt='': '1'), contextlib.redirect_stdout(io.StringIO()) as shown:
+            self.assertEqual(fdb.pick_request(self.state), fdb.awaiting_reply(self.state)[0]['ref'])
+        self.assertIn('Which broker wrote back?', shown.getvalue())
+
+    def test_the_web_page_answers_only_its_own_browser_and_runs_the_whole_flow(self):
+        server, web = fdb.make_web_server(0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        host = '127.0.0.1:' + str(web.port)
+
+        def ask(method, path, form=None, cookie=True, headers=None):
+            connection = http.client.HTTPConnection('127.0.0.1', web.port, timeout=10)
+            body = urllib.parse.urlencode(dict({'csrf': web.csrf}, **form), doseq=True) if form is not None else None
+            sent = {'Host': host, **({'Origin': 'http://' + host} if method == 'POST' else {}), **({'Cookie': 'fdb_' + str(web.port) + '=' + web.token} if cookie else {}), **({'Content-Type': 'application/x-www-form-urlencoded'} if body else {}), **(headers or {})}
+            connection.request(method, path, body, sent)
+            answer = connection.getresponse()
+            out = (answer.status, answer.getheader('Location') or '', answer.read().decode('utf-8'), answer.getheader('Set-Cookie') or '')
+            connection.close()
+            return out
+
+        self.assertEqual(ask('GET', '/you', cookie=False)[0], 403, 'no key, no page')
+        self.assertEqual(ask('GET', '/you', headers={'Host': 'evil.example:' + str(web.port)})[0], 403, 'a renamed address is refused')
+        opened = ask('GET', '/?t=' + web.token, cookie=False)
+        self.assertEqual(opened[0], 303)
+        self.assertIn('HttpOnly', opened[3])
+        self.assertIn('SameSite=Strict', opened[3])
+        self.assertEqual(ask('POST', '/do/profile', {'name': 'Avery Exampleton'}, headers={'Origin': 'null'})[0], 403, 'a page with no origin, such as a sandboxed frame, is refused')
+        self.assertEqual(ask('GET', '/')[1], '/you', 'a first visit starts with who you are')
+        self.assertEqual(ask('POST', '/do/profile', {'csrf': 'wrong', 'name': 'Avery Exampleton'})[0], 403, 'a button pressed by another website does nothing')
+        self.assertEqual(ask('POST', '/do/profile', {'name': 'Avery Exampleton'}, headers={'Origin': 'https://evil.example'})[0], 403)
+        self.assertIsNone(fdb.load()['profile'])
+        done = ask('POST', '/do/profile', {'name': 'Avery Exampleton', 'email': 'avery@gmail.com', 'email2': '', 'city': 'Sampleville', 'region': 'CA', 'country': 'USA', 'place': 'california'})
+        self.assertEqual(done[:2], (303, '/you'))
+        self.assertEqual(fdb.load()['profile']['name'], 'Avery Exampleton')
+        page = ask('GET', '/you')[2]
+        self.assertIn('Saved.', page)
+        self.assertIn('privacy.ca.gov/drop', page)
+        self.assertIn('<option value="gmail" selected>', page, 'the provider is guessed from the address')
+        self.assertNotIn('Saved.', ask('GET', '/you')[2], 'a message is shown once')
+        state = fdb.load()
+        fdb.import_registry(state, REGISTRY)
+        fdb.prepare(state, 1)
+        fdb.save(state)
+        page = ask('GET', '/send')[2]
+        self.assertIn('none is saved', page, 'with no app password the page says why it cannot send, instead of a dead button')
+        self.assertNotIn(' disabled', page)
+        self.assertIn('name="password"', page, 'and takes the password right there')
+        seen, mailer, no_wait = self.mail_server()
+        with mailer, no_wait:
+            ask('POST', '/do/send', {'pick': [fdb.item_key(item) for item in fdb.unsent(fdb.load())], 'password': 'app-password-for-test'})
+            for _ in range(200):
+                if not json.loads(ask('GET', '/progress')[2])['running']:
+                    break
+                threading.Event().wait(0.02)
+        self.assertEqual(len(seen['messages']), 1)
+        self.assertIn('memory', ask('GET', '/send')[2], 'it says where the typed password was kept')
+        web.memory.clear()
+        state = fdb.load()
+        state['requests'], state['brokers'], state['mail'] = {}, {}, []
+        fdb.save(state)
+        self.assertEqual(ask('POST', '/do/mail', {'provider': 'gmail', 'user': '', 'smtp_host': '', 'smtp_port': '', 'imap_host': '', 'imap_port': '', 'password': 'app-password-for-test'})[0], 303)
+        self.assertEqual(fdb.load()['profile']['mail']['smtp_host'], 'smtp.gmail.com')
+        self.assertNotIn('app-password-for-test', Path(self.folder.name, 'state.json').read_text(encoding='utf-8'), 'the password is never in the files')
+        self.assertIn('memory', ask('GET', '/you')[2], 'with no Keychain it is kept in memory and the page says so')
+        state = fdb.load()
+        fdb.import_registry(state, REGISTRY)
+        fdb.save(state)
+        self.assertIn('Example Broker 3', ask('GET', '/brokers?q=broker+3')[2])
+        ask('POST', '/do/skip', {'key': 'ca-1', 'q': 'broker'})
+        self.assertIn('ca-1', fdb.load()['skip'])
+        self.assertEqual(ask('POST', '/do/write', {'limit': '2', 'match': ''})[1], '/send')
+        page = ask('GET', '/send')[2]
+        self.assertIn('Wrote 2 letters', page)
+        self.assertIn('Example Broker 10', page)
+        self.assertNotIn('Example Broker 1<', page, 'a skipped broker is never written to')
+        first = next(r for r in fdb.load()['requests'].values())
+        self.assertEqual(ask('POST', '/do/sent', {'key': first['ref'] + '/request'})[0], 303)
+        self.assertEqual(fdb.load()['requests'][first['ref']]['state'], 'sent', 'pressing "I sent this" starts the clock; no reference was typed')
+        seen, mailer, no_wait = self.mail_server()
+        with mailer, no_wait:
+            self.assertEqual(ask('POST', '/do/send', {'pick': [fdb.item_key(item) for item in fdb.unsent(fdb.load())], 'limit': '100'})[:2], (303, '/send'), 'sending does not hold the page up')
+            for _ in range(200):  # it sends in the background; the page asks how far it got, as this does
+                progress = json.loads(ask('GET', '/progress')[2])
+                if not progress['running']:
+                    break
+                threading.Event().wait(0.02)
+        self.assertEqual((progress['sent'], progress['total'], progress['error']), (1, 1, ''))
+        self.assertIn('Sent 1 of 1.', ask('GET', '/send')[2], 'the page says what happened')
+        self.assertEqual(ask('GET', '/progress', cookie=False)[0], 403, 'how far it got is private too')
+        self.assertEqual(len(seen['messages']), 1)
+        self.assertEqual(seen['login'], ('avery@gmail.com', 'app-password-for-test'))
+        replies = ask('GET', '/replies')[2]
+        self.assertIn('<option value="' + first['ref'] + '">', replies, 'whoever wrote back is picked from a list')
+        ask('POST', '/do/reply', {'ref': first['ref'], 'text': 'We are unable to process your request.'})
+        replies = ask('GET', '/replies')[2]
+        self.assertIn('They refused', replies)
+        self.assertEqual(len(fdb.load()['mail']), 1, 'the answer is waiting in the outbox')
+        ask('POST', '/do/reply', {'ref': first['ref'], 'text': 'Thanks for writing. Our llamas are thinking.'})
+        self.assertIn('Teach it', ask('GET', '/replies')[2])
+        # Reading the inbox runs in the background and counts along on the page.
+        go, looking, asked = threading.Event(), threading.Event(), []
+        page = ask('GET', '/replies')[2]
+        self.assertIn('type="date" name="since" value="' + fdb.day_words(fdb.first_sent(fdb.load()) - fdb.DAY) + '"', page, 'it offers to start the day before the first letter')
+
+        def slow_look(state, password=None, connect=None, counts=None, since=None):
+            asked.append(since)
+            counts.update(step='Searching your inbox', in_inbox=120, searched=1, searches=3, looked=4, privacy=3, by_ref=1, unmatched=2,
+                          others=[{'from': 'help@desk.example', 'subject': 'Your <privacy> ticket', 'date': '', 'broker': '', 'ref': ''}])
+            looking.set()
+            go.wait(5)
+            return [{'ref': first['ref'], 'from': 'x@' + fdb.load()['brokers'][first['broker']]['email'].split('@')[1], 'id': '<web@example.com>', 'text': 'Your data has been deleted.'}]
+
+        with mock.patch.object(fdb, 'look_in_inbox', slow_look), mock.patch.object(fdb, 'imap_host', lambda profile: 'imap.example.com'):
+            self.assertIn('YYYY-MM-DD', (ask('POST', '/do/inbox', {'since': 'last tuesday'}), ask('GET', '/replies')[2])[1])
+            self.assertEqual(ask('POST', '/do/inbox', {'since': '2026-11-01'})[:2], (303, '/replies'), 'reading does not hold the page up')
+            looking.wait(5)
+            progress = json.loads(ask('GET', '/inbox-progress')[2])
+            self.assertTrue(progress['running'])
+            self.assertIn(['Messages in your inbox', 120], progress['lines'])
+            self.assertIn(['Privacy mail not matched to any request', 2], progress['lines'])
+            page = ask('GET', '/replies')[2]
+            self.assertIn('id="inbox-progress" data-running="1"', page)
+            self.assertIn('Already reading', (ask('POST', '/do/inbox', {}), ask('GET', '/replies')[2])[1])
+            go.set()
+            for _ in range(200):
+                if not json.loads(ask('GET', '/inbox-progress')[2])['running']:
+                    break
+                threading.Event().wait(0.02)
+        self.assertEqual(fdb.day_words(asked[0]), '2026-11-01', 'the day picked is the day searched from')
+        page = ask('GET', '/replies')[2]
+        self.assertIn('Last look', page)
+        self.assertIn('Your &lt;privacy&gt; ticket', page, 'mail it could not tie to a reply is listed, escaped')
+        self.assertEqual(fdb.load()['requests'][first['ref']]['state'], 'done', 'the reply was acted on')
+        self.assertEqual(ask('GET', '/inbox-progress', cookie=False)[0], 403)
+        state = fdb.load()
+        state['brokers']['me-form'] = {'name': 'Form Only Broker', 'email': '', 'website': 'https://formonly.example.com', 'rights_url': '', 'source': 'added by you'}
+        fdb.save(state)
+        ask('POST', '/do/forms', {'limit': '5'})
+        forms = ask('GET', '/forms')[2]
+        self.assertIn('data-window="fdb-form-req-', forms)
+        self.assertRegex(forms, r'window\.open\(.*"popup,width=\d+,height=\d+', 'a form opens in a window of its own, not a tab')
+        ref = next(r['ref'] for r in fdb.load()['requests'].values() if r.get('via') == 'form')
+        ask('POST', '/do/submitted', {'ref': ref})
+        self.assertEqual(fdb.load()['requests'][ref]['state'], 'sent')
+        self.assertEqual(ask('POST', '/do/nope', {})[0], 404)
+        for step, _ in fdb.STEPS:
+            self.assertEqual(ask('GET', '/' + step)[0], 200)
+        self.assertEqual(ask('GET', '/nope')[0], 404)
 
     def test_nothing_personal_or_secret_is_in_the_repository(self):
         """Runs on every push. It knows nobody's name: it looks for the shapes that leaks take."""

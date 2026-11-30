@@ -67,24 +67,28 @@ Download `fuck_data_brokers.py`, open a terminal in that folder, and run:
 python fuck_data_brokers.py
 ```
 
-You get a menu. Go down the list:
+Your browser opens on a page that runs on your own computer and nowhere else. It has five steps along the top. Go through them in order:
 
-1. **Tell it who you are.** Name, email, city, and where you live. No street address, no birthday, no ID. Brokers get the minimum.
-2. **Get the list of data brokers.**
-3. **Write the deletion letters.** It writes 20 at a time.
-4. **Send them.** See below.
-5. Come back when a broker answers, and pick **A broker answered. What now?** Paste the reply. It tells you what they are up to and writes your answer.
-6. Now and then, pick **Chase the quiet ones**. They will be quiet. They are counting on you giving up.
+1. **You & your email.** Your name, email, city, and where you live. No street address, no birthday, no ID. Brokers get the minimum. Then pick your email provider if you want the tool to send for you (see below).
+2. **Brokers.** Get the list of data brokers, look through it, and skip any you do not want written to. Social media, shops and big tech are listed here too, and nobody on that list gets a letter unless you pick them.
+3. **Write & send.** It writes 20 letters at a time and puts them in an outbox. You can send the ticked ones from here, or open each one in your mail app and press **I sent this**. Either way, you never have to type a reference number.
+4. **Web forms.** Some brokers only take requests through their own web form. Each form opens in a window of its own next to the page, which has copy buttons for exactly what to paste. Press **I submitted it** when you are done, or **It demands my ID** if it does.
+5. **Replies & follow-ups.** When a broker answers, pick it from the list, paste their email, and the tool tells you what they are up to and writes your answer. If your email account is set up, **Check my inbox** reads the replies for you, and counts along while it looks: messages in your inbox, how many it opened, how many are about your requests, how many it matched to a request, and the privacy mail it could not tie to one, which it lists for you to read. A reply whose helpdesk dropped your reference is still matched by the sender's domain (the broker's privacy address or website, subdomains included), as long as only one broker you wrote to uses that domain and its request is still open. It searches only mail from the day before your first letter on; pick a later day next to the button to make a big inbox quicker (`inbox --since 2026-11-01` from the command line). This step also writes reminders to the ones that went quiet, tells you where to complain, and shows every request and its history. They will be quiet. They are counting on you giving up.
 
-Every menu item is also a command, if you prefer: `python fuck_data_brokers.py --help`.
+The **Do the routine** button at the top does everything that needs no decision from you, all in one go.
+
+Every step is also a command, if you prefer the terminal: `python fuck_data_brokers.py --help`. To pick the port yourself, or to stop the browser opening, use `python fuck_data_brokers.py web --port 8765 --no-browser`. The page only answers to the browser holding the key the tool printed when it started.
 
 ## Sending the letters, for free
 
 You do not need to pay for an email service. Pick whichever is easier.
 
-**The send page (no setup at all).** After writing letters, the tool gives you a page called `send.html`. Open it in your browser. Each letter has a button that opens it in your email, already addressed and written. Press send. Next. If the button does not open your email, the page also has copy buttons for the address, the subject and the letter. When you are done, run `python fuck_data_brokers.py sent all` so the clock starts.
+**Your mail app (no setup at all).** In the outbox, every letter has buttons that open it in your mail app or in Gmail, already addressed and written. Press send there, then **I sent this** on the page. If the button does not open your email, copy buttons for the address, the subject and the letter are right there.
 
-**Let the tool send them.** Run `python fuck_data_brokers.py send`. It sends through your own mailbox and knows the settings for Gmail, Outlook, Yahoo and iCloud. It asks for an *app password*, which you create in your email account's security settings after turning on two-step sign-in. The password is used once and never saved.
+**Let the tool send them.** In step 1, pick your provider. It knows the servers for Gmail, Outlook.com, Microsoft 365, iCloud, Yahoo, Fastmail and Zoho. For anything else, pick "Another provider" and type in its servers. Then paste an *app password*, which you create in your email account's security settings after turning on two-step sign-in. **Test connection** checks it without sending anything. On a Mac the password is saved in your Keychain, never in this tool's files. Elsewhere the page keeps it in memory until you stop the tool. From the terminal, `python fuck_data_brokers.py mail` does the same.
+
+- **Outlook.com and Microsoft 365:** Microsoft now wants its own sign-in and often refuses app passwords. If the test fails, use your mail app instead.
+- **iCloud:** pick "iCloud Mail / Apple Account" and sign in with your Apple Account email and an [app-specific password](https://support.apple.com/en-us/102654). iCloud only sends from addresses that are yours in iCloud Mail: your @icloud.com address, an iCloud Mail alias, or an iCloud+ custom domain. It never starts a new email from a Hide My Email address.
 
 A separate free address just for this is a good idea. Their replies stay out of your real inbox.
 
@@ -96,7 +100,7 @@ One command does everything that needs no decision from you:
 python fuck_data_brokers.py auto
 ```
 
-It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, using the app password in the `FDB_SMTP_PASS` environment variable.
+It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, and `--inbox` and it reads the replies too. Both use the app password saved in your Keychain, or the one in the `FDB_SMTP_PASS` environment variable.
 
 Run it once a week and the whole list is covered in a few months without you thinking about it. On Linux or macOS, add a line to your crontab. On Windows, create a weekly task in Task Scheduler that runs the same command.
 
@@ -104,17 +108,17 @@ Run it once a week and the whole list is covered in a few months without you thi
 0 9 * * 1  python3 /path/to/fuck_data_brokers.py auto
 ```
 
-The one thing it cannot do for you is read your inbox. When a broker answers, paste the reply into `reply`.
+Without `--inbox`, when a broker answers, paste the reply in step 5 of the page, or into `reply`.
 
 ## When a broker says "use our form"
 
 Some will not act on an email. They want you on their web form, behind a CAPTCHA, because a company that scrapes the internet with bots would like to be sure you are not a bot.
 
-Run `python fuck_data_brokers.py forms`. You get a page with a link to each broker's own form and copy buttons for exactly what to paste. You fill it in, you do the CAPTCHA, you press submit. Then tell the tool: `python fuck_data_brokers.py sent req-1a2b3c4d`.
+Step 4 of the page lists them, with a button that opens each broker's own form in a window of its own and copy buttons for exactly what to paste. You fill it in, you do the CAPTCHA, you press submit. Then press **I submitted it**. From the terminal, it is `python fuck_data_brokers.py forms`, and then `python fuck_data_brokers.py sent req-1a2b3c4d`.
 
 If a form demands a photo of your ID, close the tab. They sell personal data. They are not getting more of it from you.
 
-Then tell the tool, so the request does not die there:
+Then press **It demands my ID**, so the request does not die there. From the terminal:
 
 ```
 python fuck_data_brokers.py noid req-1a2b3c4d
