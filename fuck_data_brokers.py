@@ -1204,7 +1204,8 @@ def broker_domains(broker):
     """The mail domains a broker answers from: its privacy address's, and its website's."""
     out = {str(broker.get('email', '')).split('@')[-1].lower()} if '@' in str(broker.get('email', '')) else set()
     host = urllib.parse.urlsplit(str(broker.get('website') or '') if '//' in str(broker.get('website') or '') else '//' + str(broker.get('website') or '')).hostname or ''
-    host = host.lower().removeprefix('www.')
+    host = host.lower()
+    host = host[4:] if host.startswith('www.') else host  # str.removeprefix is Python 3.9+, and the tool runs on 3.8
     return out | ({host} if '.' in host else set())
 
 
