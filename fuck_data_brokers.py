@@ -25,6 +25,7 @@ import argparse
 import csv
 import email
 import email.policy
+import email.utils
 import getpass
 import html
 import imaplib
@@ -543,6 +544,15 @@ def smtp_host(profile):
     return os.environ.get('FDB_SMTP_HOST') or FREE_MAIL.get(profile['email'].rsplit('@', 1)[-1].lower(), '')
 
 
+def smtp_relay():
+    """FDB_SMTP_RELAY=yes: FDB_SMTP_HOST is your own mail server on your own network, taking mail with no login and no encryption."""
+    return os.environ.get('FDB_SMTP_RELAY', '').strip().lower() in ('yes', 'true', '1')
+
+
+def can_send():
+    return smtp_relay() or bool(os.environ.get('FDB_SMTP_PASS'))
+
+
 # The copy buttons. Browsers differ: the modern clipboard can be missing or refused, so there is an older method
 # behind it, and if both fail the button says so and the letter is right there to select by hand.
 COPY_SCRIPT = ('<script>document.addEventListener("click",function(e){var b=e.target,v=b.getAttribute&&b.getAttribute("data-copy");if(v===null||v===undefined)return;'
@@ -633,12 +643,17 @@ def smtp_send(profile, items, password=None, sent=lambda item: None):
         raise Oops(SMTP_HELP)
     host, port = smtp_host(profile), int(os.environ.get('FDB_SMTP_PORT') or 587)
     with smtplib.SMTP(host, port, local_hostname='localhost', timeout=60) as server:  # your computer's name is never given; outlook.com also refuses some names
-        server.starttls(context=ssl.create_default_context())
-        server.login(os.environ.get('FDB_SMTP_USER') or profile['email'], password or os.environ.get('FDB_SMTP_PASS') or '')
+        if not smtp_relay():
+            server.starttls(context=ssl.create_default_context())
+            server.login(os.environ.get('FDB_SMTP_USER') or profile['email'], password or os.environ.get('FDB_SMTP_PASS') or '')
         for number, item in enumerate(items):
             if number:
                 time.sleep(2)  # no need to look like the spammers we are writing to
-            server.send_message(make_email(profile, item['to'], item['subject'], item['body']))
+            message = make_email(profile, item['to'], item['subject'], item['body'])
+            # A mail app adds these to a draft; sent from here they are ours to add. Without them mail is spam or refused.
+            # The Message-ID uses the sender's own domain, so the computer's name is never given.
+            message['Date'], message['Message-ID'] = email.utils.formatdate(), email.utils.make_msgid(domain=profile['email'].rsplit('@', 1)[-1])
+            server.send_message(message)
             sent(item)
 
 
@@ -833,8 +848,9 @@ MEANING = {
 NOT_NEEDED = r'\b(?:(?:do|does|did) not|don\'?t|doesn\'?t|no) need to\b[^.!?;]*'
 # "We will write once all actions have been completed" is not done; "after review, it has been deleted" still is.
 NOT_YET = r'\b(?:once|when|after|until|as soon as|if)\b[^,.!?;]*'
-# "We will be in touch if we need any additional information" is not a request for more details.
-IF_WE_NEED = r'\bif (?:we|they|our team) (?:need|require)s?\b[^,.!?;]*'
+# "We will be in touch if we need any additional information" is not a request for more details,
+# and nor is "if you require further details ... please visit our privacy policy": that offers details, it does not ask for them.
+IF_WE_NEED = r'\bif (?:we|they|our team|you) (?:need|require|want)s?\b[^,.!?;]*|\bfor (?:any )?(?:additional|more|further) (?:information|details)\b[^,.!?;]*'
 SET_ASIDE = {'done': NOT_YET, 'wants_details': IF_WE_NEED}
 
 
@@ -1048,7 +1064,7 @@ def routine(state, limit=20, send=False, read=False):
     done['reminders_written'], done['complaints_ready'] = len(chased['reminders']), len(chased['complaints'])
     done['waiting_to_send'], done['send_page'], done['forms_page'] = len(unsent(state)), write_send_page(state), write_forms_page(state)
     if send:
-        if not os.environ.get('FDB_SMTP_PASS'):
+        if not can_send():
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
             done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
@@ -1085,7 +1101,7 @@ TOOLS = [
     ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Each letter gives the broker the person\'s name, email address and city, and nothing else.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'limit': 'How many (default 10)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_form_demands_id', 'Call this when a broker\'s form will not go through without a photo of the person\'s identity document. Never upload one. The request carries on by email, or the tool says where to complain.', {'ref': 'Request reference'}, ['ref']),
-    ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
+    ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password, or FDB_SMTP_RELAY=yes with FDB_SMTP_HOST for their own mail server. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
     ('fdb_mark_sent', 'Record that the person sent these letters themselves.', {'refs': 'Comma-separated references, or "all"'}, ['refs']),
     ('fdb_check_inbox', 'Read the brokers\' replies from the person\'s own mailbox, the way a mail app does. It only looks: the inbox is opened read-only, messages are not marked as read, '
      'and only mail whose subject carries one of their references is read. A reply from the broker\'s own mail domain is read as fdb_read_reply would, and any answer is written, not sent; '
@@ -1144,7 +1160,7 @@ def call_tool(name, args):
         if any(item['answer'] for item in found):
             out.update(send_page=write_send_page(state), next='Answers are written, not sent. Show them to the person and ask before fdb_send.')
     elif name == 'fdb_send':
-        if not os.environ.get('FDB_SMTP_PASS'):
+        if not can_send():
             raise Oops('Sending from here needs FDB_SMTP_PASS set to an app password, which only the person can create. Without it, give them the send page: ' + write_send_page(state))
         out = {'sent': send_all(state, int(args.get('limit') or 20))}
     else:
@@ -1281,7 +1297,7 @@ def do_forms(state, limit=10):
 
 
 def do_send(state, limit=20):
-    password = None if os.environ.get('FDB_SMTP_PASS') or not smtp_host(need_profile(state)) else getpass.getpass('App password for ' + state['profile']['email'] + ' (not saved): ')
+    password = None if can_send() or not smtp_host(need_profile(state)) else getpass.getpass('App password for ' + state['profile']['email'] + ' (not saved): ')
     done = send_all(state, limit, password)
     print(('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.') if done else 'Nothing is waiting to be sent.')
 

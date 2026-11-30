@@ -86,6 +86,8 @@ You do not need to pay for an email service. Pick whichever is easier.
 
 **Let the tool send them.** Run `python fuck_data_brokers.py send`. It sends through your own mailbox and knows the settings for Gmail, Outlook, Yahoo and iCloud. It asks for an *app password*, which you create in your email account's security settings after turning on two-step sign-in. The password is used once and never saved.
 
+**Your own mail server.** If you run a mail server on your own network that takes mail from your computer with no login, set `FDB_SMTP_HOST` to it, `FDB_SMTP_PORT` to its port and `FDB_SMTP_RELAY=yes`. The tool then sends with no password and no encryption, so use it only on a network you trust. Your domain needs SPF or DKIM set up for the server that finally delivers the mail, or most brokers' mail servers will refuse it.
+
 A separate free address just for this is a good idea. Their replies stay out of your real inbox.
 
 ## Put it on a schedule

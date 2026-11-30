@@ -46,7 +46,7 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         os.environ['FDB_HOME'] = self.folder.name
-        for key in ('FDB_SMTP_HOST', 'FDB_SMTP_PASS', 'FDB_SMTP_USER'):
+        for key in ('FDB_SMTP_HOST', 'FDB_SMTP_PASS', 'FDB_SMTP_USER', 'FDB_SMTP_PORT', 'FDB_SMTP_RELAY'):
             os.environ.pop(key, None)
         self.state = fdb.load()
         # The tests build their own lists; the platform file shipped with the tool is used only by the tests that say so.
@@ -204,6 +204,16 @@ class Case(unittest.TestCase):
             'request. We are closing this ticket only because your question has been answered. Your removal request itself '
             'stays open with the Data Privacy team under reference #0000.')
         self.assertEqual(fdb.classify(status), 'received')
+        # An autoreply that points to the broker's portal, read as "wants more details" because it offers further details.
+        portal = (
+            'THIS EMAIL RESPONSE IS AN AUTOREPLY. Thank you for contacting us. THIS EMAIL INBOX IS NOT MONITORED REGULARLY. '
+            'IF YOU REQUIRE ACTION, PLEASE DO THE FOLLOWING: To ensure efficient processing of any request please utilize the '
+            'appropriate link provided below to access our submission portal for the type of request you would like to make. '
+            'If you would like to make a data deletion request, please click here. If you require further details regarding '
+            'the type of request you would like to make or for general matters, please visit our Privacy Policy.')
+        self.assertEqual(fdb.classify(portal), 'use_form')
+        for offer in ('For more information, please see our privacy policy.', 'For further details about our practices, visit our site.'):
+            self.assertNotEqual(fdb.classify(offer), 'wants_details', offer)
 
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')
@@ -526,6 +536,22 @@ class Case(unittest.TestCase):
                 seen['messages'].append(message)
 
         return seen, mock.patch.object(fdb.smtplib, 'SMTP', Server), mock.patch.object(fdb.time, 'sleep', lambda seconds: None)
+
+    def test_a_relay_on_your_own_network_sends_with_no_login_and_no_password(self):
+        fdb.set_profile(self.state, 'Avery Exampleton', 'avery@example.org', 'Sampleville', 'CA', 'USA', 'california')
+        fdb.import_registry(self.state, REGISTRY)
+        fdb.prepare(self.state, 2)
+        fdb.save(self.state)
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait, mock.patch.dict(os.environ, {'FDB_SMTP_HOST': '192.0.2.1', 'FDB_SMTP_PORT': '26', 'FDB_SMTP_RELAY': 'yes'}):
+            sent = fdb.call_tool('fdb_send', {})['sent']
+        self.assertEqual((seen['host'], seen['tls'], seen['login']), (('192.0.2.1', 26), None, None))
+        self.assertEqual(len(sent), 2)
+        self.assertEqual(len(seen['messages']), 2)
+        for message in seen['messages']:
+            self.assertTrue(message['Date'] and message['Message-ID'].endswith('@example.org>'), 'mail with no Date or Message-ID is spam')
+        with mock.patch.dict(os.environ, {'FDB_SMTP_HOST': '192.0.2.1'}), self.assertRaises(fdb.Oops):
+            fdb.call_tool('fdb_send', {})  # a host alone is not permission to skip the login
 
     def test_sending_goes_through_an_encrypted_checked_connection_and_records_each_letter(self):
         fdb.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', 'Sampleville', 'CA', 'USA', 'california')
