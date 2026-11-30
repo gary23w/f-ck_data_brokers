@@ -218,6 +218,30 @@ class Case(unittest.TestCase):
                        'If you require us to delete your data please provide the email address associated with your account.',
                        'For further details on your request we will need your date of birth and postal address.'):
             self.assertEqual(fdb.classify(demand), 'wants_details', demand)  # no comma to stop at, and still a demand
+        # Replies from a run of several hundred brokers that were read as "unclear", "done" or "refused".
+        # Each is a broker's own wording, trimmed, with names taken out.
+        replies = {
+            'Privacy requests sent by email are not processed. To opt out of the sale or sharing of your personal information, or to ask us to delete or show you your information, please use one of these two methods.': 'use_form',
+            'This email address is dedicated to customer service inquiries and is not intended for privacy-related requests. We do not accept privacy requests submitted via email.': 'use_form',
+            'We do not accept data requests through email. For data deletion requests you must submit through the privacy portal.': 'use_form',
+            'To complete your request, please use our self-service removal form here.': 'use_form',
+            'If you wish to make a personal information request, please use our Personal Information Request Form. That form is the designated method that we use.': 'use_form',
+            'If you believe we have collected personal data on you, and would like it removed, please complete a request for removal by completing this form.': 'use_form',
+            'In order to help you with your data rights request, you must fill out the following form.': 'use_form',
+            'Please complete this Data Subject Request Form. We cannot process your request until we have received the completed form.': 'use_form',
+            'You can exercise your privacy rights under applicable law, including GDPR, using our Privacy Choices Portal.': 'use_form',
+            'Result. No record was found. We hold no personal data relating to the details you provided.': 'no_record',
+            'A search based on your name, email and phone number has provided no results.': 'no_record',
+            'We do not hold any information associated with your name, email, phone, address or other directly-identifiable information you may have provided.': 'no_record',
+            'We have processed your data request, and we were unable to find any data matching your request in our records as of this date.': 'no_record',
+            'Your privacy request is complete. We did not find your information in our records. We added the contact details you provided to our suppression list.': 'no_record',
+            "Thanks for reaching out! We'll review your request and follow-up if necessary.": 'received',
+            'Thanks for getting in touch with us. We aim to get back to all of our customers within 24 hours.': 'received',
+            'Your request has been successfully submitted. Your Request ID is shown below.': 'received',
+            'If you are asking us to delete your personal data, we can confirm that we will delete all personal data associated with your email.': 'received',
+        }
+        for text, kind in replies.items():
+            self.assertEqual(fdb.classify(text), kind, text)
 
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')
