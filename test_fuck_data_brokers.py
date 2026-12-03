@@ -55,6 +55,53 @@ def imap_heads(box, numbers, arrived=None, blank=b''):
     return 'OK', items
 
 
+ONETRUST_FORM = '<html><script id="dsar-components-state" type="application/json">' + json.dumps({
+    'G.json./assets/configs/environment.json?': {'body': {'production': True}},
+    'G.json.http://datasubject-access:8080/datasubject/v2/webform/abc/publish?': {'body': {
+        'requestTypes': [{'fieldName': 'RequestType1', 'isSelected': True}, {'fieldName': 'RequestType2', 'isSelected': True}],
+        'formTranslations': {'en-us': {'RequestType1': 'Delete my information', 'RequestType2': 'Access my information', 'firstName': 'First Name', 'email': 'Email',
+                                       'phoneNumber': 'Phone Number', 'address': 'Street Address', 'dateOfBirth': 'Date of Birth', 'nationalId': 'Social Security Number (last 4)',
+                                       'country': 'Country', 'loyaltyId': 'Loyalty ID', 'formField9': 'Is there a minor in the household?', 'zip': 'Zip'}},
+        'formFields': [
+            {'fieldKey': 'requestTypes', 'inputType': 'Multiselect', 'isSelected': True, 'isRequired': True},
+            {'fieldKey': 'firstName', 'inputType': 'Text Field', 'isSelected': True, 'isRequired': True},
+            {'fieldKey': 'email', 'inputType': 'Email', 'isSelected': True, 'isRequired': True},
+            {'fieldKey': 'phoneNumber', 'inputType': 'Phone', 'isSelected': True, 'isRequired': True},
+            {'fieldKey': 'address', 'inputType': 'Text Field', 'isSelected': True, 'isRequired': False},
+            {'fieldKey': 'country', 'inputType': 'Select', 'isSelected': True, 'isRequired': True},
+            {'fieldKey': 'zip', 'inputType': 'Text Field', 'isSelected': False, 'isRequired': True},
+            {'fieldKey': 'loyaltyId', 'inputType': 'Text Field', 'isSelected': True, 'isHidden': True, 'isRequired': True},
+            {'fieldKey': 'moreDetailsHelpText', 'inputType': 'TextBlock', 'isSelected': True},
+            # shown only for an access request: never on a deletion
+            {'fieldKey': 'dateOfBirth', 'inputType': 'DateTime', 'isSelected': True, 'isRequired': True, 'hasVisibilityRule': True, 'visibilityRules': {'rules': [
+                {'ruleConditions': [{'selectedField': 'requestTypes', 'ruleSubConditions': [{'comparisonOperator': 'EQUALS', 'valueToCompareWith': 'RequestType2'}]}], 'actions': [{'action': 'SHOW_QUESTION'}]}]}},
+            # shown for a deletion: asked
+            {'fieldKey': 'nationalId', 'inputType': 'Text Field', 'isSelected': True, 'isRequired': True, 'hasVisibilityRule': True, 'visibilityRules': {'rules': [
+                {'ruleConditions': [{'selectedField': 'requestTypes', 'ruleSubConditions': [{'comparisonOperator': 'EQUALS', 'valueToCompareWith': 'RequestType1'}]}], 'actions': [{'action': 'SHOW_QUESTION'}]}]}},
+            # a rule on some other answer: only sometimes
+            {'fieldKey': 'formField9', 'inputType': 'Text Field', 'isSelected': True, 'isRequired': True, 'hasVisibilityRule': True},
+        ],
+        'formSettingInputs': [{'fieldName': 'AttachmentSubmission', 'value': True}],
+        'idVerification': {'EmailVerification': True, 'EnablePhoneNumberVerification': True, 'IdVerificationEnabled': False}}}}).replace('"', '&q;') + '</script></html>'
+
+GOOGLE_FORM = '<script>var FB_PUBLIC_LOAD_DATA_ = ' + json.dumps([None, ['about', [
+    [1, 'Where do you live?', None, 2, [[11, [['US'], ['Outside the US']], 1]]],
+    [2, 'Email Address', None, 0, [[12, None, 1]]],
+    [3, 'US residents', None, 8, None],
+    [4, 'Street Address', None, 0, [[14, None, 1]]],
+    [5, 'Telephone', None, 0, [[15, None, 0]]],
+]]]) + ';</script>'
+
+PLAIN_FORM = '''<form action="/x" method="post"><input type="hidden" name="token" value="1">
+<label for="n">Full name <span class="gfield_required">*</span></label><input id="n" name="name">
+<label for="e">Email</label><input id="e" name="email" required>
+<label for="b">Birthdate</label><input id="b" name="dob" aria-required="true">
+<label>Phone <input name="phone"></label>
+<label for="p">Proof of authorization (agents) *</label><input id="p" type="file" name="proof">
+<input type="submit" value="Send"></form>'''
+
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -1935,3 +1982,87 @@ class Case(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+    def form_broker(self):
+        self.person()
+        return next(iter(self.state['brokers'].values()))  # Example Broker 1: broker1.example.com
+
+    def test_a_onetrust_form_says_what_a_deletion_request_must_give_and_what_it_need_not(self):
+        found = fdb.check_form('https://privacyportal.onetrust.com/webform/a/b', self.form_broker(), read=lambda url, broker: ONETRUST_FORM)
+        self.assertEqual(found['made_with'], 'OneTrust')
+        labels = [f['label'] for f in found['fields']]
+        self.assertNotIn('Date of Birth', labels, 'shown only for access requests')
+        self.assertNotIn('Zip', labels, 'not on the form')
+        self.assertNotIn('Loyalty ID', labels, 'hidden')
+        self.assertEqual(found['needs'], ['identity document', 'phone number'])
+        self.assertEqual(found['optional'], ['file upload', 'street address'])
+        self.assertTrue(found['email_check'] and found['phone_check'])
+        self.assertIn('It insists on: identity document, phone number.', found['meaning'])
+        self.assertIn('run "noid"', found['meaning'])
+        self.assertEqual(next(f['required'] for f in found['fields'] if f['label'].startswith('Is there a minor')), 'sometimes')
+
+    def test_a_google_form_counts_later_sections_as_sometimes(self):
+        found = fdb.check_form('https://docs.google.com/forms/d/e/x/viewform', self.form_broker(), read=lambda url, broker: GOOGLE_FORM)
+        self.assertEqual(found['made_with'], 'Google Forms')
+        self.assertEqual((found['needs'], found['may_need'], found['optional']), ([], ['street address'], ['phone number']))
+        self.assertIn('It needs nothing your letter did not already give them.', found['meaning'])
+        for label, asks in [('State', 'region'), ('In which state do you reside?', 'region'), ('Please state what information you would like deleted', ''), ('Please state the Personal Information you would like corrected', '')]:
+            self.assertEqual(fdb.asks_for(label), asks, label)
+
+    def test_a_plain_form_reads_labels_and_required_marks_and_an_agent_upload_is_not_asked_of_you(self):
+        found = fdb.check_form('https://broker1.example.com/privacy', self.form_broker(), read=lambda url, broker: PLAIN_FORM)
+        fields = {f['label']: f['required'] for f in found['fields']}
+        self.assertEqual(fields, {'Full name': 'yes', 'Email': 'yes', 'Birthdate': 'yes', 'Phone': 'no', 'Proof of authorization (agents)': 'sometimes'})
+        self.assertEqual((found['needs'], found['may_need'], found['optional']), (['date of birth'], ['file upload'], ['phone number']))
+
+    def test_a_page_built_by_scripts_is_called_unknown_not_guessed(self):
+        found = fdb.check_form('https://broker1.example.com/privacy', self.form_broker(), read=lambda url, broker: '<div id="root"></div><script src="app.js"></script>')
+        self.assertEqual((found['made_with'], found['fields']), ('unknown', []))
+        self.assertIn('Open it and look', found['meaning'])
+
+    def test_only_their_own_site_or_a_form_service_is_ever_read(self):
+        broker = self.form_broker()
+        for url, ok in [('https://broker1.example.com/privacy', True), ('https://www.broker1.example.com/x', True), ('https://privacyportal.onetrust.com/webform/a/b', True),
+                        ('https://acme-privacy.my.onetrust.com/webform/a/b', True), ('https://docs.google.com/forms/d/e/x/viewform', True), ('https://docs.google.com/document/d/x', False),
+                        ('http://broker1.example.com/privacy', False), ('https://tracker.example.net/click?u=1', False), ('https://evil-onetrust.com/x', False)]:
+            self.assertEqual(fdb.form_host_allowed(url, broker), ok, url)
+        with mock.patch.object(fdb.urllib.request, 'urlopen') as opened:
+            with self.assertRaises(fdb.Oops):
+                fdb.read_page('https://tracker.example.net/click', broker)
+            opened.assert_not_called()
+            response = opened.return_value.__enter__.return_value
+            response.geturl.return_value = 'https://elsewhere.example.org/landing'
+            with self.assertRaises(fdb.Oops):
+                fdb.read_page('https://broker1.example.com/privacy', broker)
+            sent = opened.call_args[0][0]
+            self.assertNotIn('Cookie', sent.headers)
+            self.assertIn('fuck_data_brokers', sent.headers['User-agent'])
+
+    def test_the_form_a_reply_names_is_kept_but_never_a_link_made_for_you(self):
+        broker, profile = self.form_broker(), self.state['profile']
+        reply = ('To opt out of sales click here https://privacyportal.onetrust.com/webform/t/optout.\n'
+                 'For a data deletion request, please click here <https://privacyportal.onetrust.com/webform/t/delete>.\n'
+                 'Track: https://abc.r.us-east-1.awstrack.me/I0/x and yours: https://broker1.example.com/r?e=avery%40example.com')
+        self.assertEqual(fdb.form_link(reply, broker, profile), 'https://privacyportal.onetrust.com/webform/t/delete')
+        self.assertEqual(fdb.form_link('Confirm: https://broker1.example.com/confirm/avery@example.com', broker, profile), '')
+        self.assertEqual(fdb.form_link('See https://broker1.example.com/req-1a2b3c4d/form', broker, profile, 'req-1a2b3c4d'), '')
+
+    def test_a_use_our_form_reply_keeps_its_link_and_checkform_reads_it(self):
+        request = self.sent_request()
+        result = fdb.read_reply(self.state, request['ref'], 'This mailbox is not monitored. Please submit your deletion request through our privacy portal: https://privacyportal.onetrust.com/webform/t/delete')
+        self.assertEqual(result['form'], 'https://privacyportal.onetrust.com/webform/t/delete')
+        self.assertEqual(fdb.request_form(self.state, request), 'https://privacyportal.onetrust.com/webform/t/delete')
+        with mock.patch.object(fdb, 'read_page', return_value=ONETRUST_FORM) as read:
+            found = fdb.form_check(self.state, request['ref'])
+        self.assertEqual(read.call_args[0][0], 'https://privacyportal.onetrust.com/webform/t/delete')
+        self.assertEqual(found['needs'], ['identity document', 'phone number'])
+        self.assertEqual(request['form_check']['needs'], ['identity document', 'phone number'])
+        page = Path(fdb.write_forms_page(self.state)).read_text(encoding='utf-8')
+        self.assertIn('href="https://privacyportal.onetrust.com/webform/t/delete"', page)
+        self.assertIn('What it asks:', page)
+        with self.assertRaises(fdb.Oops):
+            fdb.form_check(self.state, 'req-00000000')
+        with mock.patch.object(fdb, 'read_page', side_effect=fdb.urllib.error.URLError('timed out')):
+            with self.assertRaises(fdb.Oops):
+                fdb.form_check(self.state, request['ref'])

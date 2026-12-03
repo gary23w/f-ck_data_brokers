@@ -29,6 +29,7 @@ import email.utils
 import getpass
 import hashlib
 import html
+import html.parser
 import imaplib
 import io
 import json
@@ -852,7 +853,8 @@ def write_forms_page(state):
         broker = state['brokers'][request['broker']]
         kind = ' <small>reminder</small>' if request.get('reminded') else ''
         cards.append('<section><h2>' + e(broker['name']) + ' <small>' + e(request['ref']) + '</small>' + kind + '</h2>'
-                     '<p><a class="go" href="' + e(form_url(broker)) + '" target="_blank" rel="noopener noreferrer">Open their form</a></p>'
+                     '<p><a class="go" href="' + e(request_form(state, request)) + '" target="_blank" rel="noopener noreferrer">Open their form</a></p>'
+                     + ('<p><b>What it asks:</b> ' + e(request['form_check']['meaning']) + '</p>' if request.get('form_check') else '') +
                      '<p>Paste as needed: <button data-copy="' + e(profile['name']) + '">Copy name</button> <button data-copy="' + e(profile['email']) + '">Copy email</button> '
                      + ('<button data-copy="' + e(profile['email2']) + '">Copy other email</button> ' if profile.get('email2') else '')
                      + location_buttons + '<button data-copy="' + e(request['body']) + '">Copy request text</button></p>'
@@ -1078,10 +1080,12 @@ def read_reply(state, ref, text):
         broker['email'] = moved
         request.update(state='draft', draft=write_draft(profile, moved, request['subject'], request['body'], ref, 'request'))
         result['meaning'] += ' The letter now goes to ' + moved + '. It is on your send page.'
-    elif kind in ('use_form', 'bounced') and form_url(broker):
+    elif kind in ('use_form', 'bounced') and (form_url(broker) or kind == 'use_form' and form_link(text, broker, profile, ref)):
         # You are right here, so filling their form beats arguing about it by email.
         request.update(state='form', via='form', body=form_text(profile, request['law'], ref))
-        result['form'] = form_url(broker)
+        if kind == 'use_form' and form_link(text, broker, profile, ref):  # the form they named, not just their home page
+            request['form_url'] = form_link(text, broker, profile, ref)
+        result['form'] = request_form(state, request)
         result['meaning'] += ' It is on your forms page now: run "forms".'
     elif kind in ('done', 'no_record', 'bounced'):
         request['state'] = kind
@@ -1214,6 +1218,237 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL):
     return out
 
 
+# ---------------------------------------------------------------- what their form asks for
+
+# Companies that run privacy request forms for many brokers. A link in a broker's reply is kept, and a form page is
+# read, only when it is on the broker's own domain or on one of these. Anything else (a click tracker, a link
+# shortener, a stranger's site) is left alone.
+FORM_HOSTS = ('onetrust.com', 'dporganizer.com', 'datagrail.io', 'ketch.com', 'transcend.io', 'securiti.ai', 'truyo.com', 'osano.com', 'trustarc.com')
+GOOGLE_FORMS = re.compile(r'https://docs\.google\.com/forms/', re.IGNORECASE)
+
+# What a field asks for, read from its label. The first match wins, so "Email address" is an email, not an address.
+ASKS = [
+    ('identity document', r'\b(?:government|passport|driver.?s?.licen[cs]e|national.?id|identity (?:document|card|number)|photo id|id (?:card|document|file)|social security|ssn|uniqueid|sin|in?dentification)\b|nationalid'),
+    ('photo of you', r'\b(?:photo|photograph|selfie|picture|image of your face)\b'),
+    ('date of birth', r'\b(?:date of birth|birth ?date|birthday|dob)\b|dateofbirth'),
+    ('email', r'e-?mail'),
+    ('phone number', r'\b(?:phone|telephone|mobile|cell)\b|phonenumber'),
+    ('postal code', r'\b(?:zip|postal|post ?code)\b'),
+    ('street address', r'\b(?:address|street)\b'),
+    ('name', r'\bname\b|firstname|lastname'),
+    ('city', r'\b(?:city|town|locality)\b'),
+    ('region', r'\b(?:(?<!please )state(?! (?:the|what|which|why|your|any))|province|region|territor(?:y|ies)|county)\b'),  # "please state what..." is a verb
+    ('country', r'\bcountry\b'),
+]
+# What every letter already gives a broker. A form asking for anything else is asking for more than it needs to find you.
+LETTER_GIVES = {'name', 'email', 'city', 'region', 'country'}
+FORM_CHOICES = ('Multiselect', 'Select', 'TextBlock')
+
+
+def asks_for(label, kind=''):
+    """What a question wants from you. A list to pick from only counts when it asks where you live, or for a document or photo."""
+    text = ' '.join(str(label).lower().split())
+    what = next((what for what, pattern in ASKS if re.search(pattern, text)), '')
+    if kind == 'File':
+        return what if what in ('identity document', 'photo of you') else 'file upload'
+    return what if kind not in FORM_CHOICES or what in ('identity document', 'photo of you', 'region', 'country') else ''
+
+
+def registered_domain(host):
+    parts = str(host).lower().strip('.').split('.')
+    return '.'.join(parts[-3:] if len(parts) > 2 and len(parts[-1]) == 2 and parts[-2] in ('co', 'com', 'org', 'net', 'gov', 'ac') else parts[-2:])
+
+
+def form_host_allowed(url, broker):
+    """A form page we may read: https, and on the broker's own domain or a known privacy form service."""
+    parsed = urllib.parse.urlsplit(str(url))
+    host = (parsed.hostname or '').lower()
+    if parsed.scheme != 'https' or not host:
+        return False
+    theirs = {registered_domain(email_domain(broker.get('email')))} | {registered_domain(urllib.parse.urlsplit(web_address(broker.get(k))).hostname or '') for k in ('website', 'rights_url')}
+    return bool(GOOGLE_FORMS.match(url)) or registered_domain(host) in (theirs - {''}) or any(host == h or host.endswith('.' + h) for h in FORM_HOSTS)
+
+
+def form_link(text, broker, profile, ref=''):
+    """The form a reply sends you to, if it names one we may read. A link carrying your email address or the request's
+    reference was made for you alone, so it is never kept: following it would tell them you read their mail."""
+    text = html.unescape(str(text))
+    mine = [v.strip().lower() for v in ','.join(filter(None, (profile.get('email'), profile.get('email2'), ref))).split(',') if v.strip()]
+    best, score = '', -1
+    for found in re.finditer(r'https://[^\s"<>\'\])]+', text):
+        url = found.group(0).rstrip('.,;:!?')
+        if not form_host_allowed(url, broker) or any(v in urllib.parse.unquote(url).lower() for v in mine):
+            continue
+        before = text[max(0, found.start() - 120):found.start()].lower()
+        points = 3 * bool(re.search(r'delet|eras', before)) + bool(re.search(r'form|portal|request|privacy', before + url.lower())) - bool(re.search(r'opt.?out|unsubscribe', before))
+        if points > score:
+            best, score = url, points
+    return best
+
+
+def read_page(url, broker):
+    """Fetch one form page, the way a browser asks for it, but with no cookies and nothing about you. Redirects that
+    leave the broker's domain and the form services are refused."""
+    if not form_host_allowed(url, broker):
+        raise Oops('That page is not on ' + broker['name'] + '\'s own website or a privacy form service, so it is not read.')
+    asked = urllib.request.Request(url, headers={'User-Agent': 'fuck_data_brokers/' + VERSION + ' (reads what a privacy form asks for)', 'Accept': 'text/html,*/*'})
+    with urllib.request.urlopen(asked, timeout=30) as response:  # nosec B310
+        if not form_host_allowed(response.geturl(), broker):
+            raise Oops('Their page sent me on to ' + (urllib.parse.urlsplit(response.geturl()).hostname or 'somewhere else') + ', which is not theirs, so I stopped.')
+        return response.read(8 * 1024 * 1024).decode('utf-8', 'replace')
+
+
+def onetrust_fields(page):
+    """OneTrust forms carry their whole setup in the page: every question, whether it is required, the rules that show
+    it, and the checks after you submit."""
+    found = re.search(r'<script id="dsar-components-state" type="application/json">(.*?)</script>', page, re.DOTALL)
+    if not found:
+        return None
+    raw = found.group(1)
+    for coded, plain in (('&q;', '"'), ('&s;', "'"), ('&l;', '<'), ('&g;', '>'), ('&a;', '&')):
+        raw = raw.replace(coded, plain)
+    body = next((v.get('body') for k, v in json.loads(raw).items() if '/webform/' in k and isinstance(v, dict)), None)
+    if not isinstance(body, dict):
+        return None
+    words = next((body.get('formTranslations', {}).get(code) for code in ('en-us', 'en') if body.get('formTranslations', {}).get(code)), {})
+    deletion = {t['fieldName'] for t in body.get('requestTypes', []) if t.get('isSelected') and re.search(r'delet|eras', str(words.get(t['fieldName'], '')), re.IGNORECASE)}
+    fields = []
+    for field in body.get('formFields', []):
+        if not field.get('isSelected') or field.get('isHidden') or field.get('inputType') == 'TextBlock':
+            continue
+        required = 'yes' if field.get('isRequired') else 'no'
+        if required == 'yes' and field.get('hasVisibilityRule'):
+            rules = (field.get('visibilityRules') or {}).get('rules') or []
+            conditions = [c for rule in rules for c in rule.get('ruleConditions', [])]
+            if rules and all(c.get('selectedField') == 'requestTypes' for c in conditions) and all(a.get('action') == 'SHOW_QUESTION' for rule in rules for a in rule.get('actions', [])):
+                if not any(s.get('valueToCompareWith') in deletion for c in conditions for s in c.get('ruleSubConditions', [])):
+                    continue  # shown only for other kinds of request, never for a deletion
+            else:
+                required = 'sometimes'
+        fields.append({'label': str(words.get(field.get('fieldKey')) or field.get('fieldKey'))[:120], 'type': field.get('inputType', ''), 'required': required})
+    checks = body.get('idVerification') or {}
+    if any(s.get('fieldName') == 'AttachmentSubmission' and s.get('value') for s in body.get('formSettingInputs', [])):
+        fields.append({'label': 'Attach a file', 'type': 'File', 'required': 'no'})
+    return {'made_with': 'OneTrust', 'fields': fields, 'email_check': bool(checks.get('EmailVerification')), 'phone_check': bool(checks.get('EnablePhoneNumberVerification')),
+            'id_check': bool(checks.get('IdVerificationEnabled')) and 'NoVerificationApplied' not in (checks.get('DefaultIdVerification') or [])}
+
+
+def google_form_fields(page):
+    """A Google Form lists its questions in the page. Questions after the first section may be skipped, depending on
+    the answers, so there they count as asked only sometimes."""
+    found = re.search(r'FB_PUBLIC_LOAD_DATA_\s*=\s*(\[.*?\]);\s*</script>', page, re.DOTALL)
+    if not found:
+        return None
+    fields, section = [], 0
+    for item in json.loads(found.group(1))[1][1] or []:
+        if item[3] == 8:
+            section += 1
+        if item[3] in (6, 8, 11, 12) or len(item) < 5 or not item[4]:
+            continue
+        required = bool(item[4][0][2]) if len(item[4][0]) > 2 else False
+        fields.append({'label': ' '.join(str(item[1] or '').split())[:120], 'type': 'File' if item[3] == 13 else 'Select' if item[3] in (2, 3, 4, 5, 7) else 'Text',
+                       'required': ('sometimes' if section else 'yes') if required else 'no'})
+    return {'made_with': 'Google Forms', 'fields': fields, 'email_check': False, 'phone_check': False, 'id_check': False}
+
+
+class FormReader(html.parser.HTMLParser):
+    """The questions of a plain web form: each input, box and list, its label, and whether it must be filled."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.labels, self.controls, self.label, self.text = {}, [], None, []
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or '' for k, v in attrs}
+        if tag == 'label':
+            self.label, self.text = a.get('for', ''), []
+        elif tag == 'span' and 'required' in a.get('class', '') and self.label is not None:
+            self.text.append('*')
+        elif tag in ('input', 'select', 'textarea') and a.get('type', '').lower() not in ('hidden', 'submit', 'button', 'reset', 'image', 'search'):
+            self.controls.append({**a, 'tag': tag, 'inside': self.label if self.label is not None else None})
+
+    def handle_data(self, data):
+        if self.label is not None:
+            self.text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == 'label' and self.label is not None:
+            self.labels[self.label or str(len(self.controls)) + '+'] = ' '.join(''.join(self.text).split())
+            self.label = None
+
+
+def html_form_fields(page):
+    reader = FormReader()
+    reader.feed(page)
+    fields, seen = [], set()
+    for control in reader.controls:
+        label = reader.labels.get(control.get('id', '')) or (reader.labels.get(str(reader.controls.index(control)) + '+') if control['inside'] == '' else '') \
+            or control.get('aria-label') or control.get('placeholder') or control.get('name', '')
+        name = control.get('name') or label
+        if not label or name in seen or control.get('type', '').lower() in ('radio', 'checkbox'):
+            continue
+        seen.add(name)
+        required = 'required' in control or control.get('aria-required') == 'true' or '*' in label or '(required)' in label.lower()
+        fields.append({'label': label.replace('*', '').replace('(Required)', '').strip()[:120], 'type': 'File' if control.get('type', '').lower() == 'file' else 'Text', 'required': 'yes' if required else 'no'})
+    return {'made_with': 'a plain web form', 'fields': fields, 'email_check': False, 'phone_check': False, 'id_check': False} if fields else None
+
+
+def check_form(url, broker, read=None):
+    """Read their form and say what it would take from you, compared with what your letter already gave them.
+    Nothing is filled in or sent; the page is only read."""
+    page = (read or read_page)(url, broker)
+    form = onetrust_fields(page) or google_form_fields(page) or html_form_fields(page)
+    if not form:
+        return {'url': url, 'made_with': 'unknown', 'fields': [], 'needs': [], 'may_need': [], 'optional': [], 'checked': day(now()),
+                'meaning': 'Their form is built by scripts as it opens, so its questions cannot be read from here. Open it and look before you type anything.'}
+    for field in form['fields']:
+        field['asks'] = asks_for(field['label'], field['type'])
+        if field['required'] == 'yes' and re.search(r'\bagent\b|authori[sz]|on (?:someone|somebody)(?: else)?.s behalf|behalf of', field['label'], re.IGNORECASE):
+            field['required'] = 'sometimes'  # asked of someone acting for you, not of you
+    beyond = lambda level: sorted({f['asks'] for f in form['fields'] if f['required'] == level and f['asks'] and f['asks'] not in LETTER_GIVES})
+    needs, may_need = beyond('yes'), [a for a in beyond('sometimes') if a not in beyond('yes')]
+    optional = [a for a in beyond('no') if a not in needs + may_need]
+    if form['id_check']:
+        needs = sorted(set(needs) | {'identity document'})
+    words = ['Made with ' + form['made_with'] + '.']
+    if needs:
+        words.append('It insists on: ' + ', '.join(needs) + '. Your letter did not give them ' + ('that' if len(needs) == 1 else 'those') + '. ' +
+                     ('A document or a photo of you is a wall: run "noid" for this request instead. ' if 'identity document' in needs or 'photo of you' in needs else '') +
+                     'You can leave it: your request by email stands.')
+    else:
+        words.append('It needs nothing your letter did not already give them.')
+    if may_need:
+        words.append('Depending on your answers it may also ask for: ' + ', '.join(may_need) + '.')
+    if optional:
+        words.append('Leave these empty, they are optional: ' + ', '.join(optional) + '.')
+    words += ['It sends a link to your email to confirm.'] * form['email_check'] + ['It wants to confirm your phone number.'] * form['phone_check']
+    return {'url': url, 'made_with': form['made_with'], 'fields': form['fields'], 'needs': needs, 'may_need': may_need, 'optional': optional,
+            'email_check': form['email_check'], 'phone_check': form['phone_check'], 'checked': day(now()), 'meaning': ' '.join(words)}
+
+
+def request_form(state, request):
+    """The form for this request: the one their reply named, or their privacy page."""
+    return request.get('form_url') or form_url(state['brokers'][request['broker']])
+
+
+def form_check(state, ref, url=''):
+    """Read the form for a request (or another page of the same broker's that you give) and keep what it asks for with the request."""
+    request = state['requests'].get(str(ref or '').strip())
+    if not request:
+        raise Oops('No request with reference ' + str(ref) + '.')
+    broker = state['brokers'][request['broker']]
+    url = str(url or '').strip() or request_form(state, request)
+    if not url:
+        raise Oops(broker['name'] + ' has no form page on record. Give its address.')
+    try:
+        found = check_form(url, broker)
+    except (urllib.error.URLError, OSError, ValueError) as problem:
+        raise Oops('Their form could not be read: ' + (str(getattr(problem, 'reason', '') or problem) or type(problem).__name__)[:160]) from None
+    request['form_check'] = {k: found[k] for k in ('url', 'made_with', 'needs', 'may_need', 'optional', 'checked', 'meaning')}
+    log(request, 'Form read: ' + (', '.join(found['needs']) or 'nothing') + ' beyond what the letter gave.')
+    return {'ref': request['ref'], 'broker': broker['name'], **found}
+
+
 ID_WALL = 'Your web form will not accept this request without a government identity document, which I do not agree to provide. This letter is my request, made in writing to the address you publish for privacy matters.'
 WALL_WHY = 'takes requests only through a form that demands an identity document'
 
@@ -1262,10 +1497,10 @@ def chase(state):
                 log(request, 'Reminder written.')
                 out['reminders'].append({'ref': request['ref'], 'broker': broker['name'], 'to': broker['email'], 'subject': subject, 'body': body,
                                          'draft': queue(state, profile, broker, request['ref'], 'reminder', subject, body)})
-            elif form_url(broker):
+            elif request_form(state, request):
                 request.update(state='form', via='form', body=body, reminded=now())
                 log(request, 'Reminder placed on your forms page.')
-                out['reminders'].append({'ref': request['ref'], 'broker': broker['name'], 'form': form_url(broker), 'body': body})
+                out['reminders'].append({'ref': request['ref'], 'broker': broker['name'], 'form': request_form(state, request), 'body': body})
             continue
         regulator, how = REGULATOR[request['law']]
         why = ('refused twice and ignored the final notice' if 'final_notice' in request['answers'] and request.get('notice_due', 0) < now() and request['state'] not in ('done', 'no_record') else
@@ -1336,6 +1571,9 @@ TOOLS = [
      'Given a request reference instead, it sets aside the answer, reminder or notice waiting to go for that request, without recording it as sent.', {'text': 'Part of a broker name, or a request reference', 'undo': '"yes" to stop skipping them'}, ['text']),
     ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Letters include the name and email address, plus any second email, locality, region and country or territory supplied.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'limit': 'How many (default 10)', 'match': 'Only brokers whose name contains this text'}, []),
+    ('fdb_check_form', 'Before the person fills a broker\'s form: read the form page and say what it asks for, compared with what their letter already gave (name, email, city, region, country). '
+     'The tool fetches the page itself, with no cookies and nothing about the person, and only from the broker\'s own website or a known privacy form service; you need not open it. It fills in and submits nothing. '
+     'Tell the person what is required, what they can leave empty, and whether the form is worth their time.', {'ref': 'Request reference', 'url': 'Optional: another page of the same broker\'s form, if the one on record is wrong'}, ['ref']),
     ('fdb_form_demands_id', 'Call this when a broker\'s form will not go through without a photo of the person\'s identity document. Never upload one. The request carries on by email, or the tool says where to complain.', {'ref': 'Request reference'}, ['ref']),
     ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
     ('fdb_mark_sent', 'Record that the person sent these letters themselves.', {'refs': 'Comma-separated references, or "all"'}, ['refs']),
@@ -1364,7 +1602,7 @@ def call_tool(name, args):
     simple = {
         'fdb_status': lambda: status(state), 'fdb_import_brokers': lambda: {**load_brokers(state), 'credit': REGISTRY_CREDIT},
         'fdb_add_broker': lambda: {'added': add_broker(state, args.get('name', ''), args.get('email', ''), args.get('website', ''))},
-        'fdb_find_brokers': lambda: find_brokers(state, args.get('text', '')), 'fdb_form_demands_id': lambda: form_demands_id(state, args.get('ref', '')),
+        'fdb_find_brokers': lambda: find_brokers(state, args.get('text', '')), 'fdb_form_demands_id': lambda: form_demands_id(state, args.get('ref', '')), 'fdb_check_form': lambda: form_check(state, args.get('ref', ''), args.get('url', '')),
         'fdb_skip_brokers': lambda: skip_brokers(state, args.get('text', ''), str(args.get('undo', '')).strip().lower() in ('yes', 'true', '1')),
         'fdb_mark_sent': lambda: {'marked_sent': record_sent(state, [r.strip() for r in str(args.get('refs', '')).split(',') if r.strip()])},
         'fdb_read_reply': lambda: read_reply(state, str(args.get('ref', '')).strip(), args.get('text', '')),
@@ -1390,7 +1628,7 @@ def call_tool(name, args):
     elif name == 'fdb_forms':
         prepare_forms(state, int(args.get('limit') or 10), args.get('match', ''))
         profile = need_profile(state)
-        out = {'forms': [{'ref': r['ref'], 'broker': state['brokers'][r['broker']]['name'], 'form_page': form_url(state['brokers'][r['broker']]),
+        out = {'forms': [{'ref': r['ref'], 'broker': state['brokers'][r['broker']]['name'], 'form_page': request_form(state, r), **({'what_it_asks': r['form_check']['meaning']} if r.get('form_check') else {}),
                           'enter': {**{key: profile[key] for key in ('name', 'email', 'email2', 'city', 'region', 'country') if key in profile}, 'request_text': r['body']}}
                          for r in state['requests'].values() if form_waiting(r)],
                'page_for_the_person': write_forms_page(state)}
@@ -2071,6 +2309,7 @@ COMMANDS = [
     ('find', 'look through the broker list by name', [('text', dict(nargs='?', default=''))]),
     ('skip', 'never write to brokers whose name contains this text; with a req-... reference, set aside what waits to go for that request', [('text', {}), ('--undo', dict(action='store_true', help='stop skipping them'))]),
     ('noid', 'a form demanded your ID: carry the request on without it', [('ref', {})]),
+    ('checkform', 'read a broker\'s form and say what it would take from you, before you fill it', [('ref', {}), ('url', dict(nargs='?', default='', help='another page of their form, if the one on record is wrong'))]),
     ('send', 'send the drafts from your own mailbox', [('--limit', dict(type=int, default=20))]),
     ('forms', 'brokers with no email: their form and your details, ready to paste', [('--limit', dict(type=int, default=10)), ('--match', dict(default='', help='only brokers whose name contains this text'))]),
     ('update-list', '(maintainers) write the bundled brokers.json', [('file', dict(nargs='?', default=str(BUNDLED_LIST))), ('--from', dict(dest='files', action='append', default=[], metavar='KEY=FILE', help='a registry file downloaded by hand, for example or=oregon.csv'))]),
@@ -2118,6 +2357,14 @@ def do_noid(state, ref):
         print('\nYour answer is written and on your send page:\n  ' + write_send_page(state) + '\n\n' + result['answer']['body'])
 
 
+def do_checkform(state, ref, url=''):
+    found = form_check(state, ref, url)
+    print('\n' + found['broker'] + ': ' + found['url'] + '\n' + found['meaning'])
+    for field in found['fields']:
+        if field['required'] != 'no' or field['asks'] not in ('', *LETTER_GIVES):
+            print('  ' + {'yes': 'required ', 'sometimes': 'sometimes', 'no': 'optional '}[field['required']] + '  ' + field['label'] + ('  (' + field['asks'] + ')' if field['asks'] else ''))
+
+
 def do_auto(state, limit, send, read):
     done = routine(state, limit, send, read)
     for label, value, page in [('Brokers new to the list: ', done['new_brokers'], None), ('Letters written:         ', done['letters_written'], None), ('Reminders written:       ', done['reminders_written'], None),
@@ -2155,7 +2402,7 @@ def run_cli(argv=None):
         'setup': lambda: do_setup(state), 'brokers': lambda: do_import(state), 'chase': lambda: do_chase(state), 'status': lambda: show(status(state)), 'more': lambda: do_more(state),
         'add': lambda: print('Added ' + add_broker(state, args.name, args.email, args.website)),
         'letters': lambda: do_letters(state, args.limit, args.match, args.everything), 'apps': lambda: show(apps(state, args.text)), 'find': lambda: do_find(state, args.text), 'skip': lambda: do_skip(state, args.text, args.undo),
-        'noid': lambda: do_noid(state, args.ref), 'send': lambda: do_send(state, args.limit), 'forms': lambda: do_forms(state, args.limit, args.match),
+        'noid': lambda: do_noid(state, args.ref), 'checkform': lambda: do_checkform(state, args.ref, args.url), 'send': lambda: do_send(state, args.limit), 'forms': lambda: do_forms(state, args.limit, args.match),
         'sent': lambda: print('Marked as sent: ' + (', '.join(record_sent(state, args.refs)) or 'nothing')), 'reply': lambda: do_reply(state, args.ref, args.file), 'auto': lambda: do_auto(state, args.limit, args.send, args.inbox), 'inbox': lambda: do_inbox(state),
         'teach': lambda: print('Learned. Rules you taught it: ' + str(teach(state, args.kind, args.phrase)['rules_you_taught']) + '. Run "share" to give them to everyone.'),
         'share': lambda: print('\n'.join(share(state)) or 'Nothing taught yet.'),
