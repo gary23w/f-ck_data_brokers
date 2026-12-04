@@ -1125,6 +1125,61 @@
     "eu"
    ],
    "checked": "2026-12-02"
+  },
+  {
+   "name": "ExportersIndia (Weblink)",
+   "email": "grievance.officer@weblink.in",
+   "website": "https://www.exportersindia.com",
+   "rights_url": "https://www.exportersindia.com/privacy-policy.htm",
+   "evidence": "https://www.exportersindia.com/privacy-policy.htm",
+   "only": [
+    "india"
+   ],
+   "checked": "2026-12-03"
+  },
+  {
+   "name": "Justdial",
+   "email": "privacy@justdial.com",
+   "website": "https://www.justdial.com",
+   "rights_url": "https://www.justdial.com/privacy-policy",
+   "evidence": "https://www.justdial.com/privacy-policy",
+   "only": [
+    "india"
+   ],
+   "checked": "2026-12-03"
+  },
+  {
+   "name": "Magicbricks",
+   "email": "grievance@magicbricks.com",
+   "website": "https://www.magicbricks.com",
+   "rights_url": "https://property.magicbricks.com/terms/privacy-policy.html",
+   "evidence": "https://property.magicbricks.com/terms/privacy-policy.html",
+   "only": [
+    "india"
+   ],
+   "checked": "2026-12-03"
+  },
+  {
+   "name": "TradeIndia",
+   "email": "grievances@tradeindia.com",
+   "website": "https://www.tradeindia.com",
+   "rights_url": "https://www.tradeindia.com/privacy_policy.html",
+   "evidence": "https://www.tradeindia.com/privacy_policy.html",
+   "only": [
+    "india"
+   ],
+   "checked": "2026-12-03"
+  },
+  {
+   "name": "Truecaller India",
+   "email": "rgo.india@truecaller.com",
+   "website": "https://www.truecaller.com",
+   "rights_url": "https://www.truecaller.com/privacy-policy",
+   "evidence": "https://www.truecaller.com/privacy-policy",
+   "only": [
+    "india"
+   ],
+   "checked": "2026-12-03"
   }
  ],
  "looked_at": {
