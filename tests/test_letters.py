@@ -15,7 +15,7 @@ class LetterTests(FdbCase):
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
-                 'peru': 'Law No. 29733', 'uruguay': 'Law No. 18,331', 'israel': 'section 17F(b)', 'other': 'your privacy policy'}
+                 'peru': 'Law No. 29733', 'uruguay': 'Law No. 18,331', 'israel': 'section 17F(b)', 'india': 'section 12(3)', 'other': 'your privacy policy'}
         for place, cite in cites.items():
             state = {'profile': None, 'brokers': {}, 'requests': {}}
             person.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', place)
@@ -160,6 +160,24 @@ class LetterTests(FdbCase):
         self.assertIn('ppa@justice.gov.il', laws.REGULATOR['il_privacy'][1])
         for body in (chile['body'], israel['body']):
             self.assertNotIn('General Data Protection Regulation', body)
+
+    def test_india_quotes_the_dpdp_act_and_says_plainly_when_the_right_starts(self):
+        self.assertEqual(laws.PLACES['india'], ('India', 'dpdp'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('india')
+        for words in ('Digital Personal Data Protection Act, 2023', 'Act No. 22 of 2023', 'section 12(3)', 'section 6(4)', 'section 8(7)', 'section 13',
+                      'Digital Personal Data Protection Rules, 2025', 'rule 14(3)', 'within a period not exceeding ninety days', '13 May 2027'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'], r'within (one month|\d+ days)|thirty days', 'the Act fixes no time to erase, so the letter claims none')
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        self.assertNotIn('General Data Protection Regulation', request['body'])
+        self.assertEqual(laws.DEADLINE_DAYS['dpdp'], 30)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Data Protection Board of India', notice['body'])
+        self.assertIn('dpbi.gov.in', laws.REGULATOR['dpdp'][1])
+        self.assertIn('13 May 2027', laws.REGULATOR['dpdp'][1], 'the complaint and inquiry powers are not open before that date')
 
     def test_complaint_advice_follows_the_regulators_own_rules(self):
         self.assertIn('Data protection complaint', laws.REGULATOR['uk_gdpr'][1], 'since the Data (Use and Access) Act the ICO asks for the complaint made to the company')

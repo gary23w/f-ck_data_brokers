@@ -22,6 +22,7 @@ PLACES = {
     'peru': ('Peru', 'ley_29733'),
     'uruguay': ('Uruguay', 'ley_18331'),
     'israel': ('Israel', 'il_privacy'),
+    'india': ('India', 'dpdp'),
     'other': ('Anywhere else', 'policy'),
 }
 
@@ -32,8 +33,9 @@ PLACES = {
 # South Africa: "as soon as reasonably practicable" (POPIA section 24(2)). Japan: "without delay" (APPI Article 35(7)); the tool waits 30 for both.
 # Chile: two business days (Law 19.628 Article 16); the letter says so, and the tool waits 30. Israel: 30 days for the written notice (section 17F(e)).
 # Argentina and Uruguay: five business days; Peru: ten; Colombia: fifteen; Ecuador: fifteen days. The letters say so; the tool waits 30.
+# India: the DPDP Act, 2023, and the DPDP Rules, 2025, fix no time to erase; rule 14(3) puts an outer limit of ninety days on answering a grievance.
 DEADLINE_DAYS = {'ccpa': 45, 'us_other': 45, 'pipeda': 30, 'quebec': 30, 'gdpr': 30, 'uk_gdpr': 30, 'lgpd': 30, 'au_privacy': 30, 'fadp': 30, 'lfpdppp': 30, 'popia': 30, 'appi': 30,
-                 'ley_19628': 30, 'ley_25326': 30, 'ley_1581': 30, 'lopdp_ec': 30, 'ley_29733': 30, 'ley_18331': 30, 'il_privacy': 30, 'policy': 30}
+                 'ley_19628': 30, 'ley_25326': 30, 'ley_1581': 30, 'lopdp_ec': 30, 'ley_29733': 30, 'ley_18331': 30, 'il_privacy': 30, 'dpdp': 30, 'policy': 30}
 
 LAW_NAME = {
     'ccpa': 'California Consumer Privacy Act deletion and opt-out request',
@@ -55,6 +57,7 @@ LAW_NAME = {
     'ley_29733': 'Peru Law 29733 refusal of advertising use and suppression request',
     'ley_18331': 'Uruguay Law 18,331 withdrawal from advertising databases and suppression request',
     'il_privacy': 'Israel Protection of Privacy Law section 17F deletion demand',
+    'dpdp': 'India Digital Personal Data Protection Act, 2023, erasure request',
     'policy': 'Deletion request under your privacy policy',
 }
 
@@ -78,6 +81,7 @@ LAW_TEXT = {
     'lopdp_ec': 'Under Article 16, item 2 of Ecuador\'s Organic Law on Personal Data Protection, I object to the processing of my personal data for direct marketing, including profiling; that item lets me object at any time, and the data must then stop being processed for those purposes. Under Article 8 I revoke any consent I gave, and under Article 15, item 6, I request the deletion of my personal data, free of charge, within the fifteen days that article sets. Article 16 also requires an answer to this objection within fifteen days. Under Article 12, item 6, tell me where my data came from.',
     'ley_29733': 'Under Article 26.5 of the Regulation of Peru\'s Personal Data Protection Law No. 29733 (Supreme Decree 016-2024-JUS), I refuse, revoke and object to the processing of my personal data for advertising and commercial prospecting. That article gives me this right in all cases, requires a simple and free means for the request and an answer within ten business days, and says it may be no harder than giving consent. Under Article 13.7 of the Law I revoke any consent I gave, and under Article 21 I exercise my right to prevent my personal data from being supplied to others. Under Article 20 I also request the suppression of my personal data, and that you tell anyone to whom you transferred it.',
     'ley_18331': 'Under Article 21 of Uruguay\'s Personal Data Protection Law No. 18,331, I request the withdrawal or blocking of my data from your databases used for advertising, commercial prospecting, sale or similar activities; the article lets me ask for this at any time. Under Article 15 I also request the suppression of my personal data. That article gives you at most five business days from receipt to do it or to give your reasons, makes it free of charge, and requires you to notify anyone to whom you communicated the data within the fifth business day.',
+    'dpdp': 'Under section 12(3) of India\'s Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023), I request that you erase the personal data you hold about me. Under section 6(4) I withdraw any consent I gave you to process it. Under section 8(7) you must erase personal data once consent is withdrawn or the purpose it was collected for is no longer served, unless a law requires you to keep it, and you must have your processors erase it too. Sections 8 to 13 of the Act start on 13 May 2027, so I make this request now under your own privacy policy and ask you to carry it out on that date and tell me when you have. Under section 13 and rule 14(3) of the Digital Personal Data Protection Rules, 2025, you must give me a readily available means of grievance redressal and answer it within a period not exceeding ninety days.',
     'policy': 'Under your privacy policy and any privacy law that applies where I live, I request that you delete the personal information you hold about me, stop publishing it, and confirm the action taken or the reason it is declined.',
 }
 
@@ -102,6 +106,7 @@ REGULATOR = {
     'ley_29733': ('the Autoridad Nacional de Protección de Datos Personales (ANPD)', 'If the company does not act within ten business days, or refuses, Article 24 of the Law lets you file a claim with the ANPD, with a copy of your request and of any answer: https://www.gob.pe/9269-iniciar-procedimiento-para-el-ejercicio-de-derechos-de-acceso-rectificacion-cancelacion-y-oposicion . It can also be filed at the Ministry of Justice front desk, Scipión Llona 350, Miraflores. For a claim about suppression, the Regulation asks that the request carried a copy of your DNI or a digital signature (Article 63), and the letter does not include one. The courts also take a habeas data action (Article 24).'),
     'ley_18331': ('the Unidad Reguladora y de Control de Datos Personales (URCDP)', 'File a complaint online with a gub.uy account or another digital identity, or in person after booking an appointment: https://www.gub.uy/tramites/denuncias-unidad-reguladora-control-datos-personales-urcdp . Give your name and postal address, the company and its address, and what happened, and attach your request and any reply. If the company has not acted within five business days, Article 15 also opens a habeas data action in court (Article 37).'),
     'us_other': ('your state attorney general', 'Most US state privacy laws are enforced by the state attorney general. Search for your state attorney general\'s consumer complaint form.'),
+    'dpdp': ('the Data Protection Board of India', 'Section 27(1)(b) of the DPDP Act, 2023 lets you complain to the Data Protection Board of India once you have exhausted the company\'s own grievance mechanism (section 13(3); rule 13 of the DPDP Rules, 2025), and section 29 gives an appeal from the Board to the Telecom Disputes Settlement and Appellate Tribunal. Its portal is https://dpbi.gov.in . Not all of it is open yet: the Board was set up on 13 November 2025 and its Consent Manager registration channel runs from 13 November 2026, but complaints about a company, its inquiry and penalty powers and the duty to answer your grievance begin on 13 May 2027. Until then, put the grievance to the person whose contact details section 8(9) requires the company to publish, and keep the reply: it is the record the Board will ask for.'),
     'policy': ('', 'This tool has no complaint route configured for this location.'),
 }
 

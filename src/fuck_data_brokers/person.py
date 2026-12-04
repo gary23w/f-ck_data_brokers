@@ -38,6 +38,8 @@ MORE = [(('california',), DROP_TIP),  # more than brokers: each step is free, an
         (('australia',), 'See what the credit reporting bodies hold on you: each must give you your credit report free once every 3 months. https://www.oaic.gov.au/privacy/your-privacy-rights/credit-reporting/access-your-credit-report'),
         (('australia',), 'Victim of fraud, or likely to be? Ask a credit reporting body to ban your credit report. The ban lasts 21 days and can be extended. https://www.oaic.gov.au/privacy/your-privacy-rights/credit-reporting/fraud-and-your-credit-report'),
         (('australia',), 'Identity stolen? IDCARE, the national identity and cyber support service, helps individuals free of charge. https://www.idcare.org/'),
+        (('india',), 'Stop unwanted sales calls and messages: register on TRAI\'s Do Not Disturb list, free, by sending "START 0" to 1909 or through the TRAI DND app. It stops commercial calls and SMS from registered telemarketers; it does not stop scams. https://trai.gov.in/preference-registration'),
+        (('india',), 'See what the credit bureaus hold on you: the Reserve Bank of India requires each credit information company (CIBIL, Experian, Equifax and CRIF High Mark) to give you one free full credit report, with your score, every calendar year: https://www.rbi.org.in/scripts/FS_Notification.aspx?Id=10590&Mode=0&fn=2745'),
         (('eu',), 'Any organisation, not only a broker, has one month to answer a deletion request (two more for a complex one) and cannot charge for an ordinary one. No answer? Complain to your data protection authority: https://www.edpb.europa.eu/about-edpb/about-edpb/members_en')]
 
 
