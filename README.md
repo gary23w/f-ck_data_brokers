@@ -96,6 +96,8 @@ You do not need to pay for an email service. Pick whichever is easier.
 
 **Let the tool send them.** Run `python fuck_data_brokers.py send`. It sends through your own mailbox and knows the settings for Gmail, Outlook, Yahoo and iCloud. It asks for an *app password*, which you create in your email account's security settings after turning on two-step sign-in. The password is used once and never saved.
 
+**Note for macOS users:** Because the terminal hides passwords for security, using the two-finger click menu to paste it may not work here. To paste your App Password, use **`Cmd + V`** (or **`Ctrl + V`**).
+
 A separate free address just for this is a good idea. Their replies stay out of your real inbox.
 
 ## Put it on a schedule
