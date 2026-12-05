@@ -29,7 +29,8 @@ def for_broker(profile, broker):
         return profile
     words = [w for w in re.findall(r'[a-z0-9]+', str(broker.get('name', '')).lower().replace('.', '')) if w not in LEGAL]
     local = '-'.join(words[:3])[:40].strip('-') or 'broker'
-    return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile))}  # the letter lists every real address for lookup
+    # reply_only, as in upstream PR #19: the alias is where they answer, never a detail to find you by
+    return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile)), 'reply_only': True}
 
 
 def own_emails(profile):

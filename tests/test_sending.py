@@ -198,8 +198,9 @@ class BrokerAddressTests(FdbCase):
             sender = person.for_broker(self.state['profile'], self.state['brokers'][request['broker']])['email']
             froms[request['broker']] = sender
             self.assertTrue(sender.endswith('@optout.example.net'))
-            self.assertIn('Email address: ' + sender, request['body'])
-            self.assertIn('Other email address: avery@example.com', request['body'], 'brokers can still find the real address')
+            self.assertIn('Email address: avery@example.com', request['body'], 'brokers find you by the real address')
+            self.assertNotIn('Email address: ' + sender, request['body'], 'the alias is never a detail to find you by')
+            self.assertIn('I am writing from ' + sender + ', an address I use only for privacy requests', request['body'])
             self.assertIn('From: ' + sender, Path(request['draft']).read_text(encoding='utf-8'))
         self.assertEqual(len(set(froms.values())), 2, 'no two brokers share an address')
         seen, server, no_wait = self.mail_server()
