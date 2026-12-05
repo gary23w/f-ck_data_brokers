@@ -5,7 +5,13 @@ from . import clock, errors, laws
 
 def details(profile):
     location = where(profile)
-    return ['  Full legal name: ' + profile['name'], '  Email address: ' + profile['email']] + ['  Other email address: ' + profile.get('email2', '')] * ('email2' in profile) + ['  Location (no street address): ' + location] * bool(location)
+    emails = ([] if profile.get('reply_only') else [profile['email']]) + [a.strip() for a in profile.get('email2', '').split(',') if a.strip()]
+    return ['  Full legal name: ' + profile['name'], '  Email address: ' + emails[0]] + ['  Other email address: ' + address for address in emails[1:]] + ['  Location (no street address): ' + location] * bool(location)
+
+
+def reply_only_note(profile):
+    return ('I am writing from ' + profile['email'] + ', an address I use only for privacy requests. It is not in your records; '
+            'please do not add it to them or link it to me, and use it only to reply to this request.') if profile.get('reply_only') else ''
 
 
 def where(profile):
@@ -26,6 +32,7 @@ def first_letter(profile, broker, law, ref, everything=None):
         laws.LAW_TEXT[law],
         BROKER_ASK if everything is None else APP_ALL if everything else APP_KEEP,
         'Details, provided only so that you can locate my records:\n' + '\n'.join(details(profile)),
+        *filter(None, [reply_only_note(profile)]),
         'Please reply to this address with confirmation of the action taken and the date it was completed, or the specific reason any part of this request is declined. Please do not use these details for any purpose other than processing this request.',
         'Reference ' + ref + '.',
         profile['name'],

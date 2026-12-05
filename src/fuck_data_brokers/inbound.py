@@ -61,6 +61,7 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL):
     are also a customer of, is listed for you to read and changes nothing."""
     profile, out, seen = person.need_profile(state), [], set(state.get('read', []))
     host, mine = imap_host(profile), {address.lower() for address in person.own_emails(profile)}
+    alias = '@' + profile['alias_domain'] if profile.get('alias_domain') else '\0'  # your copies of letters sent from per-broker addresses
     sent = {ref: r for ref, r in state['requests'].items() if r['sent_at'] and r['state'] != 'draft'}
     domains = {}
     for ref, request in sent.items():
@@ -83,7 +84,7 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL):
                         continue
                     head, arrived = email.message_from_bytes(item[1], policy=email.policy.default), imaplib.Internaldate2tuple(item[0])
                     sender, number = addresses.clean_email(head['From']), item[0].split()[0]
-                    if (head['Message-ID'] or '').strip() in seen or sender in mine:
+                    if (head['Message-ID'] or '').strip() in seen or sender in mine or sender.endswith(alias):
                         continue
                     # Most precise first: a reference in the subject, then a bounce, whose copy of the letter carries one,
                     # then the domain of a broker with an open request that no other open request shares, since many
@@ -105,7 +106,7 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL):
                 bounce = how == 'bounce' or sender.split('@')[0] in ('mailer-daemon', 'postmaster') or any(piece.get_content_type() == 'message/delivery-status' for piece in message.walk())
                 if ref is None:  # a bounce carries a copy of the letter's headers, and so its reference, in a part of its own
                     ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '')
-                if ident in seen or sender in mine:
+                if ident in seen or sender in mine or sender.endswith(alias):
                     continue
                 seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
                 if not ref:

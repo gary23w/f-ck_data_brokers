@@ -186,3 +186,62 @@ class SendingTests(FdbCase):
         self.person('canada_other')
         tracker.prepare(self.state, 1)
         self.assertIn('too long for some mail apps', Path(pages.write_send_page(self.state)).read_text(encoding='utf-8'))
+
+
+class BrokerAddressTests(FdbCase):
+    def test_each_broker_is_written_from_its_own_address_on_your_domain(self):
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california', alias_domain='@OptOut.Example.net')
+        roster.import_registry(self.state, REGISTRY)
+        letters = tracker.prepare(self.state, 2)
+        froms = {}
+        for request in letters:
+            sender = person.for_broker(self.state['profile'], self.state['brokers'][request['broker']])['email']
+            froms[request['broker']] = sender
+            self.assertTrue(sender.endswith('@optout.example.net'))
+            self.assertIn('Email address: avery@example.com', request['body'], 'brokers find you by the real address')
+            self.assertNotIn('Email address: ' + sender, request['body'], 'the alias is never a detail to find you by')
+            self.assertIn('I am writing from ' + sender + ', an address I use only for privacy requests', request['body'])
+            self.assertIn('From: ' + sender, Path(request['draft']).read_text(encoding='utf-8'))
+        self.assertEqual(len(set(froms.values())), 2, 'no two brokers share an address')
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait, mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'smtp.example.net'}):
+            tracker.send_all(self.state, 2, 'app-password-for-test')
+        self.assertEqual(seen['login'][0], 'avery@example.com', 'you sign in as yourself')
+        self.assertEqual(sorted(m['From'] for m in seen['messages']), sorted(froms.values()))
+        self.assertTrue(all(m['Message-ID'].endswith('@optout.example.net>') for m in seen['messages']))
+        self.assertTrue(all(m['Bcc'] == 'avery@example.com' for m in seen['messages']), 'you get your own copy')
+
+    def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
+        self.person()
+        self.assertIs(person.for_broker(self.state['profile'], {'name': 'Spokeo, Inc.'}), self.state['profile'])
+        named = lambda name: person.for_broker(person.set_profile(self.state, 'A B', 'a@example.com', '', '', '', 'australia', alias_domain='o.example.net'), {'name': name})['email']
+        self.assertEqual(named('Spokeo, Inc.'), 'spokeo@o.example.net')
+        self.assertEqual(named('BeenVerified, LLC and its subsidiaries and affiliates'), 'beenverified@o.example.net')
+        self.assertEqual(named('Cotality Australia (RP Data Pty Ltd, formerly CoreLogic)'), 'cotality-australia-rp@o.example.net')
+        several = person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', ' a@example.org,b@example.net ', 'optout.example.net')
+        self.assertEqual(person.own_emails(several), ['avery@example.com', 'a@example.org', 'b@example.net'])
+        self.assertEqual(person.for_broker(several, {'name': 'x'})['email2'], 'avery@example.com, a@example.org, b@example.net')
+        with self.assertRaises(errors.Oops):
+            person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', 'a@example.org, AVERY@example.com')
+        with self.assertRaises(errors.Oops):
+            person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'california', alias_domain='not a domain')
+
+    def test_a_dead_broker_address_is_still_a_bounce_when_your_copy_goes(self):
+        import smtplib, time
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', alias_domain='optout.example.net')
+        roster.import_registry(self.state, REGISTRY)
+        request = tracker.prepare(self.state, 1)[0]
+        dead = self.state['brokers'][request['broker']]['email']
+
+        class Server(smtplib.SMTP):
+            def __init__(self, *a, **k): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def starttls(self, context=None): pass
+            def login(self, user, password): pass
+            def send_message(self, message): return {dead: (550, b'no such user')}  # Bcc accepted, broker refused
+
+        with mock.patch.object(smtplib, 'SMTP', Server), mock.patch.object(time, 'sleep', lambda s: None), mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'smtp.example.net'}):
+            done = tracker.send_all(self.state, 1, 'pw')
+        self.assertIn('bounced', done[0])
+        self.assertNotEqual(self.state['requests'][request['ref']]['state'], 'sent')

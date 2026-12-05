@@ -66,15 +66,17 @@ def smtp_send(profile, items, password=None, sent=lambda item, bounced=False: No
         for number, item in enumerate(items):
             if number:
                 time.sleep(2)  # no need to look like the spammers we are writing to
-            message = make_email(profile, item['to'], item['subject'], item['body'])
+            message = make_email({**profile, 'email': item.get('sender') or profile['email']}, item['to'], item['subject'], item['body'])
+            if message['From'] != profile['email']:
+                message['Bcc'] = profile['email']  # sent from a per-broker address: your own copy, since SMTP mail is not filed in Sent
             # A mail app adds these to a draft; sent from here they are ours to add. Without them mail is spam or refused.
             # The Message-ID uses the sender's own domain, so the computer's name is never given.
-            message['Date'], message['Message-ID'] = email.utils.formatdate(), email.utils.make_msgid(domain=profile['email'].rsplit('@', 1)[-1])
+            message['Date'], message['Message-ID'] = email.utils.formatdate(), email.utils.make_msgid(domain=message['From'].rsplit('@', 1)[-1])
             try:
-                server.send_message(message)
-                sent(item)
+                refused = server.send_message(message) or {}  # with a Bcc, a dead broker address no longer refuses the whole message
             except smtplib.SMTPRecipientsRefused:
-                sent(item, bounced=True)
+                refused = {item['to']: None}
+            sent(item, bounced=item['to'] in refused)
 
 
 def explain(problem):

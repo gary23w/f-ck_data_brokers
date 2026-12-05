@@ -10,7 +10,7 @@ from . import VERSION, errors, formcheck, inbound, laws, pages, person, records,
 TOOLS = [
     ('fdb_status', 'Where things stand: who the person is, how many brokers are known, how many letters are out and what came back.', {}, []),
     ('fdb_setup', 'Save who the person is. Ask for their name, email and legal jurisdiction. Offer the optional fields; never guess any value. place is one of: ' + ', '.join(laws.PLACES) + '.',
-     {'name': 'Full legal name', 'email': 'Their own email address; brokers reply here, and letters are sent from it', 'email2': 'Optional second email brokers may also hold; leave out if none', 'city': 'Optional city, town, village or other locality', 'region': 'Optional county, state, province or other local equivalent, if applicable', 'country': 'Optional country or territory', 'place': 'Legal jurisdiction used for the request'},
+     {'name': 'Full legal name', 'email': 'Their own email address; brokers reply here, and letters are sent from it', 'email2': 'Optional other emails brokers may also hold, separated by commas; leave out if none', 'alias_domain': 'Optional catch-all domain the person owns; each broker is then written from its own address there', 'city': 'Optional city, town, village or other locality', 'region': 'Optional county, state, province or other local equivalent, if applicable', 'country': 'Optional country or territory', 'place': 'Legal jurisdiction used for the request'},
      ['name', 'email', 'place']),
     ('fdb_import_brokers', 'Get the broker list: the California, Oregon and Texas data broker registries, companies reported and checked against their own pages, and big platforms.', {}, []),
     ('fdb_add_broker', 'Add one broker by hand. Use only a privacy email address published on the broker\'s own site.', {'name': 'Broker name', 'email': 'Privacy email address', 'website': 'Website'}, ['name', 'email']),
@@ -65,7 +65,7 @@ def run_tool(name, args):
         if any(item.get('form') for item in out['reminders']):
             out['forms_page'] = pages.write_forms_page(state)
     elif name == 'fdb_setup':
-        out = dict(person.set_profile(state, args.get('name', ''), args.get('email', ''), args.get('city', ''), args.get('region', ''), args.get('country', ''), args.get('place', ''), args.get('email2', '')))
+        out = dict(person.set_profile(state, args.get('name', ''), args.get('email', ''), args.get('city', ''), args.get('region', ''), args.get('country', ''), args.get('place', ''), args.get('email2', ''), args.get('alias_domain', '')))
         out['rewritten'] = tracker.redraft(state)  # letters not sent yet, written again with these details
         if out['place'] == 'california':
             out['tell_the_person'] = person.DROP_TIP
@@ -78,7 +78,7 @@ def run_tool(name, args):
         tracker.prepare_forms(state, int(args.get('limit') or 10), args.get('match', ''))
         profile = person.need_profile(state)
         out = {'forms': [{'ref': r['ref'], 'broker': state['brokers'][r['broker']]['name'], 'form_page': formcheck.request_form(state, r), **({'what_it_asks': r['form_check']['meaning']} if r.get('form_check') else {}),
-                          'enter': {**{key: profile[key] for key in ('name', 'email', 'email2', 'city', 'region', 'country') if key in profile}, 'request_text': r['body']}}
+                          'enter': {**{key: value for key, value in person.for_broker(profile, state['brokers'][r['broker']]).items() if key in ('name', 'email', 'email2', 'city', 'region', 'country')}, 'request_text': r['body']}}
                          for r in state['requests'].values() if records.form_waiting(r)],
                'page_for_the_person': pages.write_forms_page(state)}
     elif name == 'fdb_check_inbox':
