@@ -5,15 +5,25 @@ import re
 from . import errors, laws
 
 
-def set_profile(state, name, email, city, region, country, place, email2=''):
+def set_profile(state, name, email, city, region, country, place, email2='', alias_domain=''):
     name = ' '.join(name.split()) if isinstance(name, str) else ''
-    email, email2 = str(email).strip(), str(email2 or '').strip()
+    email, email2, alias_domain = str(email).strip(), str(email2 or '').strip(), str(alias_domain or '').strip().lower().lstrip('@')
     checks = [(any(c.isalpha() for c in name), 'Enter your full legal name as you use it.'), (all(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', address) for address in (email, email2 or email)), 'That does not look like an email address.'),
-              (email2.lower() != email.lower(), 'The other email has to be different from the first one.'), (place in laws.PLACES, 'Where you live must be one of: ' + ', '.join(laws.PLACES))]
+              (email2.lower() != email.lower(), 'The other email has to be different from the first one.'), (place in laws.PLACES, 'Where you live must be one of: ' + ', '.join(laws.PLACES)),
+              (not alias_domain or re.fullmatch(r'([a-z0-9-]+\.)+[a-z]{2,}', alias_domain), 'That does not look like a domain, such as optout.example.com.')]
     if not all(fine for fine, _ in checks):
         raise errors.Oops(next(why for fine, why in checks if not fine))
-    state['profile'] = {'name': name, 'email': email, **({'email2': email2} if email2 else {}), 'city': str(city).strip(), 'region': str(region).strip(), 'country': str(country).strip(), 'place': place}
+    state['profile'] = {'name': name, 'email': email, **({'email2': email2} if email2 else {}), **({'alias_domain': alias_domain} if alias_domain else {}), 'city': str(city).strip(), 'region': str(region).strip(), 'country': str(country).strip(), 'place': place}
     return state['profile']
+
+
+def for_broker(profile, key):
+    """With your own catch-all domain, each broker gets an address of its own, such as spokeo@optout.example.com: mail
+    sold on from it names the broker that sold it. The letter still lists your real addresses so they can find you."""
+    if not profile.get('alias_domain'):
+        return profile
+    local = re.sub(r'[^a-z0-9-]+', '-', str(key).lower()).strip('-')[:64] or 'broker'
+    return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile))}
 
 
 def own_emails(profile):

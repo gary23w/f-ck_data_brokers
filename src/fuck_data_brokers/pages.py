@@ -85,13 +85,13 @@ def write_forms_page(state):
     for request in state['requests'].values():
         if not records.form_waiting(request):
             continue
-        broker = state['brokers'][request['broker']]
+        broker, mine = state['brokers'][request['broker']], person.for_broker(profile, request['broker'])
         kind = ' <small>reminder</small>' if request.get('reminded') else ''
         cards.append('<section><h2>' + e(broker['name']) + ' <small>' + e(request['ref']) + '</small>' + kind + '</h2>'
                      '<p><a class="go" href="' + e(formcheck.request_form(state, request)) + '" target="_blank" rel="noopener noreferrer">Open their form</a></p>'
                      + ('<p><b>What it asks:</b> ' + e(request['form_check']['meaning']) + '</p>' if request.get('form_check') else '') +
-                     '<p>Paste as needed: <button data-copy="' + e(profile['name']) + '">Copy name</button> <button data-copy="' + e(profile['email']) + '">Copy email</button> '
-                     + ('<button data-copy="' + e(profile['email2']) + '">Copy other email</button> ' if profile.get('email2') else '')
+                     '<p>Paste as needed: <button data-copy="' + e(profile['name']) + '">Copy name</button> <button data-copy="' + e(mine['email']) + '">Copy email</button> '
+                     + ('<button data-copy="' + e(mine['email2']) + '">Copy other email</button> ' if mine.get('email2') else '')
                      + location_buttons + '<button data-copy="' + e(request['body']) + '">Copy request text</button></p>'
                      '<pre>' + e(request['body']) + '</pre></section>')
     return write_page('forms.html', 'Forms to fill in', 'brokers that hide behind a form', 'These ones will not act on an email, so you fill in their form. Open it, pick "delete" and "do not sell or share", '

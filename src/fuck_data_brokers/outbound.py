@@ -66,10 +66,10 @@ def smtp_send(profile, items, password=None, sent=lambda item, bounced=False: No
         for number, item in enumerate(items):
             if number:
                 time.sleep(2)  # no need to look like the spammers we are writing to
-            message = make_email(profile, item['to'], item['subject'], item['body'])
+            message = make_email({**profile, 'email': item.get('sender') or profile['email']}, item['to'], item['subject'], item['body'])
             # A mail app adds these to a draft; sent from here they are ours to add. Without them mail is spam or refused.
             # The Message-ID uses the sender's own domain, so the computer's name is never given.
-            message['Date'], message['Message-ID'] = email.utils.formatdate(), email.utils.make_msgid(domain=profile['email'].rsplit('@', 1)[-1])
+            message['Date'], message['Message-ID'] = email.utils.formatdate(), email.utils.make_msgid(domain=message['From'].rsplit('@', 1)[-1])
             try:
                 server.send_message(message)
                 sent(item)

@@ -186,3 +186,31 @@ class SendingTests(FdbCase):
         self.person('canada_other')
         tracker.prepare(self.state, 1)
         self.assertIn('too long for some mail apps', Path(pages.write_send_page(self.state)).read_text(encoding='utf-8'))
+
+
+class BrokerAddressTests(FdbCase):
+    def test_each_broker_is_written_from_its_own_address_on_your_domain(self):
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california', alias_domain='@OptOut.Example.net')
+        roster.import_registry(self.state, REGISTRY)
+        letters = tracker.prepare(self.state, 2)
+        froms = {}
+        for request in letters:
+            sender = person.for_broker(self.state['profile'], request['broker'])['email']
+            froms[request['broker']] = sender
+            self.assertTrue(sender.endswith('@optout.example.net'))
+            self.assertIn('Email address: ' + sender, request['body'])
+            self.assertIn('Other email address: avery@example.com', request['body'], 'brokers can still find the real address')
+            self.assertIn('From: ' + sender, Path(request['draft']).read_text(encoding='utf-8'))
+        self.assertEqual(len(set(froms.values())), 2, 'no two brokers share an address')
+        seen, server, no_wait = self.mail_server()
+        with server, no_wait, mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'smtp.example.net'}):
+            tracker.send_all(self.state, 2, 'app-password-for-test')
+        self.assertEqual(seen['login'][0], 'avery@example.com', 'you sign in as yourself')
+        self.assertEqual(sorted(m['From'] for m in seen['messages']), sorted(froms.values()))
+        self.assertTrue(all(m['Message-ID'].endswith('@optout.example.net>') for m in seen['messages']))
+
+    def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
+        self.person()
+        self.assertIs(person.for_broker(self.state['profile'], 'spokeo'), self.state['profile'])
+        with self.assertRaises(errors.Oops):
+            person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'california', alias_domain='not a domain')
