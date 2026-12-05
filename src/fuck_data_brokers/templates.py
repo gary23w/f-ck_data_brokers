@@ -5,7 +5,7 @@ from . import clock, errors, laws
 
 def details(profile):
     location = where(profile)
-    return ['  Full legal name: ' + profile['name'], '  Email address: ' + profile['email']] + ['  Other email address: ' + profile.get('email2', '')] * ('email2' in profile) + ['  Location (no street address): ' + location] * bool(location)
+    return ['  Full legal name: ' + profile['name'], '  Email address: ' + profile['email']] + ['  Other email address' + 'es' * (',' in profile.get('email2', '')) + ': ' + profile.get('email2', '')] * ('email2' in profile) + ['  Location (no street address): ' + location] * bool(location)
 
 
 def where(profile):

@@ -49,7 +49,7 @@ def do_setup(state):
     print('Enter to continue | Ctrl+Q to quit')
     print('Location details are optional. Leave them blank if they do not apply, or type - to clear a saved value.')
     fields = [('name', 'Your full legal name'), ('email', 'Your email address (brokers reply here)'),
-              ('email2', 'Another email brokers may have (optional; - to clear)'),
+              ('email2', 'Other emails brokers may have, separated by commas (optional; - to clear)'),
               ('alias_domain', 'Your own catch-all domain, to give each broker its own address (optional; - to clear)'),
               ('country', 'Country or territory (optional)'), ('city', 'Town, city, village or other locality (optional)'),
               ('region', ''), ('place', '')]

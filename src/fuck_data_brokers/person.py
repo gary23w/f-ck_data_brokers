@@ -7,9 +7,11 @@ from . import errors, laws
 
 def set_profile(state, name, email, city, region, country, place, email2='', alias_domain=''):
     name = ' '.join(name.split()) if isinstance(name, str) else ''
-    email, email2, alias_domain = str(email).strip(), str(email2 or '').strip(), str(alias_domain or '').strip().lower().lstrip('@')
-    checks = [(any(c.isalpha() for c in name), 'Enter your full legal name as you use it.'), (all(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', address) for address in (email, email2 or email)), 'That does not look like an email address.'),
-              (email2.lower() != email.lower(), 'The other email has to be different from the first one.'), (place in laws.PLACES, 'Where you live must be one of: ' + ', '.join(laws.PLACES)),
+    email, alias_domain = str(email).strip(), str(alias_domain or '').strip().lower().lstrip('@')
+    others = [address.strip() for address in str(email2 or '').split(',') if address.strip()]  # brokers may hold several
+    email2 = ', '.join(others)
+    checks = [(any(c.isalpha() for c in name), 'Enter your full legal name as you use it.'), (all(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', address) for address in [email] + others), 'That does not look like an email address.'),
+              (email.lower() not in (address.lower() for address in others), 'The other email has to be different from the first one.'), (place in laws.PLACES, 'Where you live must be one of: ' + ', '.join(laws.PLACES)),
               (not alias_domain or re.fullmatch(r'([a-z0-9-]+\.)+[a-z]{2,}', alias_domain), 'That does not look like a domain, such as optout.example.com.')]
     if not all(fine for fine, _ in checks):
         raise errors.Oops(next(why for fine, why in checks if not fine))
@@ -23,11 +25,11 @@ def for_broker(profile, key):
     if not profile.get('alias_domain'):
         return profile
     local = re.sub(r'[^a-z0-9-]+', '-', str(key).lower()).strip('-')[:64] or 'broker'
-    return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile))}
+    return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile))}  # the letter lists every real address for lookup
 
 
 def own_emails(profile):
-    return [address for address in (profile.get('email'), profile.get('email2')) if address]
+    return [address.strip() for address in [profile.get('email') or ''] + str(profile.get('email2') or '').split(',') if address.strip()]
 
 
 DROP_TIP = ('You live in California, so use the state\'s own free service as well: DROP, at https://privacy.ca.gov/drop/ . One request there reaches every data broker '

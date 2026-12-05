@@ -212,5 +212,10 @@ class BrokerAddressTests(FdbCase):
     def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
         self.person()
         self.assertIs(person.for_broker(self.state['profile'], 'spokeo'), self.state['profile'])
+        several = person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', ' a@example.org,b@example.net ', 'optout.example.net')
+        self.assertEqual(person.own_emails(several), ['avery@example.com', 'a@example.org', 'b@example.net'])
+        self.assertEqual(person.for_broker(several, 'x')['email2'], 'avery@example.com, a@example.org, b@example.net')
+        with self.assertRaises(errors.Oops):
+            person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', 'a@example.org, AVERY@example.com')
         with self.assertRaises(errors.Oops):
             person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'california', alias_domain='not a domain')
