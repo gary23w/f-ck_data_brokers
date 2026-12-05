@@ -19,12 +19,16 @@ def set_profile(state, name, email, city, region, country, place, email2='', ali
     return state['profile']
 
 
-def for_broker(profile, key):
-    """With your own catch-all domain, each broker gets an address of its own, such as spokeo@optout.example.com: mail
+LEGAL = {'inc', 'llc', 'ltd', 'pty', 'limited', 'co', 'corp', 'corporation', 'lp', 'llp', 'plc', 'gmbh', 'bv', 'sa', 'and', 'its', 'the', 'of', 'subsidiaries', 'affiliates', 'formerly'}
+
+
+def for_broker(profile, broker):
+    """With your own catch-all domain, each broker gets an address of its own, such as spokeo@optout.example.com, named after it: mail
     sold on from it names the broker that sold it. The letter still lists your real addresses so they can find you."""
     if not profile.get('alias_domain'):
         return profile
-    local = re.sub(r'[^a-z0-9-]+', '-', str(key).lower()).strip('-')[:64] or 'broker'
+    words = [w for w in re.findall(r'[a-z0-9]+', str(broker.get('name', '')).lower().replace('.', '')) if w not in LEGAL]
+    local = '-'.join(words[:3])[:40].strip('-') or 'broker'
     return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(own_emails(profile))}  # the letter lists every real address for lookup
 
 

@@ -195,7 +195,7 @@ class BrokerAddressTests(FdbCase):
         letters = tracker.prepare(self.state, 2)
         froms = {}
         for request in letters:
-            sender = person.for_broker(self.state['profile'], request['broker'])['email']
+            sender = person.for_broker(self.state['profile'], self.state['brokers'][request['broker']])['email']
             froms[request['broker']] = sender
             self.assertTrue(sender.endswith('@optout.example.net'))
             self.assertIn('Email address: ' + sender, request['body'])
@@ -211,10 +211,14 @@ class BrokerAddressTests(FdbCase):
 
     def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
         self.person()
-        self.assertIs(person.for_broker(self.state['profile'], 'spokeo'), self.state['profile'])
+        self.assertIs(person.for_broker(self.state['profile'], {'name': 'Spokeo, Inc.'}), self.state['profile'])
+        named = lambda name: person.for_broker(person.set_profile(self.state, 'A B', 'a@example.com', '', '', '', 'australia', alias_domain='o.example.net'), {'name': name})['email']
+        self.assertEqual(named('Spokeo, Inc.'), 'spokeo@o.example.net')
+        self.assertEqual(named('BeenVerified, LLC and its subsidiaries and affiliates'), 'beenverified@o.example.net')
+        self.assertEqual(named('Cotality Australia (RP Data Pty Ltd, formerly CoreLogic)'), 'cotality-australia-rp@o.example.net')
         several = person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', ' a@example.org,b@example.net ', 'optout.example.net')
         self.assertEqual(person.own_emails(several), ['avery@example.com', 'a@example.org', 'b@example.net'])
-        self.assertEqual(person.for_broker(several, 'x')['email2'], 'avery@example.com, a@example.org, b@example.net')
+        self.assertEqual(person.for_broker(several, {'name': 'x'})['email2'], 'avery@example.com, a@example.org, b@example.net')
         with self.assertRaises(errors.Oops):
             person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', 'a@example.org, AVERY@example.com')
         with self.assertRaises(errors.Oops):

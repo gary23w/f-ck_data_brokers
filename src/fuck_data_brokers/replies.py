@@ -127,7 +127,7 @@ def find_ref(state, text):
 # as a second refusal. So every sentence the tool writes on a request is taken out of the reply before it is read.
 def our_letters(state, request):
     """Everything this tool writes on a request, in its current words, the way a broker would quote it back."""
-    profile, broker, law, ref = person.for_broker(state['profile'], request['broker']), state['brokers'][request['broker']], request['law'], request['ref']
+    profile, broker, law, ref = person.for_broker(state['profile'], state['brokers'][request['broker']]), state['brokers'][request['broker']], request['law'], request['ref']
     letters = [request['subject'], request['body'], templates.form_text(profile, law, ref), templates.ID_WALL]
     letters += [templates.first_letter(profile, broker, law, ref, everything)[1] for everything in (None, True, False)]
     if request.get('sent_at'):

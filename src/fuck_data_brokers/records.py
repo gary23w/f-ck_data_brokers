@@ -31,7 +31,7 @@ def form_waiting(request):
 def queue(state, profile, broker, ref, label, subject, body):
     """Put a follow-up email in the queue and write it as a draft file too."""
     state.setdefault('mail', []).append({'ref': ref, 'label': label, 'subject': subject, 'body': body})
-    return outbound.write_draft(person.for_broker(profile, state['requests'][ref]['broker']), broker['email'], subject, body, ref, label)
+    return outbound.write_draft(person.for_broker(profile, broker), broker['email'], subject, body, ref, label)
 
 
 def clear_mail(state, match, sent=True):

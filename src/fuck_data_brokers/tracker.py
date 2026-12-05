@@ -20,7 +20,7 @@ def prepare(state, limit=20, match='', forms=False, everything=False):
         if key in asked or key in skipped or want not in broker['name'].lower() or key.startswith('app-') and not want or profile['place'] not in broker.get('only', laws.PLACES) or (broker.get('email') or not addresses.form_url(broker) if forms else not broker.get('email')):
             continue
         ref = records.new_ref()
-        mine = person.for_broker(profile, key)
+        mine = person.for_broker(profile, broker)
         subject, body = write_letter(mine, broker, key, law, ref, forms, everything)
         request = {'ref': ref, 'broker': key, 'law': law, 'state': 'draft', 'subject': subject, 'body': body, 'sent_at': 0, 'due_at': 0, 'answers': []}
         request.update({'via': 'form'} if forms else {'draft': outbound.write_draft(mine, broker['email'], subject, body, ref, 'request')})
@@ -55,7 +55,7 @@ def redraft(state):
             if not request['sent_at']:  # never reached them: thrown away, as forget() does. One that went out keeps its record.
                 del state['requests'][ref]
             continue
-        mine = person.for_broker(profile, request['broker'])
+        mine = person.for_broker(profile, broker)
         subject, body = write_letter(mine, broker, request['broker'], law, ref, forms, templates.APP_ALL in request['body'])
         if (subject, body, law) == (request['subject'], request['body'], request['law']):
             continue
@@ -99,7 +99,7 @@ def send_all(state, limit=20, password=None):
     profile = person.need_profile(state)
     items, done = records.unsent(state), []
     items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:limit]
-    items = [dict(i, sender=person.for_broker(profile, state['requests'][i['ref']]['broker'])['email']) for i in items]
+    items = [dict(i, sender=person.for_broker(profile, state['brokers'][state['requests'][i['ref']]['broker']])['email']) for i in items]
 
     def accepted(item, bounced=False):
         request = state['requests'][item['ref']]
@@ -143,7 +143,7 @@ def form_demands_id(state, ref):
         return replies.read_reply(state, request['ref'], 'Your form requires a government-issued photo ID.')
     result = {'ref': request['ref'], 'broker': broker['name'], 'kind': 'wants_id', 'answer': None}
     if broker.get('email'):
-        profile = person.for_broker(profile, request['broker'])
+        profile = person.for_broker(profile, broker)
         subject, body = templates.first_letter(profile, broker, request['law'], request['ref'])
         body = body.replace('\n\nReference ' + request['ref'] + '.', '\n\n' + templates.ID_WALL + '\n\nReference ' + request['ref'] + '.')
         request.pop('via', None)

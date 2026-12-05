@@ -85,7 +85,8 @@ def write_forms_page(state):
     for request in state['requests'].values():
         if not records.form_waiting(request):
             continue
-        broker, mine = state['brokers'][request['broker']], person.for_broker(profile, request['broker'])
+        broker = state['brokers'][request['broker']]
+        mine = person.for_broker(profile, broker)
         kind = ' <small>reminder</small>' if request.get('reminded') else ''
         cards.append('<section><h2>' + e(broker['name']) + ' <small>' + e(request['ref']) + '</small>' + kind + '</h2>'
                      '<p><a class="go" href="' + e(formcheck.request_form(state, request)) + '" target="_blank" rel="noopener noreferrer">Open their form</a></p>'

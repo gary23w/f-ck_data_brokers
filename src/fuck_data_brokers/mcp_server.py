@@ -78,7 +78,7 @@ def run_tool(name, args):
         tracker.prepare_forms(state, int(args.get('limit') or 10), args.get('match', ''))
         profile = person.need_profile(state)
         out = {'forms': [{'ref': r['ref'], 'broker': state['brokers'][r['broker']]['name'], 'form_page': formcheck.request_form(state, r), **({'what_it_asks': r['form_check']['meaning']} if r.get('form_check') else {}),
-                          'enter': {**{key: value for key, value in person.for_broker(profile, r['broker']).items() if key in ('name', 'email', 'email2', 'city', 'region', 'country')}, 'request_text': r['body']}}
+                          'enter': {**{key: value for key, value in person.for_broker(profile, state['brokers'][r['broker']]).items() if key in ('name', 'email', 'email2', 'city', 'region', 'country')}, 'request_text': r['body']}}
                          for r in state['requests'].values() if records.form_waiting(r)],
                'page_for_the_person': pages.write_forms_page(state)}
     elif name == 'fdb_check_inbox':
