@@ -23,6 +23,7 @@ PLACES = {
     'uruguay': ('Uruguay', 'ley_18331'),
     'israel': ('Israel', 'il_privacy'),
     'india': ('India', 'dpdp'),
+    'turkey': ('Türkiye', 'kvkk'),
     'other': ('Anywhere else', 'policy'),
 }
 
@@ -34,8 +35,9 @@ PLACES = {
 # Chile: two business days (Law 19.628 Article 16); the letter says so, and the tool waits 30. Israel: 30 days for the written notice (section 17F(e)).
 # Argentina and Uruguay: five business days; Peru: ten; Colombia: fifteen; Ecuador: fifteen days. The letters say so; the tool waits 30.
 # India: the DPDP Act, 2023, and the DPDP Rules, 2025, fix no time to erase; rule 14(3) puts an outer limit of ninety days on answering a grievance.
+# Türkiye: thirty days at the latest (KVKK Article 13(2)). A complaint to the Board must follow within thirty days of the answer and in any case within sixty days of the request (Article 14(1)).
 DEADLINE_DAYS = {'ccpa': 45, 'us_other': 45, 'pipeda': 30, 'quebec': 30, 'gdpr': 30, 'uk_gdpr': 30, 'lgpd': 30, 'au_privacy': 30, 'fadp': 30, 'lfpdppp': 30, 'popia': 30, 'appi': 30,
-                 'ley_19628': 30, 'ley_25326': 30, 'ley_1581': 30, 'lopdp_ec': 30, 'ley_29733': 30, 'ley_18331': 30, 'il_privacy': 30, 'dpdp': 30, 'policy': 30}
+                 'ley_19628': 30, 'ley_25326': 30, 'ley_1581': 30, 'lopdp_ec': 30, 'ley_29733': 30, 'ley_18331': 30, 'il_privacy': 30, 'dpdp': 30, 'kvkk': 30, 'policy': 30}
 
 LAW_NAME = {
     'ccpa': 'California Consumer Privacy Act deletion and opt-out request',
@@ -58,6 +60,7 @@ LAW_NAME = {
     'ley_18331': 'Uruguay Law 18,331 withdrawal from advertising databases and suppression request',
     'il_privacy': 'Israel Protection of Privacy Law section 17F deletion demand',
     'dpdp': 'India Digital Personal Data Protection Act, 2023, erasure request',
+    'kvkk': 'KVKK 11. madde kapsamında silme başvurusu (Türkiye Law No. 6698, Article 11 erasure request)',
     'policy': 'Deletion request under your privacy policy',
 }
 
@@ -84,6 +87,13 @@ LAW_TEXT = {
     # India: sections 3 to 17 of the Act and rules 3 and 5 to 16 come into force on 13 May 2027 (G.S.R. 843(E) and rule 1(4), both 13 November 2025).
     'dpdp': 'Under section 12(3) of India\'s Digital Personal Data Protection Act, 2023 (Act No. 22 of 2023), I request that you erase the personal data you hold about me. Under section 6(4) I withdraw any consent I gave you to process it. Under section 8(7) you must erase personal data once consent is withdrawn or the purpose it was collected for is no longer served, unless a law requires you to keep it, and you must have your processors erase it too. Under section 13 and rule 14(3) of the Digital Personal Data Protection Rules, 2025, you must give me a readily available means of grievance redressal and answer it within a period not exceeding ninety days. '
             'These sections and that rule come into force on 13 May 2027; until then I make this request under your own privacy policy. Please erase my personal data now, without waiting for that date, and tell me when you have.',
+    # Türkiye: the Communiqué on the Procedures and Principles of Applications to the Data Controller (Official Gazette 10 March 2018, No. 30356) Article 4(2) takes applications in Turkish, so the request is in Turkish, followed by the same request in English.
+    'kvkk': '6698 sayılı Kişisel Verilerin Korunması Kanunu\'nun (KVKK) 11 inci maddesinin birinci fıkrasının (e) bendi uyarınca, hakkımda işlediğiniz kişisel verilerin 7 nci madde çerçevesinde silinmesini veya yok edilmesini, (f) bendi uyarınca da bu işlemin kişisel verilerimin aktarıldığı üçüncü kişilere bildirilmesini talep ediyorum. '
+            '(a), (b) ve (ç) bentleri uyarınca kişisel verilerimi işleyip işlemediğinizi ve yurt içinde veya yurt dışında hangi üçüncü kişilere aktardığınızı bildirmenizi de istiyorum. '
+            'Kanunun 13 üncü maddesinin ikinci fıkrası bu talebi en kısa sürede ve en geç otuz gün içinde ücretsiz olarak sonuçlandırmanızı, üçüncü fıkrası ise talebi kabul etmenizi veya gerekçesini açıklayarak reddetmenizi ve cevabınızı bana yazılı olarak veya elektronik ortamda bildirmenizi gerektirir.\n\n'
+            'In English: under Article 11(1)(e) of Türkiye\'s Law No. 6698 on the Protection of Personal Data (KVKK), I request that the personal data you process about me be erased or destroyed within the framework of Article 7, and under Article 11(1)(f) that this be notified to the third parties to whom my personal data was transferred. '
+            'Under Article 11(1)(a), (b) and (ç) I also ask whether you process my personal data and to which third parties, in Türkiye or abroad, you transferred it. '
+            'Article 13(2) requires you to conclude this request as soon as possible and within thirty days at the latest, free of charge, and Article 13(3) requires you to accept it or refuse it with your reasons, and to tell me in writing or electronically.',
     'policy': 'Under your privacy policy and any privacy law that applies where I live, I request that you delete the personal information you hold about me, stop publishing it, and confirm the action taken or the reason it is declined.',
 }
 
@@ -109,6 +119,7 @@ REGULATOR = {
     'ley_18331': ('the Unidad Reguladora y de Control de Datos Personales (URCDP)', 'File a complaint online with a gub.uy account or another digital identity, or in person after booking an appointment: https://www.gub.uy/tramites/denuncias-unidad-reguladora-control-datos-personales-urcdp . Give your name and postal address, the company and its address, and what happened, and attach your request and any reply. If the company has not acted within five business days, Article 15 also opens a habeas data action in court (Article 37).'),
     'us_other': ('your state attorney general', 'Most US state privacy laws are enforced by the state attorney general. Search for your state attorney general\'s consumer complaint form.'),
     'dpdp': ('the Data Protection Board of India', 'Section 27(1)(b) of the DPDP Act, 2023 lets you complain to the Data Protection Board of India, and section 13(3) asks you to use the company\'s own grievance route first; section 29 gives an appeal from the Board to the Telecom Disputes Settlement and Appellate Tribunal. These sections, and the company\'s duty to answer a grievance within the period it publishes (at most ninety days, rule 14(3) of the DPDP Rules, 2025), come into force on 13 May 2027. The Board\'s portal, https://dpbi.gov.in , opened in November 2026 for Consent Manager registrations. Until May 2027, write to the grievance officer the company names on its privacy page, keep your letters and its replies, and complain to the Board once that date has passed.'),
+    'kvkk': ('the Personal Data Protection Board (Kişisel Verileri Koruma Kurulu)', 'Article 14 of the KVKK lets you complain to the Board once the company has refused your request, answered it inadequately or not answered within thirty days; you cannot complain without asking the company first (Article 14(2)), and your letter is that request. Complain within thirty days of learning the company\'s answer, and in any case within sixty days of the day your request reached it (Article 14(1)): do not wait out the reminders. File online in the Authority\'s complaint module, https://sikayet.kvkk.gov.tr : it signs you in through e-Devlet with your T.C. identity number and e-Devlet password, and takes a complaint only once your profile is complete, with your identity details from MERNIS and your NVI address number. Enter the date of your request and upload it, and any reply with its date, as PDF or image files; the module refuses a complaint before the company\'s thirty days have passed (the Authority\'s guide: https://www.kvkk.gov.tr/SharedFolderServer/CMSFiles/1624cbad-5ea1-4d73-8519-4a4835eebdb3.pdf ). Without e-Devlet, write by post to Kişisel Verileri Koruma Kurumu, Nasuh Akar Mahallesi 1407. Sok. No:4, 06520 Çankaya/Ankara, and enclose your request and any reply. A complaint without your name, signature and home or work address is not examined (Article 15(2) and section 6 of Law No. 3071). The Board has sixty days to answer, and silence counts as a refusal (Article 15(4)): https://www.kvkk.gov.tr/Icerik/2063/Sikayet-Hakki'),
     'policy': ('', 'This tool has no complaint route configured for this location.'),
 }
 

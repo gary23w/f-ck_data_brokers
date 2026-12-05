@@ -15,7 +15,7 @@ class LetterTests(FdbCase):
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
-                 'peru': 'Law No. 29733', 'uruguay': 'Law No. 18,331', 'israel': 'section 17F(b)', 'india': 'section 12(3)', 'other': 'your privacy policy'}
+                 'peru': 'Law No. 29733', 'uruguay': 'Law No. 18,331', 'israel': 'section 17F(b)', 'india': 'section 12(3)', 'turkey': '6698 sayılı', 'other': 'your privacy policy'}
         for place, cite in cites.items():
             state = {'profile': None, 'brokers': {}, 'requests': {}}
             person.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', place)
@@ -179,6 +179,27 @@ class LetterTests(FdbCase):
         self.assertIn('Data Protection Board of India', notice['body'])
         self.assertIn('dpbi.gov.in', laws.REGULATOR['dpdp'][1])
         self.assertIn('13 May 2027', laws.REGULATOR['dpdp'][1], 'the complaint and inquiry powers are not open before that date')
+
+    def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
+        self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('turkey')
+        turkish, english = request['body'].split('In English: ')
+        for words in ('6698 sayılı Kişisel Verilerin Korunması Kanunu', '11 inci maddesinin birinci fıkrasının (e) bendi', '(f) bendi', '7 nci madde', 'en geç otuz gün içinde ücretsiz'):
+            self.assertIn(words, turkish, 'the Communiqué (Article 4(2)) takes applications in Turkish')
+        for words in ('Law No. 6698', 'Article 11(1)(e)', 'Article 11(1)(f)', 'Article 13(2)', 'within thirty days at the latest'):
+            self.assertIn(words, english)
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document|kimlik', 'the letter offers no identity document')
+        self.assertNotIn('General Data Protection Regulation', request['body'])
+        self.assertEqual(laws.DEADLINE_DAYS['kvkk'], 30)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Kişisel Verileri Koruma Kurulu', notice['body'])
+        advice = laws.REGULATOR['kvkk'][1]
+        for words in ('sikayet.kvkk.gov.tr', 'e-Devlet', 'Without e-Devlet, write by post', 'within sixty days of the day your request reached it', 'Article 14(2)', 'Law No. 3071'):
+            self.assertIn(words, advice)
+        self.assertTrue(any('Article 5' in tip and 'KEP' in tip for tip in person.more(self.state)), 'an ordinary email may not count as an application')
 
     def test_complaint_advice_follows_the_regulators_own_rules(self):
         self.assertIn('Data protection complaint', laws.REGULATOR['uk_gdpr'][1], 'since the Data (Use and Access) Act the ICO asks for the complaint made to the company')
