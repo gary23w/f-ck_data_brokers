@@ -209,6 +209,7 @@ class BrokerAddressTests(FdbCase):
         self.assertEqual(seen['login'][0], 'avery@example.com', 'you sign in as yourself')
         self.assertEqual(sorted(m['From'] for m in seen['messages']), sorted(froms.values()))
         self.assertTrue(all(m['Message-ID'].endswith('@optout.example.net>') for m in seen['messages']))
+        self.assertTrue(all(m['Bcc'] == 'avery@example.com' for m in seen['messages']), 'you get your own copy')
 
     def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
         self.person()
@@ -224,3 +225,23 @@ class BrokerAddressTests(FdbCase):
             person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', 'a@example.org, AVERY@example.com')
         with self.assertRaises(errors.Oops):
             person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'california', alias_domain='not a domain')
+
+    def test_a_dead_broker_address_is_still_a_bounce_when_your_copy_goes(self):
+        import smtplib, time
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'australia', alias_domain='optout.example.net')
+        roster.import_registry(self.state, REGISTRY)
+        request = tracker.prepare(self.state, 1)[0]
+        dead = self.state['brokers'][request['broker']]['email']
+
+        class Server(smtplib.SMTP):
+            def __init__(self, *a, **k): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def starttls(self, context=None): pass
+            def login(self, user, password): pass
+            def send_message(self, message): return {dead: (550, b'no such user')}  # Bcc accepted, broker refused
+
+        with mock.patch.object(smtplib, 'SMTP', Server), mock.patch.object(time, 'sleep', lambda s: None), mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'smtp.example.net'}):
+            done = tracker.send_all(self.state, 1, 'pw')
+        self.assertIn('bounced', done[0])
+        self.assertNotEqual(self.state['requests'][request['ref']]['state'], 'sent')
