@@ -184,6 +184,22 @@ A broker that refuses twice gets a final notice with seven days to act. After th
 
 The letter quotes the law of the place you live. You pick it once, in setup.
 
+Use **Browse brokers by region** to look up brokers by recorded coverage.
+
+| Browse region | Countries and jurisdictions |
+|---|---|
+| Africa | South Africa |
+| Asia | Japan<br>Israel |
+| Europe | European Union, Norway, Iceland or Liechtenstein<br>United Kingdom<br>Switzerland |
+| North America | California<br>Another US state<br>Quebec<br>Canada, outside Quebec<br>Mexico |
+| Oceania | Australia |
+| South America | Argentina<br>Brazil<br>Chile<br>Colombia<br>Ecuador<br>Peru<br>Uruguay |
+
+Choose **Region unspecified** for brokers without recorded coverage in these groups, or **All brokers** to see the combined list. **Anywhere else** is a setup option that uses the broker’s privacy policy.
+
+<details>
+<summary>Request templates and complaint guidance by jurisdiction</summary>
+
 | You live in | The letter quotes | Who takes complaints |
 |---|---|---|
 | California | California Consumer Privacy Act | California Privacy Protection Agency |
@@ -206,6 +222,8 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Uruguay | Law 18,331, Articles 15 and 21 | Unidad Reguladora y de Control de Datos Personales |
 | Israel | Protection of Privacy Law, sections 13 and 17F | Privacy Protection Authority |
 | Anywhere else | The broker's own privacy policy | No route configured in this tool |
+
+</details>
 
 **In the EU, UK or Brazil?** The broker list comes from US registries, because the US is where brokers are made to register. Your law still reaches them: the GDPR covers a company outside the EU that offers services to people in the EU or tracks what they do there (Article 3(2)), and Brazil's law covers a company that processes the data of people in Brazil (Article 3). Add any broker from your own country with the `add` command.
 
