@@ -1743,6 +1743,38 @@
     "eu"
    ],
    "checked": "2026-12-08"
+  },
+  {
+   "name": "InsightOne Nordic AB",
+   "email": "gdpr@insightone.se",
+   "website": "https://insightone.se",
+   "rights_url": "https://insightone.se/datasakerhet/",
+   "evidence": "https://insightone.se/prospektering/",
+   "only": [
+    "eu"
+   ],
+   "checked": "2026-12-09"
+  },
+  {
+   "name": "Leadit Online Nordic AB",
+   "website": "https://leadit-online.se",
+   "rights_url": "https://leadit-online.se/kontakta-oss/",
+   "evidence": "https://leadit-online.se/adressregister-privatpersoner/",
+   "only": [
+    "eu"
+   ],
+   "checked": "2026-12-09"
+  },
+  {
+   "name": "Geomatic A/S",
+   "email": "legal@geomatic.dk",
+   "website": "https://www.geomatic.dk",
+   "rights_url": "https://www.geomatic.dk/cookie-og-persondatapolitik",
+   "evidence": "https://www.geomatic.dk/cookie-og-persondatapolitik",
+   "only": [
+    "eu"
+   ],
+   "checked": "2026-12-09"
   }
  ],
  "looked_at": {
@@ -2465,7 +2497,29 @@
   "Marketscan": "Read 2026-11-29. The pages read did not show named people being supplied to customers.",
   "Findmypast": "Tried 2026-11-29. Its pages would not open for a program, so its route could not be checked.",
   "Reactiv": "Tried 2026-11-29. Its pages would not open for a program, so its route could not be checked.",
-  "New Generation Data": "Tried 2026-11-29. Its pages would not open for a program, so its route could not be checked."
+  "New Generation Data": "Tried 2026-11-29. Its pages would not open for a program, so its route could not be checked.",
+  "Registerdata (registerdata.eu)": "Read 2026-12-09. It takes orders at an Adressleverantören address; Adressleverantören is already listed.",
+  "e-postadresser.se": "Read 2026-12-09. Its pages give Adressleverantören's addresses; Adressleverantören is already listed.",
+  "Sveriges Fastighetsregister": "Read 2026-12-09. Its page says resellers and partners supply the lists; nothing read shows it holds the data itself.",
+  "Infoservice AB": "Checked 2026-12-09. Its pages turned the reader away, so nothing could be confirmed.",
+  "Svensk Adressändring AB": "Read 2026-12-09. It is owned by PostNord and Citymail and collects change-of-address notices. The pages read did not say whether it sells them, so nothing was confirmed.",
+  "Dun & Bradstreet Sweden AB": "Read 2026-12-09. Its consumer register MIA is already listed as Marknadsinformation Analys MIA AB; the rest is credit reporting, which this tool does not cover.",
+  "Data Ireland (dataireland.ie)": "Checked 2026-12-09. Its site could not be reached, so nothing could be confirmed.",
+  "Experian Ireland": "Read 2026-12-09. Its home page gave nothing to read without a browser, so nothing could be confirmed.",
+  "Informa D&B Portugal (eInforma.pt)": "Read 2026-12-09. Its notice to data subjects says it processes personal data only within business relationships with its company clients; people appear in it only in a business capacity.",
+  "Dun & Bradstreet Czech Republic": "Read 2026-12-09. Its marketing page describes company data keyed by D-U-N-S numbers; nothing read shows data about private people.",
+  "Česká pošta": "Read 2026-12-09. Its privacy notice describes direct marketing to its own customers only; nothing read shows it sells or rents data.",
+  "Dun & Bradstreet Slovakia": "Read 2026-12-09. Its marketing page describes company data keyed by D-U-N-S numbers; nothing read shows data about private people.",
+  "Vrisko.gr": "Checked 2026-12-09. Its pages turned the reader away, so nothing could be confirmed.",
+  "XO.gr": "Checked 2026-12-09. Its pages turned the reader away, so nothing could be confirmed.",
+  "11888.gr": "Read 2026-12-09. A directory of professionals and businesses; nothing read shows data about private people.",
+  "FindIt (findit.mt)": "Read 2026-12-09. A business directory; nothing read shows data about private people.",
+  "1188.lv (SIA Helio Media)": "Read 2026-12-09. A directory and news site; its privacy policy describes no sale or rental of data.",
+  "118.lt": "Checked 2026-12-09. Its site refused the connection, so nothing could be confirmed.",
+  "TIS – Telefonski imenik Slovenije": "Read 2026-12-09. A phone directory; nothing read shows where its listings come from or that it sells them.",
+  "BoldData (CompanyData.com)": "Read 2026-12-09. Company data from official registers; its privacy statement says it does not sell or share data with third parties.",
+  "SUPEReROI AB (AdressFakta, Mailadresser.se)": "Read 2026-12-09. It compiles and sells address lists of private people, but Leadsson's pages say SUPEReROI AB holds a publishing certificate (utgivningsbevis) for its database, like the Swedish people-search sites left out.",
+  "Leadsson": "Read 2026-12-09. It only passes requests on; its own pages say the lists are made and delivered by SUPEReROI AB, which holds a publishing certificate (utgivningsbevis) for its database."
  },
  "dead": {
   "americantresurytaxsolutions@gmail.com": "Checked 2026-11-29. Gmail answers 550 5.1.1: the account does not exist. Texas lists it for American Treasury Tax Solutions; see \"found\".",
