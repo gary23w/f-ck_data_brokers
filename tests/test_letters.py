@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -179,6 +179,25 @@ class LetterTests(FdbCase):
         self.assertIn('Data Protection Board of India', notice['body'])
         self.assertIn('dpbi.gov.in', laws.REGULATOR['dpdp'][1])
         self.assertIn('13 May 2027', laws.REGULATOR['dpdp'][1], 'the complaint and inquiry powers are not open before that date')
+
+    def test_new_jersey_quotes_the_data_privacy_act_and_its_forty_five_days(self):
+        self.assertEqual(laws.PLACES['new_jersey'], ('New Jersey', 'njdpa'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('new_jersey')
+        for words in ('P.L.2023, c.266', 'N.J.S.A. 56:8-166.4 et seq.', 'New Jersey Data Privacy Act', '56:8-166.10(a)(3)', 'delete personal data concerning me',
+                      '56:8-166.10(a)(5)', 'targeted advertising, the sale of personal data, and profiling', '56:8-166.7(a)', 'within 45 days', '56:8-166.7(d)', 'free of charge',
+                      '56:8-166.7(c)', 'how to appeal', '56:8-166.7(e)', 'not required to authenticate an opt-out request', '56:8-166.10(b)', '56:8-166.5(b)'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        self.assertNotIn('General Data Protection Regulation', request['body'])
+        self.assertNotIn('California', request['body'], 'a New Jersey letter quotes New Jersey law')
+        self.assertEqual(laws.DEADLINE_DAYS['njdpa'], 45, '56:8-166.7(a): 45 days, which the company may extend by 45 more')
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('New Jersey Division of Consumer Affairs', notice['body'])
+        for words in ('56:8-166.19', 'njconsumeraffairs.gov/Pages/Consumer-Complaints.aspx', '56:8-166.7(f)'):
+            self.assertIn(words, laws.REGULATOR['njdpa'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
