@@ -332,7 +332,12 @@ def read_reply(state, ref, text):
         records.clear_mail(state, lambda item: item['ref'] == ref, sent=False)
     if moved:  # only an address on the broker's own domain is believed; anything else could be anyone
         broker['email'] = moved
-        request.update(state='draft', draft=outbound.write_draft(profile, moved, request['subject'], request['body'], ref, 'request'))
+        mine = person.for_broker(profile, broker)
+        if request.get('via') == 'form':
+            request.pop('via', None)
+            subject, body = tracker.write_letter(mine, broker, request['broker'], request['law'], ref, False, templates.APP_ALL in request['body'])
+            request.update(subject=subject, body=body)
+        request.update(state='draft', draft=outbound.write_draft(mine, moved, request['subject'], request['body'], ref, 'request'))
         result['meaning'] += ' The letter now goes to ' + moved + '. It is on your send page.'
     elif kind == 'use_form' and request['state'] != 'form' and any(re.search(r'\bform submitted\b', line, re.I) for line in request['log']):
         # Their form already went in, so a second "use our form" reply changes nothing. Such a reply is often a new copy
@@ -363,8 +368,10 @@ def read_reply(state, ref, text):
             elif laws.REGULATOR[request['law']][0]:
                 subject, body = templates.final_notice(profile, broker, request['law'], request)
                 request['answers'].append('final_notice')
-                request['notice_due'] = clock.now() + laws.NOTICE_DAYS * clock.DAY
-                result['answer'] = {'to': broker['email'], 'subject': subject, 'body': body, 'draft': records.queue(state, profile, broker, ref, 'final-notice', subject, body), 'kind': 'final_notice'}
+                draft = records.queue(state, profile, broker, ref, 'final-notice', subject, body) if broker.get('email') else ''
+                if draft:
+                    request['notice_due'] = clock.now() + laws.NOTICE_DAYS * clock.DAY
+                result['answer'] = {'to': broker.get('email', ''), 'subject': subject, 'body': body, 'draft': draft, 'kind': 'final_notice'}
                 records.log(request, 'Final notice written. They have ' + str(laws.NOTICE_DAYS) + ' days.')
             else:
                 result['meaning'] += ' ' + laws.REGULATOR[request['law']][1]
@@ -372,6 +379,7 @@ def read_reply(state, ref, text):
             subject, body = templates.answer_letter(profile, broker, request['law'], request, kind)
             request['answers'].append(kind)
             request['state'] = 'answered'
-            result['answer'] = {'to': broker['email'], 'subject': subject, 'body': body, 'draft': records.queue(state, profile, broker, ref, 'answer-' + kind, subject, body), 'kind': kind}
+            draft = records.queue(state, profile, broker, ref, 'answer-' + kind, subject, body) if broker.get('email') else ''
+            result['answer'] = {'to': broker.get('email', ''), 'subject': subject, 'body': body, 'draft': draft, 'kind': kind}
             records.log(request, 'Answer written (' + kind + ').')
     return result

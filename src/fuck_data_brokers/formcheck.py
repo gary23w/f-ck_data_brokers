@@ -3,6 +3,7 @@
 import base64
 import html
 import html.parser
+import http.client
 import json
 import re
 import urllib.error
@@ -268,7 +269,7 @@ def html_form_fields(page):
             continue
         seen.add(name)
         required = marked or '*' in label or '(required)' in label.lower()
-        fields.append({'label': addresses.printable(label.replace('*', '').replace('(Required)', '')).strip()[:120], 'type': 'File' if control.get('type', '').lower() == 'file' else 'Text', 'required': 'yes' if required else 'no'})
+        fields.append({'label': addresses.printable(re.sub(r'\(required\)', '', label, flags=re.IGNORECASE).replace('*', '')).strip()[:120], 'type': 'File' if control.get('type', '').lower() == 'file' else 'Text', 'required': 'yes' if required else 'no'})
     return {'made_with': 'a plain web form', 'fields': fields, 'email_check': False, 'phone_check': False, 'id_check': False} if fields else None
 
 
@@ -325,7 +326,7 @@ def form_check(state, ref, url=''):
         raise errors.Oops(broker['name'] + ' has no form page on record. Give its address.')
     try:
         found = check_form(url, broker, read=lambda page, whose: read_page(page, whose, given))
-    except (urllib.error.URLError, OSError, ValueError) as problem:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as problem:
         raise errors.Oops('Their form could not be read: ' + (str(getattr(problem, 'reason', '') or problem) or type(problem).__name__)[:160]) from None
     if GOOGLE_FORMS.match(url) and not form_host_allowed(url, broker):
         found['meaning'] = ('This Google Form is not the one in ' + broker['name'] + '\'s record, and anyone can make one: fill it in only if you know it is theirs. ') + found['meaning']

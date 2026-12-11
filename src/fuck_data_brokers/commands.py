@@ -1,5 +1,6 @@
 """What each menu item and command does when a person runs it."""
 
+import http.client
 import json
 import os
 import re
@@ -244,7 +245,10 @@ def do_reply(state, ref=None, file=None):
     print('\n' + result['broker'] + ': ' + result['meaning'])
     if result['answer']:
         answer = result['answer']
-        print('\nYour answer is written. Reply to their email with this text. It is also on your send page:\n  ' + pages.write_send_page(state) + '\n\n' + answer['body'])
+        if answer.get('to'):
+            print('\nYour answer is written. Reply to their email with this text. It is also on your send page:\n  ' + pages.write_send_page(state) + '\n\n' + answer['body'])
+        else:
+            print('\nYour answer is written. Reply to their email with this text:\n\n' + answer['body'])
 
 
 def do_chase(state):
@@ -266,7 +270,7 @@ def do_inbox(state):
     print('\n\n'.join(item['broker'] + ': ' + item['meaning'] for item in found) or 'No new replies.')
     if missing:
         print('\n' + inbound.MISSING_FOLDERS + ', '.join(missing))
-    if any(item['answer'] for item in found):
+    if any(item['answer'] and item['answer'].get('to', True) for item in found):
         print('\nYour answers are written. Send them from your send page, or run "send":\n  ' + pages.write_send_page(state))
 
 
@@ -334,7 +338,7 @@ def do_update(state=None):
             latest = str(json.loads(answer.read(32 * 1024 * 1024))['info']['version'])
             if not re.fullmatch(r'[0-9A-Za-z.+!-]{1,60}', latest):
                 raise ValueError('its answer was not a version number')
-    except (OSError, ValueError, KeyError, TypeError) as problem:
+    except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as problem:
         raise errors.Oops('Could not ask PyPI for the newest version (' + str(problem) + '). Nothing was changed.')
     if not newer(VERSION, latest):
         print('This is version ' + VERSION + ', the newest on PyPI.')

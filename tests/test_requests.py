@@ -428,3 +428,14 @@ class RequestTests(FdbCase):
         other_sheet['reminded'] = clock.now() - (tracker.SILENCE_DAYS + 1) * clock.DAY
         self.assertEqual([c for c in tracker.chase(self.state)['complaints'] if c['ref'] == other_sheet['ref']], [])
         self.assertEqual(self.state.get('mail', []), [])
+
+    def test_duplicate_mark_sent_logs_once_and_dead_email_clears_queued_mail(self):
+        request = self.sent_request('california')
+        draft = tracker.prepare(self.state, 1)[0]
+        self.assertEqual(tracker.mark_sent(self.state, [draft['ref'], draft['ref']]), [draft['ref']])
+        self.assertEqual(sum('Sent.' in line for line in draft['log']), 1)
+        replies.read_reply(self.state, request['ref'], 'Please send a copy of your passport.')
+        self.assertEqual([m['label'] for m in self.state['mail']], ['answer-wants_id'])
+        roster.take(self.state, {request['broker']: {'name': self.state['brokers'][request['broker']]['name'], 'email': '', 'website': 'https://broker1.example.com'}})
+        self.assertEqual(self.state['mail'], [])
+        self.assertEqual(records.unsent(self.state), [])

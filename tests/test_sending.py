@@ -215,6 +215,12 @@ class SendingTests(FdbCase):
         tracker.prepare(self.state, 1)
         self.assertIn('too long for some mail apps', Path(pages.write_send_page(self.state)).read_text(encoding='utf-8'))
 
+    def test_invalid_smtp_port_raises_oops(self):
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'california')
+        for bad in ('abc', '0', '99999'):
+            with mock.patch.dict(os.environ, {'FDB_SMTP_PORT': bad}), self.assertRaises(errors.Oops):
+                outbound.smtp_send(self.state['profile'], [], 'pw')
+
 
 class BrokerAddressTests(FdbCase):
     def test_each_broker_is_written_from_its_own_address_on_your_domain(self):

@@ -6,7 +6,7 @@ import textwrap
 from pathlib import Path
 from unittest import mock
 
-from fuck_data_brokers import cli, clock, errors, inbound, laws, records, replies, roster, storage, templates, tracker
+from fuck_data_brokers import cli, clock, errors, inbound, laws, person, records, replies, roster, storage, templates, tracker
 
 from .support import FdbCase
 
@@ -609,3 +609,31 @@ class ReplyTests(FdbCase):
         self.assertEqual(again['kind'], 'use_form')
         self.assertIn('already submitted', again['meaning'])
         self.assertEqual((request['state'], request['due_at']), ('sent', due), 'it stays off the forms page and the clock keeps running')
+
+    def test_moved_reply_preserves_alias_domain_and_clears_via_form_and_form_only_answer_skips_mail_queue(self):
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california', alias_domain='optout.example.net')
+        self.state['brokers']['b-1'] = {'name': 'Form Then Move LLC', 'email': 'old@move.example.com', 'website': 'https://move.example.com'}
+        request = tracker.prepare(self.state, 1)[0]
+        tracker.mark_sent(self.state, [request['ref']])
+        replies.read_reply(self.state, request['ref'], 'Please submit your request through our privacy portal.')
+        self.assertEqual(request['state'], 'form')
+        self.assertEqual(request['via'], 'form')
+        moved = replies.read_reply(self.state, request['ref'], 'This inbox is no longer monitored. Please send your request to dpo@move.example.com instead.')
+        self.assertEqual(moved['kind'], 'moved')
+        self.assertNotIn('via', request)
+        self.assertEqual(request['state'], 'draft')
+        self.assertIn('1798.105', request['body'])
+        expected_from = 'From: form-then-move@optout.example.net'
+        self.assertIn(expected_from, Path(request['draft']).read_text(encoding='utf-8'))
+        self.assertIn(request['ref'], [i['ref'] for i in records.unsent(self.state)])
+
+        # Form-only broker with empty email: answering a refusal does not queue an empty-To email.
+        self.state['brokers']['form-only'] = {'name': 'Form Only Broker', 'email': '', 'website': 'https://formonly.example.com'}
+        sheet = tracker.prepare_forms(self.state, 1, 'form only')[0]
+        tracker.mark_sent(self.state, [sheet['ref']])
+        refused = replies.read_reply(self.state, sheet['ref'], 'Please send a copy of your passport.')
+        self.assertEqual(refused['kind'], 'wants_id')
+        self.assertEqual(refused['answer']['to'], '')
+        self.assertEqual(refused['answer']['draft'], '')
+        self.assertEqual(self.state.get('mail', []), [])
+        self.assertNotIn(sheet['ref'], [i['ref'] for i in records.unsent(self.state)])

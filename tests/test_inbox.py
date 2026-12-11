@@ -463,3 +463,33 @@ class InboxTests(FdbCase):
                                  ('mail.example.org', 'mail.example.org'), ('mail.smtp2go.com', 'mail.smtp2go.com'), ('smtp.smtpmail.example', 'imap.smtpmail.example')):
             os.environ['FDB_SMTP_HOST'] = sending
             self.assertEqual(inbound.imap_host({'email': 'avery@example.org'}), reading, sending)
+
+    def test_bounce_matches_the_named_request_even_when_broker_domain_has_an_open_request_and_mixed_case(self):
+        from email.message import EmailMessage
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california')
+        self.state['brokers']['b-1'] = {'name': 'First Broker', 'email': 'Privacy@Shared.Example.com', 'website': ''}
+        self.state['brokers']['b-2'] = {'name': 'Second Broker', 'email': 'Other@Shared.Example.com', 'website': ''}
+        made = {r['broker']: r for r in tracker.prepare(self.state, 10)}
+        tracker.mark_sent(self.state, [r['ref'] for r in made.values()])
+        # Bounce comes from mailer-daemon@shared.example.com and names b-2 even though b-1 shares that domain.
+        bounce = EmailMessage()
+        bounce['From'] = 'mailer-daemon@shared.example.com'
+        bounce['Subject'] = 'Undelivered Mail Returned to Sender'
+        bounce['Message-ID'] = '<shared-bounce@example.com>'
+        bounce.set_content('Could not deliver to Other@Shared.Example.com.\n\nSubject: ' + made['b-2']['subject'])
+        # Domain-matched reply with mixed-case broker email.
+        reply = EmailMessage()
+        reply['From'] = 'privacy@shared.example.com'
+        reply['Subject'] = 'Your deletion request'
+        reply['Message-ID'] = '<upper-domain@example.com>'
+        reply.set_content('Your information has been deleted.\n\n> Subject: ' + made['b-1']['subject'])
+        Mailbox, _ = self.imap_server({made['b-2']['ref']: {b'1': bytes(bounce)}})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+        self.assertEqual([(item['ref'], item['kind']) for item in found], [(made['b-2']['ref'], 'bounced')])
+        self.assertEqual(made['b-2']['state'], 'bounced')
+        self.assertEqual(made['b-1']['state'], 'sent', 'only b-2 bounced; with 1 open request left, domain match now works')
+        Mailbox2, _ = self.imap_server({made['b-1']['ref']: {b'2': bytes(reply)}})
+        found2 = inbound.inbox(self.state, 'app-password-for-test', Mailbox2)
+        self.assertEqual([(item['ref'], item['kind']) for item in found2], [(made['b-1']['ref'], 'done')])
+        self.assertEqual(made['b-1']['state'], 'done')

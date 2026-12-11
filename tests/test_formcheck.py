@@ -1,5 +1,6 @@
 """Reading a broker's web form before you fill it in, from local pages only."""
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -237,3 +238,9 @@ class FormCheckTests(FdbCase):
         with mock.patch.object(formcheck, 'read_page', side_effect=urllib.error.URLError('timed out')):
             with self.assertRaises(errors.Oops):
                 formcheck.form_check(self.state, request['ref'])
+        with mock.patch.object(formcheck, 'read_page', side_effect=http.client.IncompleteRead(b'part')):
+            with self.assertRaises(errors.Oops):
+                formcheck.form_check(self.state, request['ref'])
+        lower = formcheck.html_form_fields('<form><label for="d">Date of birth (required)</label><input id="d" name="dob"></form>')
+        self.assertEqual(lower['fields'][0]['label'], 'Date of birth')
+        self.assertEqual(lower['fields'][0]['required'], 'yes')
