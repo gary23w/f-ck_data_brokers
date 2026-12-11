@@ -131,7 +131,7 @@ def yours(profile, mine, sender):
     return sender in mine or bool(profile.get('alias_domain')) and sender.endswith('@' + profile['alias_domain'])
 
 
-def read_message(state, profile, sent, mine, seen, ref, how, raw):
+def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None):
     """What one downloaded message means for your requests: an item to list, or None for mail that is not about them."""
     message = email.message_from_bytes(raw, policy=email.policy.default)
     sender, part = addresses.sender(message['From']), message.get_body(('plain', 'html'))
@@ -142,6 +142,8 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw):
     bounce = how == 'bounce' or sender.split('@')[0] in DAEMONS or any(piece.get_content_type() == 'message/delivery-status' for piece in message.walk())
     if ref is None:  # a bounce carries a copy of the letter's headers, and so its reference, in a part of its own
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '')
+        if not ref and fallback:
+            ref, how = fallback, 'domain'
     if ident in seen or yours(profile, mine, sender):
         return None
     seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
@@ -264,17 +266,17 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
                         except Exception:
                             continue
                         if ref:
-                            wanted.append((ref, number, 'subject'))
+                            wanted.append((ref, number, 'subject', None))
                         elif sender.split('@')[0] in DAEMONS:
-                            wanted.append((None, number, 'bounce'))
+                            wanted.append((None, number, 'bounce', refs[0] if len(refs) == 1 else None))
                         elif len(refs) == 1:
-                            wanted.append((refs[0], number, 'domain'))
-                for ref, number, how in wanted:
+                            wanted.append((refs[0], number, 'domain', None))
+                for ref, number, how, fallback in wanted:
                     raw = next((item[1] for item in box.fetch(number, '(BODY.PEEK[])')[1] if isinstance(item, tuple)), None)
                     if raw is None:  # a server may send no body: try again next time
                         continue
                     try:
-                        found = read_message(state, profile, sent, mine, seen, ref, how, raw)
+                        found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback)
                     except Exception as problem:  # one odd message never stops the rest, nor every run after it
                         found = unreadable(state, sent, seen, ref, raw, problem)
                     if found:

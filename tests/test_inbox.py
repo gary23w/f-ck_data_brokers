@@ -493,3 +493,20 @@ class InboxTests(FdbCase):
         found2 = inbound.inbox(self.state, 'app-password-for-test', Mailbox2)
         self.assertEqual([(item['ref'], item['kind']) for item in found2], [(made['b-1']['ref'], 'done')])
         self.assertEqual(made['b-1']['state'], 'done')
+
+    def test_unreferenced_bounce_from_broker_domain_with_single_open_request_is_unconfirmed(self):
+        from email.message import EmailMessage
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california')
+        self.state['brokers']['b-1'] = {'name': 'Single Broker', 'email': 'privacy@single.example.com', 'website': ''}
+        req = tracker.prepare(self.state, 1)[0]
+        tracker.mark_sent(self.state, [req['ref']])
+        bounce = EmailMessage()
+        bounce['From'] = 'mailer-daemon@single.example.com'
+        bounce['Subject'] = 'Undelivered Mail Returned to Sender'
+        bounce['Message-ID'] = '<unreferenced-bounce@example.com>'
+        bounce.set_content('Your message to privacy@single.example.com could not be delivered.')
+        Mailbox, _ = self.imap_server({req['ref']: {b'1': bytes(bounce)}})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+        self.assertEqual([(item['ref'], item['kind']) for item in found], [(req['ref'], 'unconfirmed')])
+        self.assertEqual(req['state'], 'sent')

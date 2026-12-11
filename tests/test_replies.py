@@ -637,3 +637,13 @@ class ReplyTests(FdbCase):
         self.assertEqual(refused['answer']['draft'], '')
         self.assertEqual(self.state.get('mail', []), [])
         self.assertNotIn(sheet['ref'], [i['ref'] for i in records.unsent(self.state)])
+        # Second refusal sets notice_due so chase waits 7 days before complaining.
+        second = replies.read_reply(self.state, sheet['ref'], 'We still require your photo ID.')
+        self.assertEqual(second['answer']['kind'], 'final_notice')
+        self.assertEqual(second['answer']['to'], '')
+        self.assertEqual(second['answer']['draft'], '')
+        self.assertEqual(self.state.get('mail', []), [])
+        self.assertIn('notice_due', sheet)
+        self.assertEqual(tracker.chase(self.state)['complaints'], [], 'final notice still has its 7 days')
+        sheet['notice_due'] = clock.now() - 1
+        self.assertEqual([c['ref'] for c in tracker.chase(self.state)['complaints']], [sheet['ref']])

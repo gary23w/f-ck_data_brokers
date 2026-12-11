@@ -368,9 +368,8 @@ def read_reply(state, ref, text):
             elif laws.REGULATOR[request['law']][0]:
                 subject, body = templates.final_notice(profile, broker, request['law'], request)
                 request['answers'].append('final_notice')
+                request['notice_due'] = clock.now() + laws.NOTICE_DAYS * clock.DAY
                 draft = records.queue(state, profile, broker, ref, 'final-notice', subject, body) if broker.get('email') else ''
-                if draft:
-                    request['notice_due'] = clock.now() + laws.NOTICE_DAYS * clock.DAY
                 result['answer'] = {'to': broker.get('email', ''), 'subject': subject, 'body': body, 'draft': draft, 'kind': 'final_notice'}
                 records.log(request, 'Final notice written. They have ' + str(laws.NOTICE_DAYS) + ' days.')
             else:
