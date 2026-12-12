@@ -279,6 +279,33 @@ def without_our_words(text, letters):
     return reply
 
 
+# A confirmation can name one of the addresses a broker was given and say nothing of the rest: "your request for
+# a****n@example.com is confirmed". The others may still be held, so they get one follow-up naming only them.
+ALL_ADDRESSES = r'\b(?:the |all |each of the |every )?(?:other )?(?:e-?mail )?addresses (?:you (?:named|listed|gave|provided|sent)|in your (?:message|request|letter|email))|\ball (?:of )?(?:your|the) (?:e-?mail )?addresses\b|\beach (?:e-?mail )?address\b'
+
+
+def names_address(text, address):
+    """Whether the reply names this address, written out or masked the way confirmation pages do (a****n@example.com)."""
+    local, _, domain = address.lower().partition('@')
+    if not local or not domain:
+        return False
+    flat = str(text).lower()
+    if re.search(r'(?<![\w.+-])' + re.escape(address.lower()) + r'(?![\w-])', flat):
+        return True
+    masked = re.escape(local[0]) + r'[*•x.]{2,}' + (re.escape(local[-1]) if len(local) > 1 else '') + '@' + re.escape(domain) + r'(?![\w-])'
+    return bool(re.search(r'(?<![\w.+-])' + masked, flat))
+
+
+def left_out(profile, theirs):
+    """The addresses a confirmation leaves out: those it does not name, when it names some of them and not all.
+    A reply naming none of them, or saying it covers every address given, leaves none out."""
+    given = person.lookup_emails(profile)
+    named = [a for a in given if names_address(theirs, a)]
+    if len(given) < 2 or not named or len(named) == len(given) or re.search(ALL_ADDRESSES, str(theirs), re.I):
+        return []
+    return [a for a in given if a not in named]
+
+
 def read_reply(state, ref, text):
     """Record a broker's reply and say what to do. Returns the answer to send, if there is one."""
     profile = person.need_profile(state)
@@ -355,6 +382,14 @@ def read_reply(state, ref, text):
         if set_aside:
             result['meaning'] += (' Their reply also links a Google Form (' + ', '.join(set_aside) + '). Anyone can make one and it is not the form their record names, '
                                   'so I left it off your forms page. If you know it is theirs, run "checkform ' + ref + ' ' + set_aside[0] + '" to see what it asks first.')
+    elif kind in ('done', 'no_record', 'received') and left_out(profile, theirs) and 'partial' not in request['answers']:
+        missing = left_out(profile, theirs)
+        subject, body = templates.partial_letter(profile, broker, request['law'], request, kind, missing)
+        request['answers'].append('partial')
+        request['state'] = 'answered'
+        result['meaning'] += ' But it names only some of the addresses you gave them, so a follow-up asks about the others: ' + ', '.join(missing) + '.'
+        result['answer'] = {'to': broker['email'], 'subject': subject, 'body': body, 'draft': records.queue(state, profile, broker, ref, 'answer-partial', subject, body), 'kind': 'partial'}
+        records.log(request, 'Answer written (partial: ' + str(len(missing)) + ' address' + ('es' if len(missing) > 1 else '') + ' left out).')
     elif kind in ('done', 'no_record', 'bounced'):
         request['state'] = kind
     elif kind == 'received':

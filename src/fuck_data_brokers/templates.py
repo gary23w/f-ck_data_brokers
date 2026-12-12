@@ -60,6 +60,19 @@ def answer_letter(profile, broker, law, request, kind):
     return 'Re: ' + request['subject'], '\n'.join(parts + ['', profile['name']])
 
 
+def partial_letter(profile, broker, law, request, kind, missing):
+    """A follow-up to a confirmation that named only some of the addresses: it names only the ones left out."""
+    said = {'done': 'confirmed that it was carried out', 'no_record': 'said you hold no record', 'received': 'confirmed that you are acting on it'}[kind]
+    those = ' and '.join(missing) if len(missing) < 3 else ', '.join(missing[:-1]) + ' and ' + missing[-1]
+    return 'Re: ' + request['subject'], '\n'.join([
+        'To the privacy contact at ' + broker['name'] + ',', '',
+        'This concerns my privacy request ' + request['ref'] + ' of ' + clock.day(request['sent_at']) + '.', '',
+        'You ' + said + ' for some of the email addresses I gave you, but not for ' + ('this one' if len(missing) == 1 else 'these') + ': ' + those + '. '
+        'My request covers every address in it. Please apply it to ' + ('that address' if len(missing) == 1 else 'those addresses') + ' too and confirm, '
+        'or confirm that you hold no record under ' + ('it' if len(missing) == 1 else 'them') + '.', '',
+        profile['name']])
+
+
 def final_notice(profile, broker, law, request):
     regulator = laws.REGULATOR[law][0]
     if not regulator:
