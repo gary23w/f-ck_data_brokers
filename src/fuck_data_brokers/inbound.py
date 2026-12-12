@@ -131,7 +131,7 @@ def yours(profile, mine, sender):
     return sender in mine or bool(profile.get('alias_domain')) and sender.endswith('@' + profile['alias_domain'])
 
 
-def read_message(state, profile, sent, mine, seen, ref, how, raw):
+def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None):
     """What one downloaded message means for your requests: an item to list, or None for mail that is not about them."""
     message = email.message_from_bytes(raw, policy=email.policy.default)
     sender, part = addresses.sender(message['From']), message.get_body(('plain', 'html'))
@@ -142,6 +142,8 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw):
     bounce = how == 'bounce' or sender.split('@')[0] in DAEMONS or any(piece.get_content_type() == 'message/delivery-status' for piece in message.walk())
     if ref is None:  # a bounce carries a copy of the letter's headers, and so its reference, in a part of its own
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '')
+        if not ref and fallback:
+            ref, how = fallback, 'domain'
     if ident in seen or yours(profile, mine, sender):
         return None
     seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
@@ -228,7 +230,7 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
     sent = {ref: r for ref, r in state['requests'].items() if r['sent_at'] and r['state'] != 'draft'}
     domains = {}
     for ref, request in sent.items():
-        domain = state['brokers'][request['broker']].get('email', '').split('@')[-1]
+        domain = addresses.email_domain(state['brokers'][request['broker']].get('email'))
         if domain and request['state'] not in CLOSED and domain not in SHARED_MAIL | {a.split('@')[-1] for a in mine}:
             domains.setdefault(domain, []).append(ref)
     try:
@@ -244,7 +246,8 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
                 # done here. Two requests to the server however many letters are out, and a message read before is not
                 # downloaded again. Nothing that came before a letter is an answer to it.
                 first = min((r['sent_at'] for r in sent.values()), default=0)
-                numbers = (box.search(None, 'SINCE', imap_day(first))[1][0] or b'').split() if sent else []
+                status, found_ids = box.search(None, 'SINCE', imap_day(first)) if sent else ('OK', [b''])
+                numbers = (found_ids[0] or b'').split() if status == 'OK' and found_ids else []
                 wanted = []
                 for start in range(0, len(numbers), 500):
                     for item in box.fetch(b','.join(numbers[start:start + 500]), '(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)])')[1]:
@@ -262,14 +265,18 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
                             refs = [r for r in domains.get(addresses.plain_domain(sender), []) if not arrived or time.mktime(arrived) >= sent[r]['sent_at'] - clock.DAY]
                         except Exception:
                             continue
-                        if ref or sender.split('@')[0] in DAEMONS or len(refs) == 1:
-                            wanted.append((ref, number, 'subject') if ref else (None, number, 'bounce') if not refs else (refs[0], number, 'domain'))
-                for ref, number, how in wanted:
+                        if ref:
+                            wanted.append((ref, number, 'subject', None))
+                        elif sender.split('@')[0] in DAEMONS:
+                            wanted.append((None, number, 'bounce', refs[0] if len(refs) == 1 else None))
+                        elif len(refs) == 1:
+                            wanted.append((refs[0], number, 'domain', None))
+                for ref, number, how, fallback in wanted:
                     raw = next((item[1] for item in box.fetch(number, '(BODY.PEEK[])')[1] if isinstance(item, tuple)), None)
                     if raw is None:  # a server may send no body: try again next time
                         continue
                     try:
-                        found = read_message(state, profile, sent, mine, seen, ref, how, raw)
+                        found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback)
                     except Exception as problem:  # one odd message never stops the rest, nor every run after it
                         found = unreadable(state, sent, seen, ref, raw, problem)
                     if found:

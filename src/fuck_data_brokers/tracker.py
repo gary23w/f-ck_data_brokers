@@ -84,14 +84,14 @@ def prepare_forms(state, limit=10, match=''):
 def mark_sent(state, refs):
     """Record what the person sent themselves. A reference stands for what waits to go for that request: its first
     letter or form, or its follow-up; REF:LABEL names one of several follow-ups waiting under it."""
-    wanted = [str(ref).strip().partition(':')[::2] for ref in refs]
+    wanted = list(dict.fromkeys(str(ref).strip().partition(':')[::2] for ref in refs))
     first = lambda ref, label: not label and state['requests'].get(ref, {}).get('state') in ('draft', 'form')
     # Every reference is checked before any is recorded: one that does not say which of its emails went records nothing.
     picks = [(ref, None if first(ref, label) else records.follow_up(state, ref, label, 'sent')) for ref, label in wanted]
     done = []
     for ref, pick in picks:
         request = state['requests'].get(ref)
-        if not pick:
+        if not pick and request and request['state'] in ('draft', 'form'):
             reminder = bool(request.get('reminded'))
             words = ('Reminder form' if reminder else 'Form') + ' submitted' if records.form_waiting(request) else 'Sent'
             days = SILENCE_DAYS if reminder else laws.DEADLINE_DAYS[request['law']]
@@ -296,6 +296,6 @@ def set_their_ref(state, ref, number):
 
 def record_sent(state, refs):
     if refs == ['all']:
-        drafts = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form']
+        drafts = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form' and state['brokers'][r['broker']].get('email')]
         return mark_sent(state, drafts) + records.clear_mail(state, lambda item: True)
     return mark_sent(state, refs)

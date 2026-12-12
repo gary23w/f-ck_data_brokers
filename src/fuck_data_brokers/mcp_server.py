@@ -100,7 +100,7 @@ def run_tool(name, args):
         missing = []
         found = inbound.inbox(state, missing=missing)
         out = {'new_replies': len(found), 'replies': found, **({'folders_not_found': missing} if missing else {})}
-        if any(item['answer'] for item in found):
+        if any(item['answer'] and item['answer'].get('to', True) for item in found):
             out.update(send_page=pages.write_send_page(state), next='Answers are written, not sent. Show them to the person and ask before fdb_send.')
     elif name == 'fdb_send':
         if not os.environ.get('FDB_SMTP_PASS'):

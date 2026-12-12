@@ -56,7 +56,14 @@ def smtp_send(profile, items, password=None, sent=lambda item, bounced=False: No
         raise errors.Oops('This tool does not know the sending server for ' + (addresses.email_domain(profile['email']) or 'your address') + '. Your provider\'s help pages list it (search its name and "SMTP server"). '
                    'Type it when "send" asks, or set FDB_SMTP_HOST to it. No server or app password? Use the send page instead; it needs nothing.')
     check_sign_in(profile)
-    host, port = smtp_host(profile), int(os.environ.get('FDB_SMTP_PORT') or 587)
+    raw_port = os.environ.get('FDB_SMTP_PORT') or '587'
+    try:
+        port = int(raw_port)
+    except ValueError:
+        raise errors.Oops('FDB_SMTP_PORT must be a port number between 1 and 65535.') from None
+    if not 1 <= port <= 65535:
+        raise errors.Oops('FDB_SMTP_PORT must be a port number between 1 and 65535.')
+    host = smtp_host(profile)
     context, implicit = ssl.create_default_context(), port == 465 or os.environ.get('FDB_SMTP_SSL') == '1'  # 465 is encrypted from the first byte (SMTPS); 587 upgrades with STARTTLS
     with (smtplib.SMTP_SSL(host, port, local_hostname='localhost', timeout=60, context=context) if implicit
           else smtplib.SMTP(host, port, local_hostname='localhost', timeout=60)) as server:  # your computer's name is never given; outlook.com also refuses some names

@@ -1,6 +1,7 @@
 """update and --version: say which copy this is and how to get the newest, and never change the tool's own files."""
 
 import contextlib
+import http.client
 import io
 import json
 import tempfile
@@ -89,6 +90,10 @@ class UpdateTests(FdbCase):
                 mock.patch('urllib.request.urlopen', side_effect=OSError('no route')), contextlib.redirect_stdout(io.StringIO()) as shown:
             self.assertEqual(cli.main(['update']), 1)
         self.assertIn('Could not ask PyPI for the newest version (no route). Nothing was changed.', shown.getvalue())
+        with mock.patch.object(commands, 'how_installed', return_value=('pip', 'pip install -U fuck-data-brokers')), \
+                mock.patch('urllib.request.urlopen', side_effect=http.client.IncompleteRead(b'part')), contextlib.redirect_stdout(io.StringIO()) as shown:
+            self.assertEqual(cli.main(['update']), 1)
+        self.assertIn('Could not ask PyPI for the newest version', shown.getvalue())
 
     def test_update_never_writes_anything(self):
         before = sorted(Path(self.folder.name).rglob('*'))

@@ -20,6 +20,8 @@ def take(state, found):
     added = sum(1 for key in found if key not in state['brokers'])
     for key, broker in found.items():
         state['brokers'][key] = {**state['brokers'].get(key, {}), **broker}
+        if not broker.get('email'):
+            records.clear_mail(state, lambda item, k=key: item['ref'] in state['requests'] and state['requests'][item['ref']]['broker'] == k, sent=False)
     state['lists'] = registry.shipped()  # the lists this copy was brought up to date with: see keep_current
     # A company the list now reaches only through its own page gets each first letter still waiting for it as a form sheet,
     # so no letter is left addressed to nobody.
