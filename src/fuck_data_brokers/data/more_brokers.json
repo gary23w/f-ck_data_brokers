@@ -230,6 +230,23 @@
    "checked": "2026-12-02"
   },
   {
+   "name": "Cotality NZ (CoreLogic NZ Limited, formerly CoreLogic)",
+   "email": "NZ-Privacy@cotality.com",
+   "website": "https://www.cotality.com/nz",
+   "evidence": "https://www.cotality.com/nz/legal/privacy-policy",
+   "only": [
+    "new_zealand"
+   ],
+   "checked": "2026-12-12"
+  },
+  {
+   "name": "LeadsBlue (leadsblue.com)",
+   "email": "contact@leadsblue.com",
+   "website": "https://leadsblue.com",
+   "evidence": "https://leadsblue.com/sales-leads/buy-consumer-email-list-and-sales-leads/",
+   "checked": "2026-12-12"
+  },
+  {
    "name": "Creditsafe (UK Trace)",
    "email": "help@creditsafeuk.com",
    "website": "https://www.creditsafe.com/gb/en.html",
@@ -2611,7 +2628,10 @@
   "Virtual Minds GmbH (The Adex)": "Read 2026-12-11. Holds cookie and mobile advertising IDs, and IDs made from pseudonymized email addresses that it says it cannot trace back to the address; its request page asks for your browser cookie IDs, so no letter naming a person can match what it holds.",
   "Ströer SE & Co. KGaA (OS Data Solutions GmbH)": "Read 2026-12-11. Ströer's data marketing unit, OS Data Solutions, sells advertising segments tied to pseudonymous identifiers (browser IDs, mobile advertising IDs, connected-TV IDs); its notice says it cannot link the segment data to a person and that no names, addresses or email addresses are stored in its cookies or passed on, so no letter naming a person can match what it holds.",
   "useArtemis": "Read 2026-12-11. A sales tool (lead finder, email finder, LinkedIn outreach). Its privacy policy says prospect data is collected through its tools under its clients' instructions, that the client is the controller and useArtemis only the processor, and that it does not sell data; it names no company and gives only hello@useartemis.co.",
-  "Cylex": "Tried 2026-12-11. A business directory; cylex.de and cylex-international.com returned status 403 on the home, privacy and imprint pages, so no removal route could be read."
+  "Cylex": "Tried 2026-12-11. A business directory; cylex.de and cylex-international.com returned status 403 on the home, privacy and imprint pages, so no removal route could be read.",
+  "New Zealand Post": "Read 2026-12-12. Its privacy statement shares personal information with companies that perform services for it and for anonymised or aggregated data; it shows no consumer list product. Its address files (PAF, GeoPAF) hold addresses, not people.",
+  "Quotable Value Limited (QV)": "Read 2026-12-12. A state-owned valuer whose personal information comes from the District Valuation Roll; its privacy policy says it will not re-sort or combine personal information from a public register for the purpose of selling it, and markets to consumers only with express consent.",
+  "BoldData (New Zealand mailing lists)": "Tried 2026-12-12. Its New Zealand list page redirects to companydata.com, and CompanyData.com Consumer Data B.V. is already looked at."
  },
  "dead": {
   "americantresurytaxsolutions@gmail.com": "Checked 2026-11-29. Gmail answers 550 5.1.1: the account does not exist. Texas lists it for American Treasury Tax Solutions; see \"found\".",
