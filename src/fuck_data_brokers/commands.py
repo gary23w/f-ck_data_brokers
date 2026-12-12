@@ -123,7 +123,7 @@ BROKER_REGIONS = {
     'Asia': {'india', 'israel', 'japan', 'turkey'},  # Türkiye with Israel under Western Asia, as the UN M49 regions place them
     'Europe': {'eu', 'uk', 'switzerland'},
     'North America': {'california', 'new_jersey', 'us_other', 'quebec', 'canada_other', 'mexico'},
-    'Oceania': {'australia'},
+    'Oceania': {'australia', 'new_zealand'},
     'South America': {'argentina', 'brazil', 'chile', 'colombia', 'ecuador', 'peru', 'uruguay'},
 }
 
