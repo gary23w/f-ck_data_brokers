@@ -45,5 +45,7 @@ def web_address(value):
 
 
 def form_url(broker):
-    """Where the broker takes privacy requests: its registered privacy page, or failing that its website."""
-    return web_address(broker.get('rights_url')) or web_address(broker.get('website'))
+    """Where the broker takes privacy requests: its registered privacy page, or failing that its website. Always https:
+    the person types their name and address into this page, and a registry that wrote http:// would send that unencrypted."""
+    url = web_address(broker.get('rights_url')) or web_address(broker.get('website'))
+    return re.sub(r'^http://', 'https://', url, flags=re.IGNORECASE)

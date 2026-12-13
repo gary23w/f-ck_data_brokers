@@ -117,7 +117,7 @@ def send_all(state, limit=20, password=None):
     An address the server refuses is a bounce, as if they had written back, and never holds up the rest."""
     profile = person.need_profile(state)
     items, done = [i for i in records.unsent(state) if i['ref'] not in held(state)], []
-    items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:limit]
+    items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]  # a negative limit would slice from the end
     items = [dict(i, sender=person.for_broker(profile, state['brokers'][state['requests'][i['ref']]['broker']])['email']) for i in items]
 
     def accepted(item, bounced=False):

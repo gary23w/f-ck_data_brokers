@@ -179,7 +179,10 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
         return {'ref': ref, 'broker': broker['name'], 'kind': 'unconfirmed', 'reads_as': reads, 'subject': addresses.printable(message['Subject'])[:200], 'answer': None,
                 'meaning': 'Mail from ' + (sender or 'an unknown address') + ' looks like a delivery report, but it does not plainly say your letter could not be delivered, so I changed nothing. '
                            'Read it yourself; if it answers your request, paste it with "reply".'}
-    if bounce or addresses.plain_domain(sender) and addresses.plain_domain(sender) == addresses.email_domain(broker.get('email')):
+    # From the broker's own domain, or, where that domain is one anyone can sign up at, from the broker's own address only.
+    home = addresses.email_domain(broker.get('email'))
+    theirs = sender == (broker.get('email') or '').lower() or home not in SHARED_MAIL and addresses.plain_domain(sender) == home
+    if bounce or addresses.plain_domain(sender) and theirs:
         return replies.read_reply(state, ref, text)
     return {'ref': ref, 'broker': broker['name'], 'kind': 'stranger', 'answer': None, 'meaning': 'A reply came from ' + (sender or 'an unknown address') + ', which is not the broker\'s own address, so I changed nothing. Read it yourself; if it is theirs, paste it with "reply".'}
 

@@ -179,6 +179,16 @@ def set_aside(kind, flat):
 
 # The tool rewrites its own rules. A reply it cannot read costs you one line: a few words from it and what they meant.
 # From then on it reads that reply by itself. learned.json holds the rules people sent in, so everyone's copy gets smarter.
+# Replies that still want something from the person, or say the letter did not arrive: a taught rule never closes one.
+HOLDS_OPEN = ('bounced', 'click_link', 'wants_id', 'wants_details', 'moved', 'use_form', 'refused')
+# Words found in nearly every reply, receipts and refusals alike. A rule that closes a request needs at least one other word.
+EVERYDAY_WORDS = set('''a an the and or but of to in on at for from by with as is are was were be been being has have had do does did will would can could
+    shall should may might must this that these those it its we us our ours you your yours i me my they them their he she his her
+    not no yes please thank thanks kindly regards dear hello hi team support privacy customer service department
+    request requests requested email e-mail mail message letter inquiry enquiry ticket case reference response reply
+    data information personal details record records account file your's received receive receipt contact contacted contacting
+    about regarding concerning further additional any all some more other time now today soon here there so if when which
+    who what process processed processing review reviewed handle handled'''.split())
 LEARNED = json.loads((storage.DATA / 'learned.json').read_text(encoding='utf-8')) if (storage.DATA / 'learned.json').exists() else []
 
 
@@ -190,6 +200,10 @@ def teach(state, kind, phrase):
         raise errors.Oops('Give 2 to 12 words from the reply; that was ' + str(len(phrase.split())) + '. A short piece that carries the meaning is enough.')
     if re.search(r'[\d@/]', phrase):
         raise errors.Oops('Leave out numbers, addresses and links: a rule is meant to be shared, so it carries nothing about anyone.')
+    if kind in SETTLED and set(re.findall(r"[\w'’]+", phrase)) <= EVERYDAY_WORDS:
+        # "your request" taught as done would close every request whose next reply says "we received your request".
+        raise errors.Oops('"' + phrase + '" is in almost every reply, so as a rule that closes a request it would close requests that are still open. '
+                          'Give the words that say it is ' + ('deleted' if kind == 'done' else 'not held') + ', such as "in the purge queue".')
     state['learned'] = [rule for rule in state.get('learned', []) if rule[1] != phrase] + [[kind, phrase]]
     return {'rules_you_taught': len(state['learned']), 'share': share(state)}
 
@@ -211,15 +225,22 @@ def classify(text, learned=()):
         if kind not in said:
             said[kind] = None if kind in NOT_IF and re.search(NOT_IF[kind], flat) else set_aside(kind, flat) if kind in SET_ASIDE else flat
         return said[kind]
+    def built_in():
+        for kind, pattern in REPLY_RULES:
+            if words_for(kind) is not None and re.search(pattern, words_for(kind)):
+                return 'received' if kind == 'refused' and re.match(AUTOMATIC, flat) else kind  # an automatic reply refuses nothing
+        return 'unclear'
     # A rule someone taught is checked first, against the same words as the built-in rule for its meaning: a taught
-    # "has been deleted" must not bring back what the safeguards above took out (issue 111).
+    # "has been deleted" must not bring back what the safeguards above took out (issue 111). A taught rule that closes
+    # the request gives way when the built-in rules find a demand, a refusal or a bounce in the same reply: one taught
+    # phrase applies to every broker, and a reply that asks for an ID must never close a request because it also
+    # carries the taught words.
     for kind, phrase in list(learned) + LEARNED:
         if kind in MEANING and phrase in (words_for(kind) or ''):
+            if kind in SETTLED and built_in() in HOLDS_OPEN:
+                return built_in()
             return kind
-    for kind, pattern in REPLY_RULES:
-        if words_for(kind) is not None and re.search(pattern, words_for(kind)):
-            return 'received' if kind == 'refused' and re.match(AUTOMATIC, flat) else kind  # an automatic reply refuses nothing
-    return 'unclear'
+    return built_in()
 
 
 # The broker's own number for the request (issue 115): "Ticket #48213", "Case Number: 00123456", "your request ID is
@@ -359,7 +380,11 @@ def read_reply(state, ref, text):
         result['their_ref'] = request['their_ref']
     if kind == 'unclear':
         result['meaning'] += ' Then teach me, so I read the next one myself: teach KIND "a few words from it". KIND is one of: ' + ', '.join(k for k in MEANING if k != 'unclear') + '.'
+    # A mail domain anyone can sign up at says nothing about who holds an address there: for a broker at gmail.com, any
+    # gmail.com address in a reply would pass for theirs, and the letter would go to a stranger. Such a new address is
+    # left for the person to check.
     broker_domain = addresses.email_domain(broker.get('email'))
+    broker_domain = '' if broker_domain in inbound.SHARED_MAIL else broker_domain
     named = [a for a in re.findall(r'(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+', str(text).lower()) if kind == 'moved' and a != broker.get('email', '').lower() and broker_domain and addresses.plain_domain(a) == broker_domain]
     # "Contact the right team: sales@..., billing@..., privacy@..." names many; the privacy one is ours, not the first.
     moved = next((a for a in named if re.match(PRIVACY_INBOX, a)), named[0] if named else '')

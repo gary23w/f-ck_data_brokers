@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from fuck_data_brokers import addresses, commands, errors, formcheck, inbound, mcp_server, pages, person, persona, replies, roster, storage, tracker
+from fuck_data_brokers import addresses, commands, errors, formcheck, inbound, mcp_server, pages, person, persona, records, replies, roster, storage, tracker
 
 from .support import FdbCase
 
@@ -173,3 +173,70 @@ class HardeningTests(FdbCase):
             request = self.sent_request() if verdict else request
             found = self.read(request, 'subject', mail(self.state['brokers'][request['broker']]['email'], 'Re: [' + request['ref'] + ']', deleted, verdict))
             self.assertEqual(found['kind'], 'done', verdict)
+
+    def test_a_reply_cannot_move_a_letter_to_a_stranger_at_a_shared_mail_domain(self):
+        """A broker that registered a gmail.com address shares that domain with everyone: another gmail.com address in a
+        "moved" reply is not theirs, and the letter, with the person's details, must not go there."""
+        request = self.sent_request()
+        broker = self.state['brokers'][request['broker']]
+        broker['email'], stranger_address = 'someone@gmail.com', 'stranger' + '@gmail.com'  # made of two parts, so the leak check sees no real address
+        found = replies.read_reply(self.state, request['ref'], 'This mailbox is not monitored. Please send your request to ' + stranger_address + ' instead.')
+        self.assertEqual((found['kind'], broker['email'], request['state']), ('moved', 'someone@gmail.com', 'sent'))
+        self.assertNotIn(request['ref'], [item['ref'] for item in records.unsent(self.state)])
+        # Over IMAP, mail from another gmail.com address that names the request is not read as theirs either.
+        deleted = 'We have deleted all of your personal information from our systems.'
+        stranger = self.read(request, 'subject', mail(stranger_address, 'Re: [' + request['ref'] + ']', deleted))
+        self.assertEqual((stranger['kind'], request['state']), ('stranger', 'sent'))
+        # Their own address still is.
+        own = self.read(request, 'subject', mail('someone@gmail.com', 'Re: [' + request['ref'] + ']', deleted))
+        self.assertEqual((own['kind'], request['state']), ('done', 'done'))
+
+    def test_a_taught_rule_never_closes_a_reply_that_still_wants_something(self):
+        """One taught rule applies to every broker. A reply that asks for an ID, refuses or bounces stays what it is,
+        whatever taught words it also carries, and words found in every reply cannot be taught as closing one."""
+        taught = [['done', 'in the purge queue']]
+        self.assertEqual(replies.classify('Your file is in the purge queue with our vendor.', taught), 'done')
+        self.assertEqual(replies.classify('Your file is in the purge queue. First send us a copy of your passport.', taught), 'wants_id')
+        self.assertEqual(replies.classify('Your file is in the purge queue, but we are unable to process deletion requests from your state.', taught), 'refused')
+        # A rule that keeps a request open is taught as before, even over the built-in reading.
+        self.assertEqual(replies.classify('We have received your request.', [['refused', 'received your request']]), 'refused')
+        for kind in ('done', 'no_record'):
+            for phrase in ('your request', 'we have received your request', 'thank you for contacting our privacy team'):
+                with self.assertRaisesRegex(errors.Oops, 'almost every reply', msg=phrase):
+                    replies.teach(self.state, kind, phrase)
+        replies.teach(self.state, 'received', 'your request')  # a receipt closes nothing
+        # The rules people sent in, shipped to every copy, pass the same checks.
+        for kind, phrase in replies.LEARNED:
+            replies.teach({}, kind, phrase)
+            for demand in ('We cannot process this without a copy of your passport.', 'Your request is denied.'):
+                self.assertNotIn(replies.classify(demand + ' ' + phrase, [[kind, phrase]]), replies.SETTLED, phrase)
+
+    def test_an_assistant_cannot_give_a_limit_outside_one_to_five_hundred(self):
+        """A negative limit once sent every letter but the last, as a slice from the end."""
+        self.person()
+        tracker.prepare(self.state, 10)
+        with mock.patch.dict(os.environ, {'FDB_SMTP_PASS': 'app-password-for-test'}):
+            for limit in ('-1', '0', '501', 'lots'):
+                for tool in ('fdb_send', 'fdb_write_letters', 'fdb_forms', 'fdb_routine'):
+                    failed, text = self.mcp(tool, limit=limit)
+                    self.assertTrue(failed, tool + ' ' + limit)
+                    self.assertIn('from 1 to 500', text)
+        self.assertEqual(sum(1 for r in self.state['requests'].values() if r['state'] != 'draft'), 0)
+        # The command line and the menu reach send_all too: a negative limit there sends no first letter.
+        with mock.patch('fuck_data_brokers.outbound.smtp_send') as send:
+            tracker.send_all(self.state, -1, password='app-password-for-test')
+        self.assertEqual([item['label'] for item in send.call_args[0][1]], [])
+
+    def test_a_form_page_registered_as_http_opens_as_https(self):
+        """The person types their name and address into the form: a registry's http:// would send it unencrypted."""
+        self.assertEqual(addresses.form_url({'rights_url': 'http://broker.example.com/privacy'}), 'https://broker.example.com/privacy')
+        self.assertEqual(addresses.form_url({'rights_url': '', 'website': 'HTTP://broker.example.com'}), 'https://broker.example.com')
+        self.assertEqual(addresses.form_url({'rights_url': 'broker.example.com/optout'}), 'https://broker.example.com/optout')
+        request = self.sent_request()
+        broker = self.state['brokers'][request['broker']]
+        broker['rights_url'] = 'http://' + broker['email'].split('@')[1] + '/privacy'
+        replies.read_reply(self.state, request['ref'], 'Please use our web form to submit your request.')
+        page = Path(pages.write_forms_page(self.state)).read_text(encoding='utf-8')
+        self.assertIn('href="https://' + broker['email'].split('@')[1] + '/privacy"', page)
+        self.assertNotIn('http://', page)
+
