@@ -1389,9 +1389,7 @@
    "rights_url": "https://www.localcrimenews.com/welcome/faq",
    "evidence": "https://www.localcrimenews.com/welcome/faq",
    "only": [
-    "california",
-    "new_jersey",
-    "us_other"
+    "california"
    ],
    "checked": "2026-12-04"
   },
@@ -1885,6 +1883,73 @@
    "evidence": "https://www.solutions.kompass.com/general-policy-of-personal-data-use/",
    "business": true,
    "checked": "2026-12-11"
+  },
+  {
+   "name": "CallerSmart",
+   "website": "https://www.callersmart.com",
+   "rights_url": "https://www.callersmart.com/data",
+   "evidence": "https://www.callersmart.com/data",
+   "only": [
+    "california",
+    "new_jersey",
+    "us_other"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "GladIKnow",
+   "website": "https://gladiknow.com",
+   "rights_url": "https://gladiknow.com/opt-out",
+   "evidence": "https://gladiknow.com/opt-out",
+   "only": [
+    "california",
+    "new_jersey",
+    "us_other"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "PhoneLookup",
+   "website": "https://www.phonelookup.com",
+   "rights_url": "https://www.phonelookup.com/opt",
+   "evidence": "https://www.phonelookup.com/opt",
+   "only": [
+    "california",
+    "new_jersey",
+    "us_other"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "TruthViewer",
+   "website": "https://www.truthviewer.com",
+   "rights_url": "https://www.truthviewer.com/api/helper/optOutLight/search",
+   "evidence": "https://www.truthviewer.com/api/helper/optOutLight/search",
+   "only": [
+    "california",
+    "new_jersey",
+    "us_other"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Wyty",
+   "website": "https://www.wyty.com",
+   "rights_url": "https://www.wyty.com/remove/",
+   "evidence": "https://www.wyty.com/remove/",
+   "only": [
+    "california",
+    "new_jersey",
+    "us_other"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "ZLOOKUP",
+   "website": "https://www.zlookup.com",
+   "rights_url": "https://www.zlookup.com/opt_out",
+   "evidence": "https://www.zlookup.com/opt_out",
+   "checked": "2026-12-14"
   }
  ],
  "looked_at": {
@@ -2390,7 +2455,6 @@
   "Buzzfile (buzzfile.com)": "Read 2026-12-05. Company and business-contact database with sign-in; no privacy or removal page could be found (privacy and terms paths returned 404).",
   "californiaarrestrecords.org": "Tried 2026-12-05. Our reader got an SSL certificate hostname mismatch error.",
   "Caller Name (callername.com)": "Tried 2026-12-05. Home page returned status 200 but an empty body.",
-  "CallerSmart (callersmart.com)": "Tried 2026-12-05. Home page and privacy page returned status 403, so our reader was not let in.",
   "CallTruth (calltruth.com)": "Tried 2026-12-05. Site did not resolve (DNS lookup failed).",
   "Cause IQ (causeiq.com)": "Read 2026-12-05. Nonprofit research tool listing key personnel and board members with contact info for business subscribers; no privacy or removal page could be read (privacy, terms URLs tried returned 404), so no removal route confirmed.",
   "CellRevealer (cellrevealer.com)": "Read 2026-12-05. Domain now redirects to an unrelated gambling game page, so it is not a live people-lookup site.",
@@ -2430,7 +2494,6 @@
   "Genius Media Group, Inc. (genius.com)": "Tried 2026-12-05. Home page returned status 403.",
   "GetEmail.io": "Tried 2026-12-05. Home page read (email-finder for professionals) but the privacy page returned 403, so no removal route could be read.",
   "GetProspect (getprospect.com)": "Tried 2026-12-05. Home page readable (B2B contact database) but /privacy returned 403 and /privacy-policy and /opt-out returned 410, so no removal route could be read.",
-  "Glad I Know (gladiknow.com)": "Tried 2026-12-05. Its robots file asks readers to stay out, so nothing was read.",
   "GoLookUp (golookup.com)": "Read 2026-12-05. Domain now shows a court-order notice transferring it to Atlas Data Privacy Corporation; the former people-search is no longer operating.",
   "GovernmentRegistry.org": "Tried 2026-12-05. Domain did not resolve (DNS lookup failed), site unreachable.",
   "GovQA (govqa.us)": "Tried 2026-12-05. Its robots file asks readers to stay out, so nothing was read.",
@@ -2489,7 +2552,6 @@
   "PeopleFinder.Info": "Read 2026-12-05. Domain redirects to a third-party opt-out guide blog, not its own people-data pages.",
   "PeopleSearcher (people-searchers.com)": "Tried 2026-12-05. Home page returned an empty body (only the page title), nothing to read.",
   "PeopleSearchSite (peoplesearchsite.com)": "Read 2026-12-05. Home page (with and without www) returned 404, so the site is not serving a people-search service.",
-  "phonelookup.com": "Read 2026-12-05. Reverse phone lookup showing owner names and addresses; has an Opt out / remove link but we could not find its URL, and the privacy policy only gives a privacy address in obfuscated form for subscribers.",
   "PhoneOwner, Inc. (phoneowner.com)": "Read 2026-12-05. Area-code and prefix reference site; its own page says it is not a directory of people.",
   "PLCom.net": "Read 2026-12-05. Editorial guides and research notes publication; it holds no records of people.",
   "Point Digital Finance, Inc. (pointcom.com)": "Read 2026-12-05. Business directory of local companies, not people data.",
@@ -2547,7 +2609,6 @@
   "TowerData, Inc.": "Read 2026-12-05. Now AtData, which is on the California registry and is already written to from there.",
   "Trulia, LLC (trulia.com)": "Read 2026-12-05. Real-estate listings portal; no statement that it sells data about people was read.",
   "trustifo.com": "Read 2026-12-05. Guide-style page that routes visitors to public record sources and holds no records itself.",
-  "TruthViewer (truthviewer.com)": "Tried 2026-12-05. Home page returned status 200 with an empty body.",
   "USA Public Data Search (usa-official.com)": "Tried 2026-12-05. Domain did not resolve.",
   "User-Searcher (user-searcher.com)": "Read 2026-12-05. Username search tool that looks accounts up on other websites; it holds no records itself and no removal route was seen.",
   "USPhoneLookup (usphonelookup.com)": "Tried 2026-12-05. Home page returned status 522.",
@@ -2559,7 +2620,6 @@
   "VoilaNorbert (voilanorbert.com)": "Read 2026-12-05. Email-finder sales tool; its privacy policy gives only a support address for questions and no removal route for people in its data.",
   "WebMD Health Corp. (webmd.com)": "Read 2026-12-05. Health information publisher, not a data broker.",
   "wellnut.com": "Tried 2026-12-05. Domain did not resolve.",
-  "Wyty (wyty.com)": "Read 2026-12-05. People-search and reverse-phone site, but we could not find its privacy or opt-out page (guessed paths gave 404); only support@wyty.com on the home page, not stated for removal.",
   "X-Ray Contact (x-ray.contact)": "Read 2026-12-05. Redirects to an OSINT narrative-intelligence platform sold to businesses (Minos by Molfar Intelligence), not a public people-lookup site.",
   "Yellow Pages Directory Inc. (yellowpagesdirectory.com)": "Tried 2026-12-05. Home page returned 403 (blocked our reader).",
   "YellowBook (yellowbook.com)": "Read 2026-12-05. Local business directory whose People Search page says people search is provided by BeenVerified, Inc., its third party partner; it links a Remove My Info page but holds no records itself.",
@@ -2568,7 +2628,6 @@
   "YouMail, Inc. (youmail.com)": "Read 2026-12-05. Call-blocking app with a reverse phone lookup; its privacy policy gives no removal route for lookup data (only marketing opt-out and account deletion).",
   "zabasearch.com": "Tried 2026-12-05. Status 403 on the home page.",
   "ZipRecruiter, Inc. (ziprecruiter.com)": "Tried 2026-12-05. Its robots file asks readers to stay out, so nothing was read.",
-  "Zlookup (zlookup.com)": "Read 2026-12-05. Free worldwide reverse phone lookup; its privacy page has only a hello@ address for questions about the policy and no removal or opt-out route.",
   "ZoSearch (zosearch.com)": "Tried 2026-12-05. Connection timed out, the site never answered.",
   "Zumper, Inc. (zumper.com)": "Tried 2026-12-05. Home page returned status 406.",
   "Dekuple (ADLPartner)": "Read 2026-12-08. Its own privacy policy names only companies of its group and service providers as recipients of personal data; no sale or rental of data is mentioned.",
@@ -2635,6 +2694,12 @@
   "tgonzalez@maxmind.com": "Checked 2026-12-01. It is one employee's own work mailbox, not read for privacy requests. MaxMind wrote that day asking that requests stop going there and go to privacy@maxmind.com, which opens a ticket for its privacy team. Its privacy policy gives privacy@maxmind.com for privacy questions, rights requests and appeals."
  },
  "found": {
+  "or-data-00272": {
+   "name": "FIRST MOVERS ADVANTAGE LLC",
+   "rights_url": "https://www.fmadata.com/opt-out-requests/new",
+   "checked": "2026-12-14",
+   "why": "Oregon lists the company homepage as the request page. FMAdata's own privacy policy links its Opt Out page, which provides a web form for privacy requests and a mail-in form."
+  },
   "ca-1186": {
    "name": "Connatix Native Exchange Inc.",
    "rights_url": "https://portal.connatix.com/data-rights-request",
