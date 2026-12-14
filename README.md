@@ -191,6 +191,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | California | California Consumer Privacy Act | California Privacy Protection Agency |
 | New Jersey | New Jersey Data Privacy Act | New Jersey Division of Consumer Affairs |
 | Virginia | Virginia Consumer Data Protection Act | Virginia Attorney General |
+| Minnesota | Minnesota Consumer Data Privacy Act | Minnesota Attorney General |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
