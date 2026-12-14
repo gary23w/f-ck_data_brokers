@@ -114,8 +114,8 @@ def add_broker(state, name, email, website='', by_assistant=False):
 
 APP_PLATFORMS = ('Social media, shops and big tech (entries starting "app-", such as X (Twitter), Discord and Spotify) '
                  'are platforms where you may hold an account, not data brokers. Normally they are written to only when you name '
-                 'one with --match. Turn app emails off to avoid every app-* entry completely: no letters, forms or reminders '
-                 'will be prepared or sent to them, even when matched. Their privacy, data download and account deletion links '
+                 'one with --match. Turn app emails off to stop new letters and forms to every app-* entry (even with --match) and '
+                 'discard unsent app-* drafts; requests already sent carry on. Their privacy, data download and account deletion links '
                  'stay available under "apps".')
 
 
@@ -128,20 +128,15 @@ def apps_avoided(state):
 
 
 def unwanted_apps(state):
-    """When app-* platforms are avoided, discard unsent drafts, form sheets and queued follow-up emails for them.
-    Requests that already went out keep their records for replies."""
+    """When app-* platforms are avoided, discard only unsent first-letter drafts and form sheets for them.
+    Requests that already went out (and any queued answers or reminders for them) carry on."""
     if not apps_avoided(state):
         return 0
     gone = [ref for ref, r in state.get('requests', {}).items()
             if is_app(r.get('broker')) and not r.get('sent_at') and r.get('state') in ('draft', 'form')]
     for ref in gone:
         del state['requests'][ref]
-    cleared = records.clear_mail(
-        state,
-        lambda item: item['ref'] in state.get('requests', {}) and is_app(state['requests'][item['ref']].get('broker')),
-        sent=False,
-    )
-    return len(gone) + len(cleared)
+    return len(gone)
 
 
 def app_policy(state, avoid=None):

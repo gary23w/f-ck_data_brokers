@@ -164,24 +164,23 @@ def browse_brokers(state):
         print('Based on recorded coverage. Brokers without a known region are under Region unspecified.')
 
 
-def do_letters(state, limit=20, match=None, everything=False, no_apps=False):
+def do_letters(state, limit=20, match=None, everything=False):
     if person.need_profile(state) and not state['brokers']:  # no list yet (the region menu can be left without one): get it now
         print('\nGetting the list of data brokers first...')
         roster.load_brokers(state)
     if match is None:
         match = prompts.ask('\nWrite to every broker, or only names containing a word? (Enter for every broker)')
-    made = tracker.prepare(state, limit, match, everything=everything, no_apps=no_apps)
+    made = tracker.prepare(state, limit, match, everything=everything)
     if everything and made:
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
     if not made:
         print('\nNo new letters to write. Everyone ' + ('matching "' + match + '" ' if match else '') + 'has been asked, publishes no email address (see "forms", or "apps" for a platform), or you have no brokers yet (run "brokers").')
         want = str(match or '').strip().lower()
-        if want and (no_apps or roster.apps_avoided(state)):
+        if want and roster.apps_avoided(state):
             skipped_apps = [b['name'] for k, b in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower())
                             if roster.is_app(k) and not b.get('same_as') and b.get('email') and want in b['name'].lower()]
             if skipped_apps:
-                why = '--no-apps was set' if no_apps else 'app-* platforms are turned off (run "apps on" to allow named ones)'
-                print('Skipped app-* platform' + 's' * (len(skipped_apps) != 1) + ' (' + why + '): '
+                print('Skipped app-* platform' + 's' * (len(skipped_apps) != 1) + ' (app-* platforms are turned off; run "apps on" to allow named ones): '
                       + ', '.join(skipped_apps[:5]) + (' ... and ' + str(len(skipped_apps) - 5) + ' more' if len(skipped_apps) > 5 else '') + '.')
         return
     print('\nEach letter includes your name and email address, plus any second email, locality, region and country or territory you supplied.')
@@ -198,18 +197,17 @@ def do_letters(state, limit=20, match=None, everything=False, no_apps=False):
     print('\nTip: a separate free address just for this keeps their replies out of your real inbox.')
 
 
-def do_forms(state, limit=10, match='', no_apps=False):
-    tracker.prepare_forms(state, limit, match, no_apps=no_apps)
+def do_forms(state, limit=10, match=''):
+    tracker.prepare_forms(state, limit, match)
     waiting = [r for r in state['requests'].values() if records.form_waiting(r)]
     if not waiting:
         print('\nNo form-only brokers' + (' matching "' + match + '"' if match else '') + ' waiting. Either you did them all, or run "brokers" first.')
         want = str(match or '').strip().lower()
-        if want and (no_apps or roster.apps_avoided(state)):
+        if want and roster.apps_avoided(state):
             skipped_apps = [b['name'] for k, b in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower())
                             if roster.is_app(k) and not b.get('same_as') and not b.get('email') and addresses.form_url(b) and want in b['name'].lower()]
             if skipped_apps:
-                why = '--no-apps was set' if no_apps else 'app-* platforms are turned off (run "apps on" to allow named ones)'
-                print('Skipped app-* platform' + 's' * (len(skipped_apps) != 1) + ' (' + why + '): '
+                print('Skipped app-* platform' + 's' * (len(skipped_apps) != 1) + ' (app-* platforms are turned off; run "apps on" to allow named ones): '
                       + ', '.join(skipped_apps[:5]) + (' ... and ' + str(len(skipped_apps) - 5) + ' more' if len(skipped_apps) > 5 else '') + '.')
         return
     print('\n' + str(len(waiting)) + ' brokers insist on their own form. Of course they do.')
@@ -488,7 +486,7 @@ def do_apps(state, text='', off=False, on=False):
         if done['avoid_apps']:
             counts = (' (' + str(done['platforms']) + ' platforms, ' + str(done['with_email']) + ' with email)' if done['platforms'] else '')
             print('\nApp platforms (app-*): OFF — avoiding all app-* entries' + counts + '.')
-            print('No letters, forms, or reminders will be written or sent to any app-* platform, even with --match.')
+            print('No new letters or forms will be written to any app-* platform, even with --match. Requests already sent carry on.')
             if done['removed_drafts']:
                 print('Removed ' + str(done['removed_drafts']) + ' unsent app-* draft' + 's' * (done['removed_drafts'] != 1) + '.')
             print('Run "apps on" (or "apps --on") to allow named app-* platforms again.')
@@ -497,37 +495,25 @@ def do_apps(state, text='', off=False, on=False):
             print('Plain "letters", "forms" and "auto" still skip them. Run "apps off" (or "apps --off") to avoid all app-* platforms completely.')
         return
     if roster.apps_avoided(state):
-        print('\nApp platforms (app-*): OFF — avoiding all app-* emails and forms. Run "apps on" to allow named ones.')
+        print('\nApp platforms (app-*): OFF — avoiding new app-* letters and forms. Run "apps on" to allow named ones.')
     else:
         print('\nApp platforms (app-*): ON only when named with --match. Run "apps off" to avoid all app-* entries.')
     prompts.show(roster.apps(state, raw))
 
 
 def apps_menu(state):
-    """Interactive menu view for social media, shops and big tech (app-*): toggle avoiding all app emails or browse pages."""
+    """Show the platforms' own pages first, then offer the switch below them."""
+    prompts.show(roster.apps(state))
     now = roster.app_policy(state)
     counts = (' (' + str(now['platforms']) + ' platforms, ' + str(now['with_email']) + ' with email)' if now['platforms'] else '')
     print('\n' + now['what'])
     if now['avoid_apps']:
-        print('\nRight now: AVOIDING all app-* platforms' + counts + ' (no app-* emails, forms or reminders).')
+        print('\nRight now: avoiding all app-* platforms' + counts + ' (no new app-* letters or forms; requests already sent carry on).')
     else:
-        print('\nRight now: app-* platforms' + counts + ' are ALLOWED only when named with --match.')
-    print('\n  1. ' + ('Allow app-* platforms when named with --match (turn app emails ON)' if now['avoid_apps']
-                      else 'Avoid all app-* platforms (turn app emails OFF)'))
-    print('  2. View platform privacy, download and deletion pages')
-    print('  0. Back to menu')
-    while True:
-        answer = prompts.ask('Choose an option').strip().lower()
-        if answer in ('', '0', 'b', 'back'):
-            return
-        if answer == '1':
-            do_apps(state, off=not now['avoid_apps'], on=now['avoid_apps'])
-            return
-        if answer == '2':
-            query = prompts.ask('Filter by platform name? (Enter for all)')
-            prompts.show(roster.apps(state, query))
-            return
-        print('Choose 1, 2, or 0 to go back.')
+        print('\nRight now: app-* platforms' + counts + ' are written to only when named with --match.')
+    choice = {'y': 'on', 'n': 'off'}.get(prompts.ask('Allow writing to app-* platforms when named with --match? (y/n, Enter to leave it as it is)').strip().lower()[:1], '')
+    if choice:
+        do_apps(state, off=choice == 'off', on=choice == 'on')
 
 
 def do_noid(state, ref):

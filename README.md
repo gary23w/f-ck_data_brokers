@@ -233,12 +233,11 @@ python fuck_data_brokers.py letters --match "people"
 python fuck_data_brokers.py skip "advertising"
 ```
 
-- **Want to avoid all app and platform entries (`app-*`, such as X (Twitter), Discord, Spotify)?** Plain `letters`, `forms` and `auto` already leave them alone, and turning them off makes sure even `--match` never writes, forms or reminds them:
+- **Want to avoid all app and platform entries (`app-*`, such as X (Twitter), Discord, Spotify)?** Plain `letters`, `forms` and `auto` already leave them alone, and turning them off stops new letters and forms even with `--match` (requests already sent carry on):
 
 ```
 python fuck_data_brokers.py apps off
 python fuck_data_brokers.py apps on
-python fuck_data_brokers.py letters --match "social" --no-apps
 ```
 
 - **The law is on your side, up to a point.** In California, information a business collects to verify your request may be used only for that (Civil Code 1798.130(a)(7)). In the EU and UK, the general rule that data is used only for the purpose it was given for applies here too (GDPR and UK GDPR Article 5(1)(b)). Neither stops a dishonest company. Both give you something to complain about.

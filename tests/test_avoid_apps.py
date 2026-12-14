@@ -1,4 +1,4 @@
-"""Avoiding all app-* platforms (such as app-x-twitter) across CLI, menu, MCP, and pipeline."""
+"""Avoiding new app-* platform letters and forms (such as app-x-twitter) across CLI, menu, MCP, and pipeline."""
 
 import contextlib
 import io
@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from unittest import mock
 
-from fuck_data_brokers import cli, errors, mcp_server, menu, pages, prompts, records, registry, roster, storage, tracker
+from fuck_data_brokers import cli, errors, mcp_server, menu, pages, prompts, records, registry, replies, roster, storage, tracker
 
 from .support import FdbCase
 
@@ -55,38 +55,51 @@ class AvoidAppsTests(FdbCase):
             },
         })
 
-    def test_persistent_avoid_apps_blocks_all_app_entries_and_clears_unsent_drafts(self):
+    def test_persistent_avoid_apps_blocks_new_requests_and_preserves_sent_requests(self):
         self.person('california')
         self.add_sample_platforms()
 
         # Default behavior: naming an app-* with --match writes to it.
         self.assertEqual([r['broker'] for r in tracker.prepare(self.state, 10, 'Discord')], ['app-discord'])
         self.assertEqual([r['broker'] for r in tracker.prepare_forms(self.state, 10, 'X (Twitter)')], ['app-x-twitter'])
-        # Sent app request + queued follow-up + unsent draft.
+        # Sent app request with a queued answer waiting to go.
         sent_app = tracker.prepare(self.state, 10, 'Spotify')[0]
         tracker.mark_sent(self.state, [sent_app['ref']])
-        sent_app['due_at'] = 1
-        records.queue(self.state, self.state['profile'], self.state['brokers']['app-spotify'], sent_app['ref'], 'reminder', 'Re: s', 'Body')
+        replies.read_reply(self.state, sent_app['ref'], 'Please send a copy of your passport.')
+        self.assertEqual([m['label'] for m in self.state['mail']], ['answer-wants_id'])
 
-        # Turning app emails OFF discards unsent app-* drafts, forms, and queued follow-ups, but keeps sent history.
+        # Turning app emails OFF discards only the 2 unsent drafts; the sent request and its queued answer carry on.
         done = roster.app_policy(self.state, True)
         self.assertTrue(done['avoid_apps'])
         self.assertFalse(done['written_to'])
         self.assertEqual(done['platforms'], 3)
         self.assertEqual(done['with_email'], 2)
-        self.assertEqual(done['removed_drafts'], 3)
+        self.assertEqual(done['removed_drafts'], 2)
         self.assertEqual([r['broker'] for r in self.state['requests'].values()], ['app-spotify'])
-        self.assertEqual(self.state['requests'][sent_app['ref']]['state'], 'sent')
-        self.assertEqual(self.state.get('mail', []), [])
+        self.assertEqual([m['label'] for m in self.state['mail']], ['answer-wants_id'])
+        self.assertIn(sent_app['ref'], [i['ref'] for i in records.unsent(self.state)])
+        self.assertIn(sent_app['ref'], Path(pages.write_send_page(self.state)).read_text(encoding='utf-8'))
 
-        # Partial and exact --match never write to any app-* entry while non-app brokers still work.
+        # Marking all sent records the queued answer for the already-sent app-* request.
+        self.assertEqual(tracker.record_sent(self.state, ['all']), [sent_app['ref'] + ' (answer-wants_id)'])
+        self.assertEqual(self.state['mail'], [])
+
+        # Overdue already-sent app-* requests still get chased/reminded while apps are off.
+        self.state['requests'][sent_app['ref']]['due_at'] = 1
+        chased = tracker.chase(self.state)
+        self.assertEqual([item['ref'] for item in chased['reminders']], [sent_app['ref']])
+
+        # An already-sent app-* request that moved to a form can still use form_demands_id.
+        self.state['requests'][sent_app['ref']].update(state='form', via='form')
+        self.assertEqual(tracker.form_demands_id(self.state, sent_app['ref'])['kind'], 'wants_id')
+
+        # Partial and exact --match never write new requests to any app-* entry while non-app brokers still work.
         self.assertEqual(tracker.prepare(self.state, 10, 'Discord'), [])
-        self.assertEqual(tracker.prepare(self.state, 10, 'Spotify'), [])
         self.assertEqual(tracker.prepare_forms(self.state, 10, 'X (Twitter)'), [])
         self.assertEqual([r['broker'] for r in tracker.prepare(self.state, 10, 'Social Data')], ['ca-social-data'])
         self.assertEqual([r['broker'] for r in tracker.prepare_forms(self.state, 10, 'X Data Form')], ['ca-x-data'])
 
-        # Defense-in-depth: records.unsent, write_send_page, chase, form_demands_id, redraft, and record_sent('all') respect avoid_apps.
+        # Defense-in-depth: stray unsent app-* drafts (sent_at == 0) are excluded from sending/forms/redraft.
         self.state['requests']['req-stray01'] = {
             'ref': 'req-stray01', 'broker': 'app-discord', 'law': 'ccpa', 'state': 'draft',
             'subject': 'Subj', 'body': 'Body', 'sent_at': 0, 'due_at': 0, 'answers': [],
@@ -99,12 +112,12 @@ class AvoidAppsTests(FdbCase):
         send_html = Path(pages.write_send_page(self.state)).read_text(encoding='utf-8')
         self.assertNotIn('req-stray01', send_html)
         self.assertNotIn('Discord', send_html)
-        chased = tracker.chase(self.state)
-        self.assertEqual(chased['reminders'], [])
         with self.assertRaises(errors.Oops):
             tracker.form_demands_id(self.state, 'req-stray02')
         social_ref = next(r['ref'] for r in self.state['requests'].values() if r['broker'] == 'ca-social-data')
-        self.assertEqual(tracker.record_sent(self.state, ['all']), [social_ref])
+        recorded = tracker.record_sent(self.state, ['all'])
+        self.assertIn(social_ref, recorded)
+        self.assertNotIn('req-stray01', recorded)
         self.assertEqual(self.state['requests']['req-stray01']['state'], 'draft')
         tracker.redraft(self.state)
         self.assertNotIn('req-stray01', self.state['requests'])
@@ -134,31 +147,24 @@ class AvoidAppsTests(FdbCase):
         self.assertEqual(tracker.prepare(self.state, 100, 'Discord'), [])
         self.assertEqual(tracker.prepare_forms(self.state, 100, 'X (Twitter)'), [])
 
-    def test_no_apps_flag_is_one_shot_and_cli_commands_work(self):
+    def test_cli_apps_commands_and_match_hints(self):
         self.person('california')
         self.add_sample_platforms()
         storage.save(self.state)
 
-        # One-shot --no-apps skips app-* without persisting avoid_apps
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(cli.main(['letters', '--match', 'Discord', '--no-apps']), 0)
-        self.assertIn('Skipped app-* platform (--no-apps was set): Discord.', out.getvalue())
-        self.assertFalse(roster.apps_avoided(storage.load()))
-
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            self.assertEqual(cli.main(['forms', '--match', 'X (Twitter)', '--no-apps']), 0)
-        self.assertIn('Skipped app-* platform (--no-apps was set): X (Twitter).', out.getvalue())
-        self.assertFalse(roster.apps_avoided(storage.load()))
-
-        # Persistent CLI toggles: apps off / --off / on / --on and conflict checks
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(['apps', 'off']), 0)
         self.assertIn('App platforms (app-*): OFF', out.getvalue())
+        self.assertIn('Requests already sent carry on.', out.getvalue())
         self.assertTrue(roster.apps_avoided(storage.load()))
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(['letters', '--match', 'Discord']), 0)
-        self.assertIn('app-* platforms are turned off', out.getvalue())
+        self.assertIn('Skipped app-* platform (app-* platforms are turned off; run "apps on" to allow named ones): Discord.', out.getvalue())
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['forms', '--match', 'X (Twitter)']), 0)
+        self.assertIn('Skipped app-* platform (app-* platforms are turned off; run "apps on" to allow named ones): X (Twitter).', out.getvalue())
 
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(cli.main(['apps', 'Twitter']), 0)
@@ -182,33 +188,47 @@ class AvoidAppsTests(FdbCase):
             self.assertEqual(cli.main(['apps', '--off', 'Twitter']), 1)
         self.assertIn('by itself', out.getvalue())
 
-    def test_interactive_menu_apps_toggles_and_views_pages(self):
+    def test_interactive_menu_apps_shows_pages_first_then_toggles(self):
         self.person('california')
         self.add_sample_platforms()
         storage.save(self.state)
         apps_num = str([key for key, _, _ in menu.MENU].index('apps') + 1)
 
-        # Toggle OFF from menu
+        # Pressing Enter leaves setting unchanged, after showing platform pages first.
         out = io.StringIO()
-        with mock.patch.object(prompts, 'read_prompt', side_effect=[apps_num, '1', EOFError]), contextlib.redirect_stdout(out):
-            menu.menu()
-        text = out.getvalue()
-        self.assertIn('ALLOWED only when named with --match', text)
-        self.assertIn('1. Avoid all app-* platforms (turn app emails OFF)', text)
-        self.assertIn('App platforms (app-*): OFF', text)
-        self.assertTrue(roster.apps_avoided(storage.load()))
+        seen_prompts = []
+        replies_iter = iter([apps_num, '', EOFError])
 
-        # View pages filtered by "X" then exit, then toggle back ON
-        out = io.StringIO()
-        with mock.patch.object(prompts, 'read_prompt', side_effect=[apps_num, '2', 'X', apps_num, '1', EOFError]), contextlib.redirect_stdout(out):
+        def fake_prompt(prompt=''):
+            seen_prompts.append(prompt)
+            value = next(replies_iter)
+            if isinstance(value, type) and issubclass(value, BaseException):
+                raise value
+            return value
+
+        with mock.patch.object(prompts, 'read_prompt', side_effect=fake_prompt), contextlib.redirect_stdout(out):
             menu.menu()
         text = out.getvalue()
-        self.assertIn('AVOIDING all app-* platforms', text)
-        self.assertIn('X (Twitter)', text)
-        self.assertIn('App platforms (app-*): ON', text)
+        self.assertIn('https://x.example.com/forms/privacy', text)
+        self.assertLess(text.index('X (Twitter)'), text.index('Right now: app-* platforms'))
+        self.assertTrue(any('Allow writing to app-* platforms' in p for p in seen_prompts))
         self.assertFalse(roster.apps_avoided(storage.load()))
 
-    def test_mcp_apps_and_one_shot_no_apps(self):
+        # Answering "n" turns app-* emails OFF; answering "y" turns them back ON.
+        out = io.StringIO()
+        with mock.patch.object(prompts, 'read_prompt', side_effect=[apps_num, 'n', EOFError]), contextlib.redirect_stdout(out):
+            menu.menu()
+        self.assertIn('App platforms (app-*): OFF', out.getvalue())
+        self.assertTrue(roster.apps_avoided(storage.load()))
+
+        out = io.StringIO()
+        with mock.patch.object(prompts, 'read_prompt', side_effect=[apps_num, 'y', EOFError]), contextlib.redirect_stdout(out):
+            menu.menu()
+        self.assertIn('avoiding all app-* platforms', out.getvalue())
+        self.assertIn('App platforms (app-*): ON', out.getvalue())
+        self.assertFalse(roster.apps_avoided(storage.load()))
+
+    def test_mcp_apps_toggle(self):
         self.person('california')
         self.add_sample_platforms()
         storage.save(self.state)
@@ -216,14 +236,6 @@ class AvoidAppsTests(FdbCase):
         def call(tool, **args):
             result = mcp_server.mcp_reply({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}})['result']
             return result['isError'], json.loads(result['content'][0]['text'])
-
-        # One-shot no_apps via MCP
-        err, res = call('fdb_write_letters', match='Discord', no_apps='yes')
-        self.assertFalse(err)
-        self.assertEqual(res['written'], 0)
-        err, res = call('fdb_forms', match='X (Twitter)', no_apps='yes')
-        self.assertFalse(err)
-        self.assertEqual(res['forms'], [])
 
         # Toggle via fdb_apps
         err, res = call('fdb_apps', on='no')
@@ -239,6 +251,10 @@ class AvoidAppsTests(FdbCase):
         err, res = call('fdb_write_letters', match='Discord')
         self.assertFalse(err)
         self.assertEqual(res['written'], 0)
+
+        err, res = call('fdb_forms', match='X (Twitter)')
+        self.assertFalse(err)
+        self.assertEqual(res['forms'], [])
 
         err, res = call('fdb_apps', on='yes')
         self.assertFalse(err)
