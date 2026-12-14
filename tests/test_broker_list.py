@@ -380,6 +380,7 @@ class BrokerListTests(FdbCase):
         letter = tracker.prepare(self.state, 1)[0]
         storage.save(self.state)
         self.assertEqual(records.unsent(self.state)[0]['to'], 'gone@one.example.com')
+        self.assertIn('To: gone@one.example.com', Path(letter['draft']).read_text(encoding='utf-8'))
         registry.MORE_LIST.write_text(json.dumps({'dead': {'gone@one.example.com': 'no mail records'}}), encoding='utf-8')  # the update
         later = lambda: ({'brokers': json.loads(json.dumps(two)), 'sources': {}}, [])
         with mock.patch.object(registry, 'gather', side_effect=lambda *a, **k: later()) as gather, contextlib.redirect_stdout(io.StringIO()):
@@ -387,6 +388,7 @@ class BrokerListTests(FdbCase):
             self.assertEqual(cli.main(['status']), 0)
         self.assertEqual(gather.call_count, 1, 'once after the update, not on every run')
         self.assertEqual([(i['ref'], i['to']) for i in records.unsent(storage.load())], [(letter['ref'], 'privacy@one.example.com')])
+        self.assertIn('To: privacy@one.example.com', Path(letter['draft']).read_text(encoding='utf-8'), 'the saved draft must match the send queue')
         registry.MORE_LIST.write_text(json.dumps({'dead': {'gone@one.example.com': 'no mail records'}, 'same': {}}), encoding='utf-8')  # another update
         with mock.patch.object(registry, 'gather', side_effect=lambda *a, **k: later()) as gather:
             mcp_server.call_tool('fdb_status', {})

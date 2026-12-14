@@ -3,7 +3,7 @@
 import json
 import secrets
 
-from . import addresses, clock, errors, laws, person, records, registry, templates
+from . import addresses, clock, errors, laws, outbound, person, records, registry, templates
 
 
 def import_registry(state, text=None):
@@ -18,6 +18,7 @@ def import_registry(state, text=None):
 
 def take(state, found):
     added = sum(1 for key in found if key not in state['brokers'])
+    old_addresses = {key: broker.get('email') for key, broker in state['brokers'].items()}
     for key, broker in found.items():
         state['brokers'][key] = {**state['brokers'].get(key, {}), **broker}
         if not broker.get('email'):
@@ -31,6 +32,9 @@ def take(state, found):
             request.pop('draft', None)
             request.update(via='form', subject=laws.LAW_NAME[request['law']] + ' [' + request['ref'] + ']', body=templates.form_text(person.need_profile(state), request['law'], request['ref']))
             records.log(request, 'The list now gives only their form: written as a form sheet.')
+        elif broker and broker['email'] and request['state'] == 'draft' and request.get('via') != 'form' and old_addresses.get(request['broker']) != broker['email']:
+            profile = person.for_broker(person.need_profile(state), broker)
+            request['draft'] = outbound.write_draft(profile, broker['email'], request['subject'], request['body'], request['ref'], 'request')
     return {'in_registry': len(found), 'new': added, 'with_email': sum(1 for b in found.values() if b['email'])}
 
 
