@@ -299,7 +299,7 @@ class LetterTests(FdbCase):
         self.assertEqual(laws.PLACES['oregon'], ('Oregon', 'ocpa'))
         self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
         request = self.sent_request('oregon')
-        for words in ('Oregon Consumer Privacy Act', 'ORS 646A.570 to 646A.589', 'ORS 646A.574(1)(c)', 'personal data you obtained from another source and derived data', 'ORS 646A.574(1)(d)', 'targeted advertising, selling the personal data, and profiling', 'ORS 646A.576(5)(a)', 'not later than 45 days', 'ORS 646A.576(5)(c)', 'without charge', 'ORS 646A.576(5)(b)', 'instructions for appealing', 'ORS 646A.576(5)(e)', 'without requiring authentication', 'ORS 646A.576(7)', 'ORS 646A.572(1)(a)', '25 percent or more'):
+        for words in ('Oregon Consumer Privacy Act', 'ORS 646A.570 to 646A.589', 'ORS 646A.574(1)(c)', 'personal data you obtained from another source and derived data', 'ORS 646A.574(1)(d)', 'targeted advertising, selling the personal data, and profiling', 'ORS 646A.576(5)(a)', 'not later than 45 days', 'ORS 646A.576(5)(c)', 'without charge', 'ORS 646A.576(5)(b)', 'instructions for appealing', 'ORS 646A.576(5)(e)', 'without requiring authentication', 'ORS 646A.576(7)', 'ORS 646A.572(1)(a)(B)', '25 percent or more'):
             self.assertIn(words, request['body'])
         self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
         for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
