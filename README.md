@@ -202,6 +202,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Utah | Utah Consumer Privacy Act | Utah Division of Consumer Protection |
 | Indiana | Indiana Code article 24-15, Consumer Data Protection | Indiana Attorney General |
 | Kentucky | KRS 367.3611 to 367.3629 | Kentucky Attorney General |
+| Maryland | Maryland Online Data Privacy Act | Maryland Attorney General's Consumer Protection Division |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
