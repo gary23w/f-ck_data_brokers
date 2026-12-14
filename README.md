@@ -195,6 +195,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Nebraska | Nebraska Data Privacy Act | Nebraska Attorney General |
 | New Hampshire | RSA 507-H, Expectation of Privacy | New Hampshire Attorney General |
 | Oregon | Oregon Consumer Privacy Act | Oregon Department of Justice |
+| Delaware | Delaware Personal Data Privacy Act | Delaware Department of Justice |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |

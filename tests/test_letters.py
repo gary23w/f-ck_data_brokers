@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'delaware': 'section 12D-104(a)(3)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -311,6 +311,23 @@ class LetterTests(FdbCase):
         self.assertIn('Oregon Department of Justice', notice['body'])
         for words in ('ORS 646A.589(7)', 'private right of action', 'doj.state.or.us/consumer-protection/id-theft-data-breaches/privacy/', 'ORS 646A.576(6)(d)'):
             self.assertIn(words, laws.REGULATOR['ocpa'][1])
+
+    def test_delaware_quotes_its_own_privacy_law(self):
+        self.assertEqual(laws.PLACES['delaware'], ('Delaware', 'dpdpa'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('delaware')
+        for words in ('Delaware Personal Data Privacy Act', 'chapter 12D of title 6', 'section 12D-104(a)(3)', 'personal data provided by, or obtained about, me', 'section 12D-104(a)(6)', 'targeted advertising, the sale of personal data, and profiling', '12D-104(c)(1)', 'not later than 45 days', 'section 12D-104(c)(3)', '12-month period', 'section 12D-104(c)(2)', 'how to appeal', 'not required to authenticate an opt-out request', 'section 12D-104(c)(5)', 'section 12D-103(a)(2)', '5,000 from 1 January 2027'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
+            self.assertNotIn(other, request['body'], 'a Delaware letter quotes Delaware law')
+        self.assertEqual(laws.DEADLINE_DAYS['dpdpa'], 45)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Delaware Department of Justice', notice['body'])
+        for words in ('section 12D-111(a)', 'section 12D-111(d)', 'attorneygeneral.delaware.gov/fraud/privacy-complaint-form/', 'section 12D-104(d)'):
+            self.assertIn(words, laws.REGULATOR['dpdpa'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
