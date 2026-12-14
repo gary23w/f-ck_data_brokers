@@ -239,8 +239,9 @@ def designated(listed):
 def usable(brokers):
     """One entry per company. An address in "dead" (more_brokers.json) cannot receive mail, or answers that it is not read
     for privacy requests: the company keeps the address another registry lists for it, or none, and then its form is the way in.
-    A company left with no address takes the one in "found", read on its own pages; a registry address that works always wins.
-    A "found" with a page and no address is a company that takes requests only there: its form is the way in.
+    A company left with no address takes the one in "found", read on its own pages. A registry address normally wins.
+    A "found" marked "preferred" follows the company's own current privacy instructions instead: its email or form
+    replaces the registry route, even if the registry still lists another address.
     A registrant in "left_out" is not written to: it has closed, or its own pages show a business that does not trade people's data."""
     fixes = corrections()
     # An entry that lists no address keeps none: its registry names a page, and that page is the way in.
@@ -249,8 +250,11 @@ def usable(brokers):
     out = {key: {k: designated(listed(key)) if k == 'email' and v else v for k, v in broker.items() if k != 'same_as'} for key, broker in brokers.items() if not broker.get('same_as') and key not in fixes.get('left_out', {})}
     for key, fix in found.items():
         email, page = addresses.clean_email(fix.get('email')), addresses.web_address(fix.get('rights_url'))
-        if key in out and not out[key].get('email') and (email or page) and email not in dead:
-            out[key].update(**({'email': email} if email else {}), **({'rights_url': page} if page else {}))
+        if key in out and (not out[key].get('email') or fix.get('preferred') is True) and (email or page) and email not in dead:
+            if email or fix.get('preferred') is True:
+                out[key]['email'] = email
+            if page:
+                out[key]['rights_url'] = page
     return out
 
 

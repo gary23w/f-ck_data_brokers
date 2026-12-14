@@ -2694,6 +2694,29 @@
   "tgonzalez@maxmind.com": "Checked 2026-12-01. It is one employee's own work mailbox, not read for privacy requests. MaxMind wrote that day asking that requests stop going there and go to privacy@maxmind.com, which opens a ticket for its privacy team. Its privacy policy gives privacy@maxmind.com for privacy questions, rights requests and appeals."
  },
  "found": {
+  "ca-1461": {
+   "name": "33 Mile Radius LLC",
+   "email": "legalcounsel@ignitevisibility.com",
+   "rights_url": "https://www.everconnect.com/privacy-policy",
+   "preferred": true,
+   "checked": "2026-12-14",
+   "why": "EverConnect's current privacy policy names 33 Mile Radius and directs opt-out requests to this legal counsel address. It mentions privacy@33mileradius.com only for marketing unsubscribe, while the registry and older pages list other contacts."
+  },
+  "tx-20260085": {
+   "name": "365DataSolutions, LLC",
+   "email": "support@365datasolutions.com",
+   "rights_url": "https://365datasolutions.com/privacy",
+   "preferred": true,
+   "checked": "2026-12-14",
+   "why": "The company's privacy rights page directs consumer inquiries and opt-out requests to support@365datasolutions.com. Texas lists an individual employee's address instead."
+  },
+  "ca-1247": {
+   "name": "Accurate Append Inc.",
+   "rights_url": "https://clients.accurateappend.com/public/optout/capture",
+   "preferred": true,
+   "checked": "2026-12-14",
+   "why": "The company's current privacy policy directs deletion and opt-out requests to this form or its phone line. It does not publish an email address for this route; older lists give optout@ and the registry lists an individual's address."
+  },
   "or-data-00454": {
    "name": "CIVIC ELEMENT LLC",
    "rights_url": "https://www.civicelement.com/privacy-policy-request",

@@ -498,6 +498,23 @@ class BrokerListTests(FdbCase):
             for key, fix in shipped.get('same', {}).items():
                 self.assertIn(fix['as'], bundled, key)
 
+    def test_current_privacy_instructions_can_replace_a_registry_contact(self):
+        brokers = {
+            'ca-1': {'name': 'Email Broker LLC', 'email': 'employee@example.com', 'rights_url': 'https://example.com'},
+            'ca-2': {'name': 'Form Broker LLC', 'email': 'old@example.org', 'rights_url': 'https://example.org'},
+        }
+        fixes = {'found': {
+            'ca-1': {'email': 'privacy@example.com', 'preferred': True, 'why': 'current privacy page'},
+            'ca-2': {'rights_url': 'https://example.org/delete', 'preferred': True, 'why': 'current deletion form'},
+        }}
+        file = Path(self.folder.name, 'preferred.json')
+        file.write_text(json.dumps(fixes), encoding='utf-8')
+        with mock.patch.object(registry, 'MORE_LIST', file):
+            ready = registry.usable(brokers)
+        self.assertEqual(ready['ca-1']['email'], 'privacy@example.com')
+        self.assertEqual(ready['ca-2']['email'], '')
+        self.assertEqual(ready['ca-2']['rights_url'], 'https://example.org/delete')
+
     def test_a_registry_that_is_down_or_nearly_empty_keeps_the_brokers_it_had(self):
         good, _ = self.gathered({'ca': REGISTRY, 'or': OREGON, 'tx': TEXAS})
         down, problems = self.gathered({'ca': OSError('connection refused')}, good)
