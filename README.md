@@ -204,6 +204,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Kentucky | KRS 367.3611 to 367.3629 | Kentucky Attorney General |
 | Maryland | Maryland Online Data Privacy Act | Maryland Attorney General's Consumer Protection Division |
 | Rhode Island | Rhode Island Data Transparency and Privacy Protection Act | Rhode Island Attorney General |
+| Colorado | Colorado Privacy Act | Colorado Attorney General |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
