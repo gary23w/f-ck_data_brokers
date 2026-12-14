@@ -2694,6 +2694,12 @@
   "tgonzalez@maxmind.com": "Checked 2026-12-01. It is one employee's own work mailbox, not read for privacy requests. MaxMind wrote that day asking that requests stop going there and go to privacy@maxmind.com, which opens a ticket for its privacy team. Its privacy policy gives privacy@maxmind.com for privacy questions, rights requests and appeals."
  },
  "found": {
+  "or-data-00454": {
+   "name": "CIVIC ELEMENT LLC",
+   "rights_url": "https://www.civicelement.com/privacy-policy-request",
+   "checked": "2026-12-14",
+   "why": "Oregon's request URL ends with an extra period. Civic Element's privacy policy links the request form without that period and lists Montana among the states whose residents may make a request."
+  },
   "or-data-00272": {
    "name": "FIRST MOVERS ADVANTAGE LLC",
    "rights_url": "https://www.fmadata.com/opt-out-requests/new",
