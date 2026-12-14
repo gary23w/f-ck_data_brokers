@@ -199,6 +199,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Montana | Montana Consumer Data Privacy Act | Montana Office of Consumer Protection |
 | Iowa | Iowa Code chapter 715D | Iowa Attorney General |
 | Texas | Texas Business and Commerce Code chapter 541 | Texas Attorney General |
+| Utah | Utah Consumer Privacy Act | Utah Division of Consumer Protection |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
