@@ -132,7 +132,7 @@ class ProfileTests(FdbCase):
                 self.assertEqual(templates.where(state['profile']), '')
 
     def test_setup_asks_again_when_someone_says_they_live_everywhere(self):
-        answers = iter(['Avery Exampleton', 'avery@example.com', '', '', '', '', '', 'everywhere', 'the moon', '5'])  # 5: Canada, outside Quebec, with New Jersey now second on the list
+        answers = iter(['Avery Exampleton', 'avery@example.com', '', '', '', '', '', 'everywhere', 'the moon', str(list(laws.PLACES).index('canada_other') + 1)])  # Canada, outside Quebec, wherever the US states put it
         shown = io.StringIO()
         with mock.patch('builtins.input', lambda prompt='': next(answers)), contextlib.redirect_stdout(shown):
             commands.do_setup(self.state)

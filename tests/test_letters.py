@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -222,6 +222,26 @@ class LetterTests(FdbCase):
         self.assertIn('New Jersey Division of Consumer Affairs', notice['body'])
         for words in ('56:8-166.19', 'njconsumeraffairs.gov/Pages/Consumer-Complaints.aspx', '56:8-166.7(f)'):
             self.assertIn(words, laws.REGULATOR['njdpa'][1])
+
+    def test_virginia_quotes_the_consumer_data_protection_act_and_its_forty_five_days(self):
+        self.assertEqual(laws.PLACES['virginia'], ('Virginia', 'vcdpa'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('virginia')
+        for words in ('Consumer Data Protection Act', 'Chapter 53 of Title 59.1 of the Code of Virginia', 'section 59.1-577 A 3', 'personal data provided by or obtained about me',
+                      'section 59.1-577 A 5', 'targeted advertising, the sale of personal data, and profiling', '59.1-577 B 1', 'within 45 days of receipt',
+                      'section 59.1-577 B 3', 'free of charge', 'section 59.1-577 B 2', 'how to appeal', 'section 59.1-577 B 5', 'section 59.1-576 A', 'over 50 percent of gross revenue'):
+            self.assertIn(words, request['body'])
+        self.assertNotIn('not required to authenticate', request['body'], 'Virginia has no opt-out without authentication; the letter does not claim one')
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        self.assertNotIn('New Jersey', request['body'], 'a Virginia letter quotes Virginia law')
+        self.assertNotIn('California', request['body'], 'a Virginia letter quotes Virginia law')
+        self.assertEqual(laws.DEADLINE_DAYS['vcdpa'], 45, 'section 59.1-577 B 1: 45 days, which the controller may extend once by 45 more')
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Office of the Attorney General of Virginia', notice['body'])
+        for words in ('section 59.1-584 A', 'section 59.1-584 E', 'oag.state.va.us/consumercomplaintform/start', 'section 59.1-577 C'):
+            self.assertIn(words, laws.REGULATOR['vcdpa'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
