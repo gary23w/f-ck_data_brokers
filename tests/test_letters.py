@@ -316,7 +316,7 @@ class LetterTests(FdbCase):
         self.assertEqual(laws.PLACES['delaware'], ('Delaware', 'dpdpa'))
         self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
         request = self.sent_request('delaware')
-        for words in ('Delaware Personal Data Privacy Act', 'chapter 12D of title 6', 'section 12D-104(a)(3)', 'personal data provided by, or obtained about, me', 'section 12D-104(a)(6)', 'targeted advertising, the sale of personal data, and profiling', '12D-104(c)(1)', 'not later than 45 days', 'section 12D-104(c)(3)', '12-month period', 'section 12D-104(c)(2)', 'how to appeal', 'not required to authenticate an opt-out request', 'section 12D-104(c)(5)', 'section 12D-103(a)(2)', '5,000 from 1 January 2027'):
+        for words in ('solely-automated decisions', 'Delaware Personal Data Privacy Act', 'chapter 12D of title 6', 'section 12D-104(a)(3)', 'personal data provided by, or obtained about, me', 'section 12D-104(a)(6)', 'targeted advertising, the sale of personal data, and profiling', '12D-104(c)(1)', 'not later than 45 days', 'section 12D-104(c)(3)', '12-month period', 'section 12D-104(c)(2)', 'how to appeal', 'not required to authenticate an opt-out request', 'section 12D-104(c)(5)', 'section 12D-103(a)(2)', '5,000 from 1 January 2027'):
             self.assertIn(words, request['body'])
         self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
         for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
