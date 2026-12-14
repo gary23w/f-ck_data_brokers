@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'delaware': 'section 12D-104(a)(3)', 'montana': 'MCA 30-14-2808(1)(c)', 'iowa': 'section 715D.3(1)(b)', 'texas': 'section 541.051(b)(3)', 'utah': 'section 13-61-201(2)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'delaware': 'section 12D-104(a)(3)', 'montana': 'MCA 30-14-2808(1)(c)', 'iowa': 'section 715D.3(1)(b)', 'texas': 'section 541.051(b)(3)', 'utah': 'section 13-61-201(2)', 'indiana': 'Ind. Code 24-15-3-1(b)(3)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -399,6 +399,24 @@ class LetterTests(FdbCase):
         self.assertIn('Utah Division of Consumer Protection', notice['body'])
         for words in ('section 13-61-401(2)(a)', 'section 13-61-402(1)', 'section 13-61-305', 'commerce.utah.gov/dcp/ucpa/'):
             self.assertIn(words, laws.REGULATOR['ucpa'][1])
+
+    def test_indiana_quotes_its_own_privacy_law(self):
+        self.assertEqual(laws.PLACES['indiana'], ('Indiana', 'in_cdp'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('indiana')
+        for words in ('article 24-15, Consumer Data Protection', 'Ind. Code 24-15-3-1(b)(3)', 'personal data provided by or obtained about me', 'Ind. Code 24-15-3-1(b)(5)', 'targeted advertising, the sale of personal data, and profiling', '24-15-3-1(c)(1)', 'forty-five (45) days', 'Ind. Code 24-15-3-1(c)(3)', 'one time annually', 'Ind. Code 24-15-3-1(c)(2)', 'how to appeal', 'Ind. Code 24-15-3-1(c)(5)', 'Ind. Code 24-15-1-1(a)', 'fifty percent (50%)'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
+            self.assertNotIn(other, request['body'], 'a Indiana letter quotes Indiana law')
+        self.assertNotIn('not required to authenticate', request['body'], 'Indiana has no opt-out without authentication; the letter does not claim one')
+        self.assertEqual(laws.DEADLINE_DAYS['in_cdp'], 45)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Indiana Attorney General', notice['body'])
+        for words in ('Ind. Code 24-15-10-1', 'Ind. Code 24-15-10-4', 'in.gov/attorneygeneral/consumer-protection-division/file-a-complaint/', 'Ind. Code 24-15-3-1(d)'):
+            self.assertIn(words, laws.REGULATOR['in_cdp'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
