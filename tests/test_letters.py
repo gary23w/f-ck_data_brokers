@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'delaware': 'section 12D-104(a)(3)', 'montana': 'MCA 30-14-2808(1)(c)', 'iowa': 'section 715D.3(1)(b)', 'texas': 'section 541.051(b)(3)', 'utah': 'section 13-61-201(2)', 'indiana': 'Ind. Code 24-15-3-1(b)(3)', 'kentucky': 'KRS 367.3615(2)(c)', 'maryland': 'section 14-4705(b)(4)', 'rhode_island': 'section 6-48.1-5(e)(2)', 'colorado': 'C.R.S. 6-1-1306(1)(d)', 'connecticut': 'section 42-518(a)(3)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'oregon': 'ORS 646A.574(1)(c)', 'delaware': 'section 12D-104(a)(3)', 'montana': 'MCA 30-14-2808(1)(c)', 'iowa': 'section 715D.3(1)(b)', 'texas': 'section 541.051(b)(3)', 'utah': 'section 13-61-201(2)', 'indiana': 'Ind. Code 24-15-3-1(b)(3)', 'kentucky': 'KRS 367.3615(2)(c)', 'maryland': 'section 14-4705(b)(4)', 'rhode_island': 'section 6-48.1-5(e)(2)', 'colorado': 'C.R.S. 6-1-1306(1)(d)', 'connecticut': 'section 42-518(a)(3)', 'tennessee': 'Tenn. Code Ann. 47-18-3304(a)(2)(C)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -504,6 +504,24 @@ class LetterTests(FdbCase):
         self.assertIn('Connecticut Attorney General', notice['body'])
         for words in ('section 42-525(a)', 'section 42-525(d)', 'portal.ct.gov/ag/common/complaint-form-landing-page', 'Consumer Data Privacy', 'section 42-518(d)'):
             self.assertIn(words, laws.REGULATOR['ctdpa'][1])
+
+    def test_tennessee_quotes_its_own_privacy_law(self):
+        self.assertEqual(laws.PLACES['tennessee'], ('Tennessee', 'tipa'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('tennessee')
+        for words in ('Tennessee Information Protection Act', 'Tenn. Code Ann. 47-18-3301', 'Tenn. Code Ann. 47-18-3304(a)(2)(C)', 'personal information provided by or obtained about me', 'Tenn. Code Ann. 47-18-3304(a)(2)(E)', 'selling personal information about me, targeted advertising, and profiling', '47-18-3304(b)(1)', 'forty-five (45) days', 'Tenn. Code Ann. 47-18-3304(b)(3)', 'twice annually', 'Tenn. Code Ann. 47-18-3304(b)(2)', 'how to appeal', 'Tenn. Code Ann. 47-18-3303', '($25,000,000)'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
+            self.assertNotIn(other, request['body'], 'a Tennessee letter quotes Tennessee law')
+        self.assertNotIn('not required to authenticate', request['body'], 'Tennessee has no opt-out without authentication; the letter does not claim one')
+        self.assertEqual(laws.DEADLINE_DAYS['tipa'], 45)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Tennessee Attorney General', notice['body'])
+        for words in ('Tenn. Code Ann. 47-18-3313(a)', 'Tenn. Code Ann. 47-18-3313(e)', 'tn.gov/attorneygeneral/working-for-tennessee/consumer/file-a-complaint.html', 'Tenn. Code Ann. 47-18-3304(c)'):
+            self.assertIn(words, laws.REGULATOR['tipa'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))

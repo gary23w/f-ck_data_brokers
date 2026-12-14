@@ -206,6 +206,7 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Rhode Island | Rhode Island Data Transparency and Privacy Protection Act | Rhode Island Attorney General |
 | Colorado | Colorado Privacy Act | Colorado Attorney General |
 | Connecticut | Connecticut Data Privacy Act | Connecticut Attorney General |
+| Tennessee | Tennessee Information Protection Act | Tennessee Attorney General |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
