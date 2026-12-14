@@ -11,7 +11,7 @@ from .support import FdbCase
 
 class LetterTests(FdbCase):
     def test_each_place_gets_its_own_law_and_the_letter_carries_no_street_address(self):
-        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
+        cites = {'california': '1798.105', 'new_jersey': 'N.J.S.A. 56:8-166.10(a)(3)', 'virginia': 'section 59.1-577 A 3', 'minnesota': 'section 325M.14, subdivision 1, paragraph (d)', 'nebraska': 'section 87-1107(2)(c)', 'new_hampshire': 'RSA 507-H:4, I(c)', 'us_other': 'my state of residence', 'quebec': 'section 28.1', 'canada_other': 'Principle 4.3.8', 'eu': 'Article 17(1) of the General Data Protection Regulation',
                  'uk': 'UK General Data Protection Regulation', 'brazil': 'Law No. 13,709/2018', 'australia': 'Australian Privacy Principle 7.6',
                  'switzerland': 'Article 30 paragraph 2 letter b', 'mexico': 'Article 24 of Mexico', 'south_africa': 'section 11(3)(b)', 'japan': 'Article 27, paragraph (2)',
                  'chile': 'Law No. 19.628', 'argentina': 'Law No. 25,326', 'colombia': 'Law 1581 of 2012', 'ecuador': 'Organic Law on Personal Data Protection',
@@ -277,6 +277,23 @@ class LetterTests(FdbCase):
         self.assertIn('Nebraska Attorney General', notice['body'])
         for words in ('section 87-1119', 'section 87-1125', 'protectthegoodlife.nebraska.gov/data-privacy-homepage', 'section 87-1109(4)'):
             self.assertIn(words, laws.REGULATOR['ndpa'][1])
+
+    def test_new_hampshire_quotes_its_own_privacy_law(self):
+        self.assertEqual(laws.PLACES['new_hampshire'], ('New Hampshire', 'nh_507h'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('new_hampshire')
+        for words in ('RSA chapter 507-H', 'RSA 507-H:4, I(c)', 'personal data provided by, or obtained about, me', 'RSA 507-H:4, I(e)', 'solely automated decisions', 'RSA 507-H:4, III(a)', 'not later than 45 days', 'RSA 507-H:4, III(c)', 'twelve-month period', 'RSA 507-H:4, III(b)', 'how to appeal', 'not required to authenticate an opt-out request', 'RSA 507-H:4, III(e)', 'RSA 507-H:2, I(b)', '10,000 unique consumers'):
+            self.assertIn(words, request['body'])
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
+            self.assertNotIn(other, request['body'], 'a New Hampshire letter quotes New Hampshire law')
+        self.assertEqual(laws.DEADLINE_DAYS['nh_507h'], 45)
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('New Hampshire Attorney General', notice['body'])
+        for words in ('RSA 507-H:11, I', 'RSA 507-H:11, IV', 'doj.nh.gov/citizens/consumer-protection-antitrust-bureau/consumer-complaints', 'RSA 507-H:4, IV'):
+            self.assertIn(words, laws.REGULATOR['nh_507h'][1])
 
     def test_turkiye_asks_in_turkish_under_the_kvkk_and_warns_of_the_sixty_day_limit(self):
         self.assertEqual(laws.PLACES['turkey'], ('Türkiye', 'kvkk'))
