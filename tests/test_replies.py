@@ -663,7 +663,8 @@ class ReplyTests(FdbCase):
         self.assertEqual(moved['sent_at'], sent_at, 'the day it first went out is kept')
 
     def test_our_own_letters_quoted_back_are_not_read_as_the_broker_speaking(self):
-        for place in laws.PLACES:  # every law's letter, each broker a new request
+        for place in laws.PLACES:  # every law's letter; the last one's requests are cleared so the fixture's 30 brokers last for any number of places
+            self.state['requests'].clear()
             request = self.sent_request(place)
             profile, broker = self.state['profile'], self.state['brokers'][request['broker']]
             law = request['law']
@@ -688,6 +689,7 @@ class ReplyTests(FdbCase):
                     self.assertEqual(replies.classify(replies.without_our_words(below, replies.our_letters(self.state, request))), 'no_record', 'an answer under the quote is read too')
         # A real ticket closure that quoted the whole letter after "wrote:" was read as a refusal, because the letter
         # asks for "the specific reason any part of this request is declined". The reference in the quote still finds it.
+        self.state['requests'].clear()
         request = self.sent_request('us_other')
         closing = ('Dear Requestor, Thank you for submitting a deletion request. We have submitted your information into the '
                    'platform our organization uses to process data deletion requests. Once the deletion request is complete, you '
