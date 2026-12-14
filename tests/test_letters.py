@@ -474,7 +474,7 @@ class LetterTests(FdbCase):
         self.assertEqual(laws.PLACES['colorado'], ('Colorado', 'cpa'))
         self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
         request = self.sent_request('colorado')
-        for words in ('Colorado Privacy Act', 'C.R.S. 6-1-1301 to 6-1-1314', 'C.R.S. 6-1-1306(1)(d)', 'delete personal data concerning me', 'C.R.S. 6-1-1306(1)(a)', 'targeted advertising, the sale of personal data, and profiling', '6-1-1306(2)(a)', 'within forty-five days', 'C.R.S. 6-1-1306(2)(c)', 'twelve-month period', 'C.R.S. 6-1-1306(2)(b)', 'how to appeal', 'C.R.S. 6-1-1304(1)(a)', 'twenty-five thousand consumers'):
+        for words in ('Colorado Privacy Act', 'C.R.S. 6-1-1301 to 6-1-1314', 'C.R.S. 6-1-1306(1)(d)', 'delete personal data concerning me', 'C.R.S. 6-1-1306(1)(a)', 'targeted advertising, the sale of personal data, and profiling', '6-1-1306(2)(a)', 'within forty-five days', 'C.R.S. 6-1-1306(2)(c)', 'twelve-month period', 'C.R.S. 6-1-1306(2)(b)', 'how to appeal', 'C.R.S. 6-1-1304(1)(a)(I)(B)', 'twenty-five thousand consumers'):
             self.assertIn(words, request['body'])
         self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
         for other in ('California', 'New Jersey', 'Virginia', 'General Data Protection Regulation'):
