@@ -3,6 +3,7 @@
 import email
 import email.utils
 import re
+import secrets
 import smtplib
 import ssl
 import time
@@ -74,7 +75,8 @@ def ready_message(profile, item, copy=False):
     if copy and message['From'] != profile['email']:
         message['Bcc'] = profile['email']  # SMTP does not file a copy in Sent
     message['Date'] = email.utils.formatdate()
-    message['Message-ID'] = email.utils.make_msgid(domain=message['From'].rsplit('@', 1)[-1])
+    token = secrets.token_hex(16) if 'before_delivery' in item else None
+    message['Message-ID'] = email.utils.make_msgid(idstring=token, domain=message['From'].rsplit('@', 1)[-1])
     return message
 
 
@@ -83,6 +85,8 @@ def api_send(client, profile, items, sent):
         if number:
             time.sleep(2)
         message = ready_message(profile, item)
+        if 'before_delivery' in item:
+            item['before_delivery'](item)
         client.send(message)
         sent(dict(item, message_id=message['Message-ID']))
 
@@ -109,6 +113,8 @@ def smtp_send(profile, items, password=None, sent=lambda item, bounced=False: No
             if number:
                 time.sleep(2)  # no need to look like the spammers we are writing to
             message = ready_message(profile, item, copy=True)
+            if 'before_delivery' in item:
+                item['before_delivery'](item)
             try:
                 refused = server.send_message(message) or {}  # with a Bcc, a dead broker address no longer refuses the whole message
             except smtplib.SMTPRecipientsRefused as problem:

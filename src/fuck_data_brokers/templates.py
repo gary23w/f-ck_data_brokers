@@ -108,3 +108,42 @@ ID_WALL = 'Your web form will not accept this request without a government ident
 def with_id_wall(body, ref):
     """A first letter that goes by email because the broker's form demanded ID says why, just before its reference."""
     return body.replace('\n\nReference ' + ref + '.', '\n\n' + ID_WALL + '\n\nReference ' + ref + '.')
+
+
+def access_letter(profile, broker, law, ref):
+    statutory = law == 'gdpr'
+    basis = ('Where the GDPR applies, I exercise my right of access under Article 15.'
+             if statutory else 'This is a voluntary request under your privacy policy.')
+    parts = [
+        'To the privacy contact at ' + broker['name'] + ',',
+        basis + ' Please confirm whether you process my personal data. If so, please provide a secure electronic copy of all such data in a commonly used format.',
+        'Please include purposes, data categories, recipients or their categories, retention periods or criteria, and available source information for data obtained indirectly. '
+        'Explain my rights to correction, erasure, restriction, objection and complaint to a supervisory authority.',
+        'Where applicable, describe automated decisions including profiling' + (' under Article 22(1) and (4)' if statutory else '') +
+        ', with meaningful information on the logic, significance and expected consequences for me. Identify applicable safeguards for international transfers' +
+        (' under Article 46' if statutory else '') + '. Please explain any restrictions.',
+        'Use these details only to handle my request:\n' + '\n'.join(details(profile)),
+        person.reply_only_note(profile),
+    ]
+    return 'Personal data access [' + ref + ']', '\n\n'.join(filter(None, parts + ['Reference ' + ref + '.', profile['name']]))
+
+
+def after_access(profile, broker, request, ref):
+    basis = ('Where the GDPR applies, I object to direct marketing including related profiling under Article 21(2). '
+             'Please erase my data where Article 17 applies and notify recipients under Article 19 unless impossible or disproportionate. Please identify those recipients.'
+             if request['law'] == 'gdpr' else 'Please handle this voluntary request under your privacy policy.')
+    return 'Deletion and opt-out [' + ref + ']', '\n\n'.join(filter(None, [
+        'To the privacy contact at ' + broker['name'] + ',',
+        'Following my access request ' + request['ref'] + ', I now request deletion of my personal data, subject to applicable exceptions. '
+        'I object to direct marketing and opt out of sale and sharing.',
+        basis, APP_KEEP if request['broker'].startswith('app-') else '',
+        'Use these details only to process this request:\n' + '\n'.join(details(profile)), person.reply_only_note(profile),
+        'Please confirm erasure and its date or explain any refusal, restrictions and remaining retention.',
+        'Reference ' + ref + '.', profile['name']]))
+
+
+def stage_reminder(profile, request):
+    action = ('provide the requested copy and processing information or confirm you hold no matching data'
+              if request['stage'] == 'access' else 'confirm deletion and opt-out separately')
+    return 'Re: ' + request['subject'], ('Following my request of ' + clock.day(request['sent_at']) + ' (' + request['ref'] +
+                                        '), please ' + action + ', or explain any delay or restriction.\n\n' + profile['name'])

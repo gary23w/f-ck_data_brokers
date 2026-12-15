@@ -105,7 +105,7 @@ class RequestTests(FdbCase):
         page = Path(pages.write_send_page(self.state)).read_text(encoding='utf-8')
         self.assertIn('answer wants id', page)
         self.assertIn('I do not agree to send one', page)
-        person.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', 'Sampleville', 'CA', 'USA', 'california')
+        os.environ['FDB_SMTP_HOST'] = 'smtp.example.com'
         seen, server, no_wait = self.mail_server()
         with server, no_wait:
             done = tracker.send_all(self.state, 20, 'x')
@@ -368,7 +368,7 @@ class RequestTests(FdbCase):
             self.assertEqual(quiet['sent'], [])
             self.assertIn('Nothing was sent', quiet['notes'][-1])
             # With the password set, it sends and records.
-            person.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', 'Sampleville', 'CA', 'USA', 'california')
+            os.environ['FDB_SMTP_HOST'] = 'smtp.example.com'
             seen, server, no_wait = self.mail_server()
             with server, no_wait, mock.patch.dict(os.environ, {'FDB_SMTP_PASS': 'app-password-for-test'}):
                 sent = tracker.routine(self.state, 0, send=True)

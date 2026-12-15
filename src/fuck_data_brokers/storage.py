@@ -8,10 +8,11 @@ import re
 import shutil
 import stat
 import tempfile
+import threading
 import time
 from pathlib import Path
 
-from . import errors, pages
+from . import errors, pages, workflow
 
 
 # The lists shipped with the tool: brokers.json, more_brokers.json, platforms.json and learned.json.
@@ -92,6 +93,19 @@ def load():
         state = damaged(file, file.with_suffix('.bak'))
     for key, empty in (('profile', None), ('brokers', {}), ('requests', {})):
         state.setdefault(key, empty)
+    if any(not workflow.valid(state['requests'], ref) for ref in state['requests']):
+        raise errors.Oops('Inconsistent request records. Check the original state and Sent before restoring a copy.')
+    # Invalidate stale authority without losing uncertain delivery records.
+    from . import access
+    for request in state['requests'].values():
+        if ('profile_digest' not in request and not request.get('stage')
+                and state['profile'] and request.get('broker') in state['brokers']):
+            access.bind_legacy(state, request)
+        if request.get('stage') == 'access' and 'approved_digest' in request:
+            if not workflow.approved(request, access.reviewed_copy(request)):
+                request.pop('approved_digest')
+    if not lock_available and any(r.get('stage') for r in state['requests'].values()):
+        raise errors.Oops('Access workflows need a local folder with working file locks.')
     return state
 
 
@@ -113,14 +127,23 @@ def save(state):
     with private_output(file) as fresh:
         fresh.write(json.dumps(state, indent=1, ensure_ascii=False).encode('utf-8'))
         fresh.flush()
+        os.fsync(fresh.fileno())
         if file.exists():  # keep the state from one save earlier
             with file.open('rb') as previous, private_output(file.with_suffix('.bak')) as backup:
                 shutil.copyfileobj(previous, backup)
+    if os.name == 'posix' and any(r.get('sending') for r in state['requests'].values()):
+        directory = os.open(file.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     pages.refresh_pages(state)
 
 
+process_lock = threading.RLock()
 LOCK_WAIT = 10  # seconds a run waits for another to finish before it says so and stops
 held = 0
+lock_available = True
 
 
 BUSY = {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK}  # what a system says when another run holds the lock
@@ -129,6 +152,7 @@ BUSY = {errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK, errno.EDEADLK}  # what a 
 def take(handle):
     """True when this run may go ahead, False when another run holds the lock. A system or a folder that has no such
     locks (some network drives) is as it always was: the run goes ahead."""
+    global lock_available
     try:
         if os.name == 'nt':
             import msvcrt
@@ -138,19 +162,32 @@ def take(handle):
             import fcntl
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except ImportError:
-        pass
+        lock_available = False
     except OSError as problem:
-        return problem.errno not in BUSY
+        lock_available = problem.errno in BUSY
+        return not lock_available
     return True
 
 
 @contextlib.contextmanager
 def one_at_a_time(wait=None):
+    timeout = LOCK_WAIT if wait is None else wait
+    if not process_lock.acquire(timeout=timeout):
+        raise errors.Oops('Another run of this tool is still working.')
+    try:
+        with file_lock(timeout):
+            yield
+    finally:
+        process_lock.release()
+
+
+@contextlib.contextmanager
+def file_lock(wait):
     """From reading the state to saving it, one run at a time. Two at once (a scheduled "auto" while you "send") would
     each save what it read, and the later save would forget what the earlier one recorded: a letter that went out
     would be a draft again, and would go out twice. The system holds the lock and lets go of it when the run ends,
     however it ends, so a run that crashed never blocks the next."""
-    global held
+    global held, lock_available
     if held:  # this run already has it
         yield
         return
@@ -159,7 +196,8 @@ def one_at_a_time(wait=None):
     except OSError:  # a folder that takes no new file: no lock, as before, and the save says what is wrong
         handle = None
     try:
-        until = time.monotonic() + (LOCK_WAIT if wait is None else wait)
+        lock_available = handle is not None
+        until = time.monotonic() + wait
         while handle and not take(handle):
             if time.monotonic() >= until:
                 raise errors.Oops('Another run of this tool is still working (a scheduled "auto", or a window you left open in the middle of something). '
@@ -171,6 +209,7 @@ def one_at_a_time(wait=None):
         finally:
             held -= 1
     finally:
+        lock_available = True
         if handle:
             handle.close()  # closing the file lets go of the lock
 

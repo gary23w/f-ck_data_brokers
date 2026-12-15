@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from . import commands, errors, mcp_server, menu, prompts, registry, replies, roster, simplelogin, storage, tracker
+from . import access, commands, errors, mcp_server, menu, prompts, registry, replies, roster, simplelogin, storage, tracker
 
 
 # Every command: its name, what it does, and what it takes.
@@ -13,7 +13,13 @@ COMMANDS = [
         ('--simplelogin', dict(metavar='auto|ID|off', help='send through a new SimpleLogin alias per broker, a specific alias ID, or switch off')),
         ('--remember', dict(action='store_true', help='save mail credentials in the system password manager'))]), ('brokers', 'download the public list of data brokers', []),
     ('add', 'add one broker by hand', [('name', {}), ('email', {}), ('website', dict(nargs='?', default=''))]),
-    ('letters', 'write deletion letters as drafts', [('--limit', dict(type=int, default=20)), ('--match', dict(default='', help='only brokers whose name contains this text')), ('--everything', dict(action='store_true', help='for a platform you name with --match: ask for all of it, your account included'))]),
+    ('preferences', 'save request policy for future letters', [
+        ('--mode', dict(choices=access.MODES))]),
+    ('review', 'list pending replies or inspect selected requests', [
+        ('refs', dict(nargs='*')), ('--confirm', dict(action='store_true', help='prompt for each disclosure you checked'))]),
+    ('retry-unsent', 'release an uncertain delivery only after confirming it did not go out', [('ref', {})]),
+    ('approve-deletion', 'authorize deletion for selected reviewed access requests', [('refs', dict(nargs='+'))]),
+    ('letters', 'write privacy request drafts', [('--mode', dict(choices=access.MODES, help='override preferences for this batch')), ('--limit', dict(type=int, default=20)), ('--match', dict(default='', help='only brokers whose name contains this text')), ('--everything', dict(action='store_true', help='for a platform you name with --match: ask for all of it, your account included'))]),
     ('apps', 'social media, shops and big tech (app-*): view their pages, or turn app-* emails off/on', [('text', dict(nargs='?', default='', help='part of a platform name, or "off" / "on" to toggle avoiding new app-* letters and forms')), ('--off', dict(action='store_true', help='avoid all app-* platforms: never draft new letters or forms for any app-* entry')), ('--on', dict(action='store_true', help='allow app-* platforms when named with --match'))]),
     ('find', 'look through the broker list by name', [('text', dict(nargs='?', default=''))]),
     ('list', 'every request on one line, with the broker\'s own number for it', [('text', dict(nargs='?', default='', help='only companies whose name contains this text')), ('--page', dict(type=int, default=1)),
@@ -85,9 +91,13 @@ def run_command(args):
         storage.save(state)
         return 0
     run = {
+        'preferences': lambda: commands.preferences(state, args.mode),
+        'review': lambda: commands.review(state, args.refs, args.confirm),
+        'retry-unsent': lambda: commands.retry_delivery(state, args.ref),
+        'approve-deletion': lambda: commands.approve(state, args.refs),
         'setup': lambda: commands.do_setup(state, args.mail, args.remember), 'brokers': lambda: commands.do_import(state), 'chase': lambda: commands.do_chase(state), 'status': lambda: prompts.show(tracker.status(state)), 'more': lambda: commands.do_more(state),
         'add': lambda: print('Added ' + roster.add_broker(state, args.name, args.email, args.website)),
-        'letters': lambda: commands.do_letters(state, args.limit, args.match, args.everything), 'apps': lambda: commands.do_apps(state, args.text, args.off, args.on), 'find': lambda: commands.do_find(state, args.text), 'list': lambda: commands.do_list(state, args.text, args.page, args.hide, args.theirs), 'skip': lambda: commands.do_skip(state, args.text, args.undo),
+        'letters': lambda: commands.do_letters(state, args.limit, args.match, args.everything, args.mode), 'apps': lambda: commands.do_apps(state, args.text, args.off, args.on), 'find': lambda: commands.do_find(state, args.text), 'list': lambda: commands.do_list(state, args.text, args.page, args.hide, args.theirs), 'skip': lambda: commands.do_skip(state, args.text, args.undo),
         'business': lambda: commands.do_business(state, args.switch), 'noid': lambda: commands.do_noid(state, args.ref), 'checkform': lambda: commands.do_checkform(state, args.ref, args.url), 'send': lambda: commands.do_send(state, args.limit), 'forms': lambda: commands.do_forms(state, args.limit, args.match),
         'formproblem': lambda: commands.do_form_problem(state, args.ref, args.reason),
         'sent': lambda: print('Marked as sent: ' + (', '.join(tracker.record_sent(state, args.refs)) or 'nothing')), 'reply': lambda: commands.do_reply(state, args.ref, args.file), 'auto': lambda: commands.do_auto(state, args.limit, args.send, args.inbox), 'inbox': lambda: commands.do_inbox(state),

@@ -3,6 +3,7 @@
 import base64
 import email
 import email.policy
+import email.parser
 import hashlib
 import html
 import imaplib
@@ -12,7 +13,7 @@ import socket
 import ssl
 import time
 
-from . import addresses, clock, cloudmail, errors, mailsettings, outbound, person, replies
+from . import access, addresses, clock, cloudmail, disclosures, errors, mailsettings, outbound, person, replies, storage
 
 
 reading_server = mailsettings.reading_server
@@ -141,11 +142,25 @@ def yours(profile, mine, sender):
     return sender in mine or bool(profile.get('alias_domain')) and sender.endswith('@' + profile['alias_domain'])
 
 
-def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None):
+def thread_links(sent, headers):
+    ids = {ident for value in headers for ident in re.findall(r'<[^<>\s]+>', str(value))}
+    return {key for key, request in sent.items() if not ids.isdisjoint(request.get('sent_ids', []))}
+
+
+def thread_headers(message):
+    return [value for field in ('References', 'In-Reply-To') for value in message.get_all(field, [])]
+
+
+def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None, complete=False, header_links=frozenset()):
     """What one downloaded message means for your requests: an item to list, or None for mail that is not about them."""
+    if sent.get(ref, {}).get('stage') and len(raw) > disclosures.LIMIT:
+        return dict(ref=ref, broker=state['brokers'][sent[ref]['broker']]['name'], kind='oversize',
+                    meaning='Large mail skipped. Review in your mailbox.', answer=None)
     message = email.message_from_bytes(raw, policy=email.policy.default)
     sender, part = addresses.sender(message['From']), message.get_body(('plain', 'html'))
     body = part.get_content() if part else ''
+    if sent.get(ref, {}).get('stage') and how != 'subject' and any(piece.defects for piece in message.walk()):
+        raise ValueError('Malformed message')
     stable = '\0'.join(str(v or '') for v in (message['From'], message['Date'], message['Subject'], body))
     ident = (message['Message-ID'] or '').strip() or ('sha256:' + hashlib.sha256(stable.encode('utf-8') if stable.strip('\0') else raw).hexdigest())
     full = (raw.decode('utf-8', 'replace') + ' '.join(str(piece.get_content()) for piece in message.walk() if piece.get_content_maintype() == 'text')).lower()  # decoded, so no line break splits an address
@@ -154,7 +169,32 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '')
         if not ref and fallback:
             ref, how = fallback, 'domain'
-    if ident in seen or yours(profile, mine, sender):
+    if yours(profile, mine, sender):
+        return None
+    references = access.references(full + ' ' + str(message['Subject']))
+    linked = thread_links(sent, thread_headers(message)) | header_links
+    correlated = references | linked
+    # A thread can require review even when the employee or subject changed.
+    # It never substitutes for the exact sender and subject checks below.
+    implicated = {key for key in correlated if sent.get(key, {}).get('stage')
+                  and (key in linked or (linked and key == ref) or sender == sent[key]['recipient'].lower())}
+    if implicated and ref not in implicated:
+        ref, how = min(implicated), 'domain'
+    if sent.get(ref, {}).get('stage'):
+        digest = hashlib.sha256(raw).hexdigest()
+        ident = 'access:' + digest
+        if ident in seen:
+            event = next((e for e in sent[ref].get('responses', []) if e['digest'] == digest), None)
+            if not event or 'copy' not in event or disclosures.available(event['copy']):
+                return None
+        for key in implicated - {ref}:
+            access.pause(sent.get(sent[key].get('parent'), sent[key]), 'conflicting references')
+        if ref in correlated and (not bounce or how == 'thread') and (how != 'subject' or correlated != {ref}):
+            seen.add(ident)
+            access.pause(sent.get(sent[ref].get('parent'), sent[ref]), 'check thread and request references')
+            return dict(ref=ref, broker=state['brokers'][sent[ref]['broker']]['name'], kind='unconfirmed',
+                        meaning='Check thread and request references.', answer=None)
+    elif ident in seen:
         return None
     seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
     if not ref:
@@ -192,6 +232,20 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
     # From the broker's own domain, or, where that domain is one anyone can sign up at, from the broker's own address only.
     home = addresses.email_domain(broker.get('email'))
     theirs = sender == (broker.get('email') or '').lower() or home not in SHARED_MAIL and addresses.plain_domain(sender) == home
+    if sent[ref].get('stage') and (bounce or addresses.plain_domain(sender) and theirs):
+        if bounce:
+            return access.receive(state, sent[ref], 'Delivery failed', raw)
+        subject_refs = access.references(str(message['Subject']))
+        subject = re.sub(r'^(?:re:\s*)+', '', str(message['Subject']), flags=re.I)
+        if (how != 'subject' or subject.casefold() != sent[ref]['subject'].casefold() or subject_refs != {ref} or len(message.get_all('Subject', [])) != 1
+                or len(message.get_all('In-Reply-To', [])) > 1
+                or (message.get('In-Reply-To') and sent[ref].get('sent_ids')
+                    and str(message['In-Reply-To']) not in sent[ref]['sent_ids'])
+                or len(message.get_all('From', [])) != 1 or sender != sent[ref]['recipient'].lower()):
+            return {'ref': ref, 'broker': broker['name'], 'kind': 'unconfirmed', 'answer': None, 'meaning': 'Reference mismatch.'}
+        content = body if part and part.get_content_type() == 'text/plain' else text.partition('\n')[2]
+        complete = complete and not any(piece.defects for piece in message.walk())
+        return access.receive(state, sent[ref], content, raw, message, complete)
     if bounce or addresses.plain_domain(sender) and theirs:
         return replies.read_reply(state, ref, text)
     return {'ref': ref, 'broker': broker['name'], 'kind': 'stranger', 'answer': None, 'meaning': 'A reply came from ' + (sender or 'an unknown address') + ', which is not the broker\'s own address, so I changed nothing. Read it yourself; if it is theirs, paste it with "reply".'}
@@ -228,7 +282,34 @@ def imap_folder(name):
     return '"' + wire.replace('\\', '\\\\').replace('"', '\\"') + '"' if re.search(r'[ "\\]', wire) else wire
 
 
+def begin_scan(state):
+    queued = {item['ref'] for item in state.get('mail', [])}
+    active = any(r.get('mode') == access.SEQUENTIAL and r.get('stage') == 'access' and r.get('sent_at')
+                 and (not state['requests'].get(r.get('deletion'), {}).get('reminded') or r.get('deletion') in queued)
+                 for r in state['requests'].values())
+    if active:
+        if not storage.lock_available:
+            raise errors.Oops('Sequential inbox scans need a local folder with working file locks.')
+        if not state.get('access_scan_incomplete'):
+            state['access_scan_incomplete'] = True
+            storage.save(state)  # persist the hold even if a scan is interrupted
+
+
 def inbox(state, password=None, connect=None, missing=None, interactive=False):
+    folders = [] if missing is None else missing
+    begin_scan(state)
+    try:
+        found = read_mail(state, password, connect, folders, interactive)
+    except Exception:
+        if state.get('access_scan_incomplete'):
+            storage.save(state)
+        raise
+    if not folders and state.pop('access_scan_incomplete', None):
+        storage.save(state)
+    return found
+
+
+def read_mail(state, password=None, connect=None, missing=None, interactive=False):
     """Read the brokers' replies straight from your own mailbox, the way a mail app does: this computer to your
     provider, nobody in between. It only looks, it changes nothing there, and it asks only for mail about your requests:
     mail whose subject carries one of your references, bounces, whose copy of your letter carries one, and mail from the
@@ -241,32 +322,75 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
     profile, out, seen = person.need_profile(state), [], set(state.get('read', []))
     mine = {address.lower() for address in person.own_emails(profile)}
     sent = {ref: r for ref, r in state['requests'].items() if r['sent_at'] and r['state'] != 'draft'}
+    staged = any(r.get('stage') for r in sent.values())
     domains = {}
     for ref, request in sent.items():
         domain = addresses.email_domain(state['brokers'][request['broker']].get('email'))
         if domain and request['state'] not in CLOSED and domain not in SHARED_MAIL | {a.split('@')[-1] for a in mine}:
             domains.setdefault(domain, []).append(ref)
 
-    def match_header(sender, subject, ident, arrived):
+    def match_header(sender, subject, ident, arrived, links):
         sender = addresses.sender(sender)
-        if (ident or '').strip() in seen or yours(profile, mine, sender):
+        if yours(profile, mine, sender):
             return None
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', str(subject).lower()) if r in sent), None)
-        if ref:
+        if (ident or '').strip() in seen and not staged:
+            return None
+        if ref and not (sent[ref].get('stage') and arrived and arrived < sent[ref]['sent_at']):
             return ref, 'subject', None
+        if links:
+            return min(links), 'thread', None
+        if ref:
+            return None
         refs = [r for r in domains.get(addresses.plain_domain(sender), []) if not arrived or arrived >= sent[r]['sent_at'] - clock.DAY]
         if sender.split('@')[0] in DAEMONS:
             return None, 'bounce', refs[0] if len(refs) == 1 else None
+        for key, request in sent.items():
+            if request.get('stage') and sender == request['recipient'].lower() and (not arrived or arrived >= request['sent_at']):
+                return key, 'domain', None
         if len(refs) == 1:
             return refs[0], 'domain', None
 
-    def consume(pick, raw):
+    def select(sender, subject, ident, arrived, thread):
+        links = {key for key in thread_links(sent, thread) if sent[key].get('stage')} if staged else set()
+        pick = match_header(sender, subject, ident, arrived, links)
+        if not pick:
+            return None, None, None
+        # Keep the header association even if parsing or decoding the body fails.
+        named = access.references(str(subject))
+        exact = addresses.sender(sender)
+        keys = links | {key for key, r in sent.items() if r.get('stage') and
+                        (r['recipient'].lower() == exact or key in named)}
+        return pick, keys, links
+
+    def hold(keys, reason):
+        for key in keys:
+            request = sent[key]
+            access.pause(sent.get(request.get('parent'), request), reason)
+
+    def consume(pick, raw, keys, links, complete=False):
         ref, how, fallback = pick
+        if keys and len(raw) > disclosures.LIMIT:
+            hold(keys, 'oversize')
+            ref = min(keys)
+            out.append(dict(ref=ref, broker=state['brokers'][sent[ref]['broker']]['name'],
+                            kind='oversize', meaning='Large mail skipped. Review in your mailbox.', answer=None))
+            return
         try:
-            found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback)
+            found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback, complete, links)
         except Exception as problem:  # one odd message never stops the rest, nor every run after it
-            found = unreadable(state, sent, seen, ref, raw, problem)
+            hold(keys, 'unreadable')
+            if sent.get(ref, {}).get('stage'):
+                found = dict(ref=ref, broker=state['brokers'][sent[ref]['broker']]['name'], kind='unreadable', answer=None)
+            else:
+                found = unreadable(state, sent, seen, ref, raw, problem)
         if found:
+            if sent.get(found['ref'], {}).get('stage'):
+                found.pop('subject', None)
+                if found['kind'] in ('unreadable', 'unconfirmed', 'stranger', 'delayed'):
+                    found['meaning'] = 'Unverified mail. Check your mailbox manually.'
+                if found['kind'] in ('oversize', 'unreadable', 'unconfirmed', 'delayed', 'stranger') and how == 'subject':
+                    hold({found['ref']}, found['kind'])
             out.append(found)
 
     first = min((r['sent_at'] for r in sent.values()), default=0)
@@ -275,43 +399,92 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
         if settings.get('transport') in cloudmail.PROVIDERS:
             if sent:
                 client = cloudmail.connect(settings, interactive)
-                for sender, subject, ident, arrived, download in client.messages(first - clock.DAY):
-                    pick = match_header(sender, subject, ident, arrived)
+                for sender, subject, ident, arrived, thread, download in client.messages(first - clock.DAY, staged):
+                    if not addresses.sender(sender) and state.get('access_scan_incomplete'):
+                        raise errors.Oops('Missing mailbox sender. Sequential deletion paused.')
+                    pick, keys, links = select(sender, subject, ident, arrived, thread)
                     if pick:
-                        consume(pick, download())
+                        try:
+                            raw = download()
+                        except Exception:
+                            hold(keys, 'download failed')
+                            raise
+                        if not raw and state.get('access_scan_incomplete'):
+                            hold(keys, 'missing reply')
+                            raise errors.Oops('Missing reply. Sequential deletion paused.')
+                        consume(pick, raw, keys, links)
             return out
         host = imap_host(profile)
         options = mailsettings.endpoint(profile, 'IMAP')
         password = password or mailsettings.password(profile, 'IMAP', options)
         with reach(connect, host, options) as box:
             box.login(options['user'], password)
-            for folder in mail_folders():
+            folders = mail_folders()
+            if not folders and state.get('access_scan_incomplete'):
+                raise errors.Oops('No folders selected. Sequential deletion paused.')
+            for folder in folders:
                 # A folder the server does not have answers NO and is passed over.
                 if box.select(imap_folder(folder), readonly=True)[0] != 'OK':
                     if missing is not None:  # a typo in FDB_IMAP_FOLDERS would otherwise read nothing without a word
                         missing.append(folder)
                     continue
                 # One search for everything since the first letter went out, and three header lines of each; the matching is
-                # done here. Two requests to the server however many letters are out, and a message read before is not
-                # downloaded again. Nothing that came before a letter is an answer to it.
+                # done here. Staged replies are compared by content because IDs can be reused.
                 status, found_ids = box.search(None, 'SINCE', imap_day(first)) if sent else ('OK', [b''])
+                if (status != 'OK' or not found_ids or found_ids[0] is None) and state.get('access_scan_incomplete'):
+                    raise errors.Oops('Incomplete mailbox search. Sequential deletion paused.')
                 numbers = (found_ids[0] or b'').split() if status == 'OK' and found_ids else []
                 wanted = []
                 for start in range(0, len(numbers), 500):
-                    for item in box.fetch(b','.join(numbers[start:start + 500]), '(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)])')[1]:
+                    batch = numbers[start:start + 500]
+                    fields = '(INTERNALDATE ' + ('RFC822.SIZE ' if staged else '') + 'BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)]'
+                    if staged:
+                        fields = fields.replace('MESSAGE-ID', 'MESSAGE-ID REFERENCES IN-REPLY-TO')
+                    fields += '<0.65537>)' if staged else ')'
+                    status, headers = box.fetch(b','.join(batch), fields)
+                    if state.get('access_scan_incomplete') and (status != 'OK' or sum(isinstance(h, tuple) for h in headers) < len(batch)):
+                        raise errors.Oops('Incomplete mailbox headers. Sequential deletion paused.')
+                    for item in headers:
                         if not isinstance(item, tuple):  # a server may slip another message's flag change in
                             continue
                         try:  # header lines no parser takes are passed over, and the rest still looked at
-                            head, arrived = email.message_from_bytes(item[1], policy=email.policy.default), imaplib.Internaldate2tuple(item[0])
-                            pick = match_header(head['From'], head['Subject'], head['Message-ID'], time.mktime(arrived) if arrived else None)
+                            if staged and len(item[1]) > 65536:
+                                raise ValueError('Oversized mailbox header')
+                            head, arrived = email.parser.BytesHeaderParser(policy=email.policy.default).parsebytes(item[1]), imaplib.Internaldate2tuple(item[0])
+                            if state.get('access_scan_incomplete') and (head.defects or not head['From']):
+                                raise ValueError('Missing mailbox metadata')
+                            pick, keys, links = select(head['From'], head['Subject'], head['Message-ID'],
+                                                       time.mktime(arrived) if arrived else None, thread_headers(head))
                         except Exception:
+                            if state.get('access_scan_incomplete'):
+                                raise errors.Oops('Unreadable mailbox header. Sequential deletion paused.') from None
                             continue
                         if pick:
-                            wanted.append((pick, item[0].split()[0]))
-                for pick, number in wanted:
-                    raw = next((item[1] for item in box.fetch(number, '(BODY.PEEK[])')[1] if isinstance(item, tuple)), None)
-                    if raw is not None:
-                        consume(pick, raw)
+                            hint = re.search(rb'RFC822\.SIZE (\d+)', item[0], re.I)
+                            size = int(hint[1]) if hint else None
+                            if size and size > disclosures.LIMIT and keys:
+                                hold(keys, 'oversize')
+                                pick = (min(keys), 'subject', None)
+                                out.append(dict(ref=pick[0], broker=state['brokers'][sent[pick[0]]['broker']]['name'],
+                                                kind='oversize', meaning='Large mail skipped. Review in your mailbox.', answer=None))
+                                continue
+                            wanted.append((pick, item[0].split()[0], size, keys, links))
+                for pick, number, size, keys, links in wanted:
+                    # Ask for one extra byte so truncation cannot look like a complete disclosure.
+                    bounded = staged and (bool(keys) or not pick[0] or sent[pick[0]].get('stage'))
+                    query = '(BODY.PEEK[]<0.' + str(disclosures.LIMIT + 1) + '>)' if bounded else '(BODY.PEEK[])'
+                    status, parts = box.fetch(number, query)
+                    raw = next((item[1] for item in parts if isinstance(item, tuple)), None)
+                    if keys and not size:
+                        hold(keys, 'unknown message length')
+                    if bounded and size and raw and len(raw) != size:
+                        hold(keys, 'truncated')
+                        raise errors.Oops('Incomplete message. Check the original reply and repeat the inbox scan.')
+                    if status == 'OK' and raw and not (bounded and not pick[0] and len(raw) > disclosures.LIMIT):
+                        consume(pick, raw, keys, links, bool(size) and len(raw) == size)
+                    elif bounded and state.get('access_scan_incomplete'):
+                        hold(keys, 'missing reply')
+                        raise errors.Oops('Missing reply. Sequential deletion paused.')
     except ssl.SSLCertVerificationError:
         raise errors.Oops(mailsettings.CERT_HELP) from None
     except imaplib.IMAP4.error as problem:

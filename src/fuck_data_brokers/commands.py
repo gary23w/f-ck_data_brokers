@@ -1,5 +1,6 @@
 """What each menu item and command does when a person runs it."""
 
+import copy
 import hashlib
 import http.client
 import json
@@ -10,7 +11,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from . import VERSION, addresses, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, prompts, records, registry, replies, roster, storage, tracker
+from . import VERSION, access, addresses, clock, cloudmail, disclosures, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, prompts, records, registry, replies, roster, storage, tracker
 
 
 def pick_place(default):
@@ -53,8 +54,9 @@ def do_setup(state, mail=None, remember=False):
     configure = cloudmail.configure if mail in cloudmail.PROVIDERS else mailsettings.configure
     if mail and (state.get('profile') or mail == 'clear'):
         return configure(state.get('profile'), mail, remember)
+    proposed = copy.deepcopy(state)
     old = dict(state.get('profile') or {})
-    print('\nWhose details should the brokers remove? Your answers are saved on this computer.')
+    print('\nWhose personal data are these requests about? Your answers are saved on this computer.')
     print('When you send a request, the broker receives the details in that letter.')
     print('Enter to continue | Ctrl+Q to quit')
     print('Location details are optional. Leave them blank if they do not apply, or type - to clear a saved value.')
@@ -100,24 +102,25 @@ def do_setup(state, mail=None, remember=False):
             continue
         index = 0
         try:
-            person.set_profile(state, old['name'], old['email'], old['city'], old['region'], old['country'], old['place'], '' if old['email2'].strip() == '-' else old['email2'],
+            person.set_profile(proposed, old['name'], old['email'], old['city'], old['region'], old['country'], old['place'], '' if old['email2'].strip() == '-' else old['email2'],
                                old.get('reply_only') is True, old.get('alias_domain', ''))
             break
         except errors.Oops as problem:
             print('\n' + str(problem) + ' Try again; press Enter to keep an answer.\n')
+    if mail:
+        configure(proposed['profile'], mail, remember)
+    rewritten = tracker.redraft(proposed)
+    state.update(proposed)
     saved, known = state['profile'], person.lookup_emails(state['profile'])
     print('Saved. No street address, no birthday, no ID. They get the minimum.'
           + ('\nEach broker is written from an address of its own at ' + saved['alias_domain'] + ', which it is asked not to add to your records. Letters give brokers '
              + ', '.join(known) + ' to find you by.' if saved.get('alias_domain')
              else '\nLetters give brokers only ' + ', '.join(known) + ' to find you by, and are sent from ' + saved['email'] + ', which they are asked not to add to your records.' if saved.get('reply_only')
              else ('\nLetters will list both email addresses so brokers can find either one.' if len(known) == 2 else '\nLetters will list all ' + str(len(known)) + ' email addresses so brokers can find any of them.') * ('email2' in saved)))
-    rewritten = tracker.redraft(state)
     if rewritten:
         print(str(len(rewritten)) + ' letter' + 's' * (len(rewritten) != 1) + ' not sent yet now carry these details.')
     if old['place'] == 'california':
         print('\n' + person.DROP_TIP)
-    if mail:
-        configure(saved, mail, remember)
 
 
 def do_import(state):
@@ -179,15 +182,20 @@ def forms_hint(state):
         print('Forms waiting for you: ' + str(count) + '. Run "forms --limit 0" to see them. After submitting each one, run "sent REF" with its reference.')
 
 
-def do_letters(state, limit=20, match=None, everything=False):
+def do_letters(state, limit=20, match=None, everything=False, mode=None):
     if person.need_profile(state) and not state['brokers']:  # no list yet (the region menu can be left without one): get it now
         print('\nGetting the list of data brokers first...')
         roster.load_brokers(state)
     if match is None:
         match = prompts.ask('\nWrite to every broker, or only names containing a word? (Enter for every broker)')
-    made = tracker.prepare(state, limit, match, everything=everything)
+    if (mode or state.get('request_mode', 'delete')) != 'delete':
+        print('Email access only. Form-only brokers are skipped. Outside the EEA this asks voluntarily.')
+    made = tracker.prepare(state, limit, match, everything=everything, mode=mode)
     if everything and made:
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
+    if not made and (mode or state.get('request_mode', 'delete')) != 'delete':
+        print('No new access letters for these brokers. Check list for existing requests.')
+        return
     if not made:
         scope = ' for this filter' if match else ''
         print('\nNo new letters to write' + scope + '. Run "list" to see existing requests or "forms" for brokers without email.')
@@ -276,7 +284,7 @@ def do_send(state, limit=20):
 def send_menu(state):
     """The menu's send step. The free way is the send page's buttons, and the menu had no way to say they were used: a
     letter sent from the page stayed a draft, nothing chased it, and the broker's reply to it was refused (issue #96)."""
-    if records.unsent(state) or any(records.form_waiting(r) for r in state['requests'].values()):
+    if any(state['requests'][m['ref']].get('stage') != 'delete' for m in records.unsent(state)) or any(records.form_waiting(r) for r in state['requests'].values()):
         question = ('Did you already send letters or submit forms yourself?' if state.get('simplelogin') else
                     'Did you send them yourself, with the buttons on your send page or forms page?')
         if prompts.ask('\n' + question + ' (y/N)').lower() in ('y', 'yes'):
@@ -319,6 +327,9 @@ def do_chase(state):
     if not out['reminders'] and not out['complaints']:
         print('\nNobody to chase today. Come back when they are late. They will be late.')
     print(''.join('\nReminder for ' + item['broker'] + (' placed on your forms page.\n' if item.get('form') else ' written.\n') for item in out['reminders']), end='')
+    for item in out['reminders']:
+        if state['requests'][item['ref']].get('stage') == 'delete':
+            print('Managed deletion reminder queued. Use send or skip ' + item['ref'] + ':reminder.')
     if any(item.get('to') for item in out['reminders']):
         print('\nReview your reminders here, then run "send".\n  ' + pages.write_send_page(state))
     if any(item.get('form') for item in out['reminders']):
@@ -328,6 +339,7 @@ def do_chase(state):
 
 
 def do_inbox(state):
+    inbound.begin_scan(state)
     missing = []
     if mailsettings.load(person.need_profile(state)).get('transport') in cloudmail.PROVIDERS:
         found = inbound.inbox(state, missing=missing, interactive=True)
@@ -609,3 +621,93 @@ def do_auto(state, limit, send, read):
     if done['complaints_ready']:
         print('Brokers to complain about: ' + str(done['complaints_ready']) + '   run "chase" to see where')
     print('\n'.join(done['notes']), end='\n' if done['notes'] else '')
+
+
+def preferences(state, mode=None):
+    if mode is None:
+        mode = prompts.ask('New email requests (delete, access, access-then-delete)', state.get('request_mode', 'delete'))
+    access.configure(state, mode)
+    print('New requests: ' + mode)
+
+
+def approve(state, refs):
+    seen = set()
+    rejected = 0
+    for ref in refs:
+        request = state['requests'].get(ref, {})
+        child = state['requests'].get(request.get('deletion'))
+        if ref in seen or (child and ((child['sent_at'] and not access.renewable(state, child)) or access.allowed(state, child))):
+            print('Skipped', ref, '(duplicate or already approved)')
+            continue
+        seen.add(ref)
+        try:
+            child = access.authorize(state, ref)
+        except errors.Oops as problem:
+            print('Rejected', ref, problem)
+            rejected += 1
+        else:
+            print('Approved', ref, 'for deletion', child['ref'], 'on the next send.')
+    if rejected:
+        raise errors.Oops(str(rejected) + ' rejected. Other approvals still apply.')
+
+
+def retry_delivery(state, ref):
+    request = state['requests'].get(ref, {})
+    if not request.get('stage') or not request.get('sending'):
+        raise errors.Oops('Choose a request with uncertain delivery.')
+    if request.pop('sending') == 'reminder' and request.get('responses'):
+        records.clear_mail(state, lambda m: m['ref'] == ref, sent=False)
+    records.log(request, 'User confirmed non-delivery. Retry permitted.')
+    print('Hold released. The next send will check eligibility again.')
+
+
+def review(state, refs=None, confirm=False):
+    menu = refs is None
+    shown = tracker.request_states(state)
+    if state.get('access_scan_incomplete'):
+        print('Sequential deletion is paused. Complete a successful inbox scan.')
+    if not refs:
+        pending = list(access.pending(state))
+        print(len(pending), 'access replies awaiting review or approval')
+        for ref in pending:
+            request = state['requests'][ref]
+            print(ref, state['brokers'][request['broker']]['name'], shown[ref],
+                  '(reviewed)' if request.get('reviewed') else '')
+        if not menu:
+            if confirm:
+                raise errors.Oops('Name individual access references to confirm.')
+            return
+        refs = prompts.ask('References to inspect, separated by spaces (Enter to skip)').split()
+        confirm = True
+    for ref in dict.fromkeys(refs):
+        request = state['requests'].get(ref)
+        if not request or not request.get('stage'):
+            print('Skipped', ref, 'Choose an access workflow reference from list.')
+            continue
+        print(state['brokers'][request['broker']]['name'], ref, request['recipient'], shown[ref])
+        for key in ('parent', 'deletion', 'approval', 'drafted_at', 'sent_at', 'due_at', 'approved_at'):
+            if request.get(key) and (key != 'approved_at' or access.workflow.timestamp(request[key])):
+                print('reminder check-in' if key == 'due_at' else key, clock.day(request[key]) if key.endswith('_at') else request[key])
+        if request.get('stage') == 'delete' and request['state'] == 'draft' and not request.get('sending'):
+            print('Use send for this deletion. To cancel an unsent draft, use skip ' + ref + '.')
+        if request.get('sending'):
+            print('Check with your provider. If delivered, use sent ' + ref + '. Only if definitely unsent, use retry-unsent ' + ref + '.')
+        for event in request.get('responses', []):
+            print(clock.day(event['at']), 'unverified disclosure' if event['kind'] == 'fulfilled' else event['kind'])
+            if 'copy' in event and event.get('source') not in ('paste', 'size matched'):
+                print('Retrieval unverified. Check the original in your mailbox and paste the complete reply with reply ' + ref + '.')
+            if 'copy' in event:
+                print(disclosures.folder() / event['copy'] if disclosures.available(event['copy']) else 'Copy unavailable. Check your mailbox.')
+        if confirm and request.get('stage') == 'access':
+            digest = access.reviewed_copy(request)
+            if not digest:
+                print('Skipped', ref, 'No eligible retained disclosure. Check your mailbox. For a verified complete text copy, use reply REF with a first line of Disclosure for REF.')
+                continue
+            print('Check the sender and all replies. Skip partial, unrelated or ambiguous mail and links without a copy.')
+            if prompts.ask('I checked the complete retained disclosure for ' + ref + '. Type REVIEWED') == 'REVIEWED':
+                access.confirm_review(request, digest)
+                print('Reviewed', ref)
+    if menu:
+        selected = prompts.ask('Reviewed references to approve for deletion (Enter to finish)').split()
+        if selected and prompts.ask('Queue deletion for ' + ' '.join(selected) + ' on the next send? Type DELETE') == 'DELETE':
+            approve(state, selected)

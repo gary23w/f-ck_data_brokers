@@ -18,7 +18,7 @@ TOOLS = [
     ('fdb_skip_brokers', 'Leave out every broker whose name contains the text, so it is never written to. The person decides who gets a letter. Set undo to "yes" to put them back. '
      'Given a request reference instead: a first letter not yet sent leaves that broker out the same way; otherwise it sets aside the answer, reminder or notice waiting to go for that request, without recording it as sent. '
      'When several wait for one request, the error lists them: ask the person which one to leave out and pass REF:LABEL.', {'text': 'Part of a broker name, or a request reference (REF:LABEL for one of several emails waiting for it)', 'undo': '"yes" to stop skipping them'}, ['text']),
-    ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Letters include the name and email address, plus any second email, locality, region and country or territory supplied.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
+    ('fdb_write_letters', 'Write letters in the saved request mode for brokers not yet asked. Check fdb_status first. Only the person can change mode or approve deletion via CLI. Returns each letter and its draft file. Sends nothing. Letters include the name and email address, plus any second email, locality, region and country or territory supplied.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'limit': 'How many (default 10)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_check_form', 'Before the person fills a broker\'s form: read the form page and say what it asks for, compared with what their letter already gave (name, email, city, region, country). '
      'The tool fetches the page itself, with no cookies and nothing about the person, and only from the broker\'s own website or a known privacy form service; you need not open it. It fills in and submits nothing. '
@@ -84,6 +84,9 @@ def run_tool(name, args):
         'fdb_routine': lambda: tracker.routine(state, how_many(args, 20), read=str(args.get('read_inbox', '')).strip().lower() in ('yes', 'true', '1')),
         'fdb_more': lambda: {'steps': person.more(state)}, 'fdb_teach': lambda: replies.teach(state, str(args.get('kind', '')).strip(), args.get('phrase', '')),
     }
+    if name == 'fdb_mark_sent' and any(state['requests'].get(ref.strip().partition(':')[0], {}).get('sending')
+                                       for ref in str(args.get('refs', '')).split(',')):
+        raise errors.Oops('Reconcile uncertain delivery in the local CLI.')
     if name in simple:
         out = simple[name]()
     elif name == 'fdb_form_problem':
@@ -113,7 +116,7 @@ def run_tool(name, args):
             out['tell_the_person'] = person.DROP_TIP
     elif name == 'fdb_write_letters':
         made = tracker.prepare(state, how_many(args, 20), args.get('match', ''))
-        out = {'written': len(made), 'letters': [{'ref': r['ref'], 'to': state['brokers'][r['broker']]['email'], 'broker': state['brokers'][r['broker']]['name'], 'subject': r['subject'], 'draft': r['draft']} for r in made],
+        out = {'mode': state.get('request_mode', 'delete'), 'written': len(made), 'letters': [{'ref': r['ref'], 'to': state['brokers'][r['broker']]['email'], 'broker': state['brokers'][r['broker']]['name'], 'subject': r['subject'], 'draft': r['draft']} for r in made],
                'send_page': pages.write_send_page(state),
                'next': 'The person opens send_page in a browser and clicks one button per letter (free, no setup), then you call fdb_mark_sent. Or use fdb_send if an app password is set.'}
         if state.get('simplelogin'):

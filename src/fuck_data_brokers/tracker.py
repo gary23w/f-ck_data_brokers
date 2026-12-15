@@ -3,15 +3,20 @@
 import os
 import smtplib
 
-from . import addresses, clock, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, records, replies, roster, simplelogin, storage, templates
+from . import access, addresses, clock, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, records, replies, roster, simplelogin, storage, templates, workflow
 
 
-def prepare(state, limit=20, match='', forms=False, everything=False):
+def prepare(state, limit=20, match='', forms=False, everything=False, mode=None):
     """Write first letters for brokers that have an email address and no request yet. `match` keeps it to
     brokers whose name contains that text. With `forms`, it is the brokers with no email address instead."""
     profile, law = person.need_profile(state), person.law_of(state)
+    mode = mode or state.get('request_mode', 'delete')
+    if mode not in access.MODES or (mode != 'delete' and (forms or everything)):
+        raise errors.Oops('Access supports email only. Forms and --everything require delete mode.')
+    if mode != 'delete' and not storage.lock_available:
+        raise errors.Oops('Access workflows need a local folder with working file locks.')
     # A broker that said "done" or "nothing here" is asked again after AGAIN_DAYS: they buy the same data again. No law sets the number.
-    asked = {r['broker'] for r in state['requests'].values() if forms or r['state'] not in ('done', 'no_record') or r['sent_at'] > clock.now() - AGAIN_DAYS * clock.DAY}
+    asked = {r['broker'] for r in state['requests'].values() if forms or mode != 'delete' or r.get('stage') or r['state'] not in ('done', 'no_record') or r['sent_at'] > clock.now() - AGAIN_DAYS * clock.DAY}
     asked |= {state['brokers'][key].get('same_as') for key in asked if key in state['brokers']} - {None}  # a letter to one copy of a company asks the company
     skipped, want, made = set(state.get('skip', [])), str(match or '').strip().lower(), []
     for key, broker in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower()):
@@ -19,10 +24,17 @@ def prepare(state, limit=20, match='', forms=False, everything=False):
             break
         if key in asked or key in skipped or broker.get('same_as') or want not in broker['name'].lower() or not app_ok(state, key, want) or profile['place'] not in broker.get('only', laws.PLACES) or not business_ok(state, broker, want) or (broker.get('email') or not addresses.form_url(broker) if forms else not broker.get('email')):
             continue
-        ref = records.new_ref()
+        ref = records.new_ref(state)
         mine = person.for_broker(profile, broker)
-        subject, body = write_letter(mine, broker, key, law, ref, forms, everything)
+        if mode == 'delete':
+            subject, body = write_letter(mine, broker, key, law, ref, forms, everything)
+        else:
+            subject, body = templates.access_letter(mine, broker, law, ref)
         request = {'ref': ref, 'broker': key, 'law': law, 'state': 'draft', 'subject': subject, 'body': body, 'sent_at': 0, 'due_at': 0, 'answers': []}
+        request['profile_digest'] = access.binding(state, broker)
+        if mode != 'delete':
+            request.update(mode=mode, stage='access', drafted_at=clock.now(),
+                           recipient=broker['email'], identity=access.identity(mine))
         request.update({'via': 'form'} if forms else {'draft': outbound.write_draft(mine, broker['email'], subject, body, ref, 'request')})
         records.log(request, 'Form sheet written.' if forms else 'Letter written.')
         state['requests'][ref] = request
@@ -64,6 +76,8 @@ def redraft(state):
     profile, law, done = person.need_profile(state), person.law_of(state), []
     for ref, request in list(state.get('requests', {}).items()):
         broker, forms = state.get('brokers', {}).get(request['broker']), records.form_waiting(request) or request['state'] == 'form_blocked'
+        if request.get('stage'):  # bind both stages to the identity and address originally selected
+            continue
         if not broker or not not_gone_out(request):
             continue
         if roster.apps_avoided(state) and roster.is_app(request['broker']):
@@ -77,6 +91,7 @@ def redraft(state):
         subject, body = write_letter(mine, broker, request['broker'], law, ref, forms, templates.APP_ALL in request['body'])
         if not forms and templates.ID_WALL in request['body']:  # it goes by email because their form demanded ID, and still says so
             body = templates.with_id_wall(body, ref)
+        request['profile_digest'] = access.binding(state, broker)
         if (subject, body, law) == (request['subject'], request['body'], request['law']):
             continue
         request.update(law=law, subject=subject, body=body, **({} if forms else {'draft': outbound.write_draft(mine, broker['email'], subject, body, ref, 'request')}))
@@ -109,6 +124,11 @@ def mark_sent(state, refs):
     letter or form, or its follow-up; REF:LABEL names one of several follow-ups waiting under it."""
     wanted = list(dict.fromkeys(str(ref).strip().partition(':')[::2] for ref in refs))
     first = lambda ref, label: not label and state['requests'].get(ref, {}).get('state') in ('draft', 'form')
+    for ref, label in wanted:
+        request = state['requests'].get(ref)
+        if request and (not workflow.valid(state['requests'], ref)
+                        or not request.get('sending') and (request.get('stage') == 'delete' or not access.allowed(state, request))):
+            raise errors.Oops('Check the request record. Sequential deletion requires managed sending.')
     # Every reference is checked before any is recorded: one that does not say which of its emails went records nothing.
     picks = [(ref, None if first(ref, label) else records.follow_up(state, ref, label, 'sent')) for ref, label in wanted]
     done = []
@@ -120,7 +140,11 @@ def mark_sent(state, refs):
             request.pop('email_body', None)
             days = SILENCE_DAYS if reminder else first_wait(request['law'], clock.now())
             request.update(state='sent', sent_at=request['sent_at'] or clock.now(), due_at=clock.now() + days * clock.DAY, **({'reminded': clock.now()} if reminder else {}))
-            records.log(request, words + '. They have until ' + clock.day(request['due_at']) + '.')
+            if request.get('stage'):
+                request['due_at'] = access.deadline(request)
+                request.pop('sending', None)
+            timing = '. Check again after ' if request.get('stage') else '. They have until '
+            records.log(request, words + timing + clock.day(request['due_at']) + '.')
             done.append(ref)
         done += records.clear_mail(state, pick or (lambda item: item['ref'] == ref))
     return done
@@ -137,8 +161,8 @@ def held(state):
 
 def send_queue(state, limit):
     """Only mail the tool can send now. Follow-ups do not count against the first-letter limit."""
-    blocked = held(state)
-    items = [item for item in records.unsent(state) if item['ref'] not in blocked]
+    items = [item for item in records.unsent(state)
+             if not state['brokers'][state['requests'][item['ref']]['broker']].get('unseen')]
     return [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]
 
 
@@ -152,8 +176,18 @@ def send_all(state, limit=20, password=None, interactive=False):
 
     def accepted(item, bounced=False):
         request = state['requests'][item['ref']]
+        if bounced:
+            request.pop('sending', None)
         if bounced and item.get('relay'):
+            storage.save(state)
             raise errors.Oops('The mail server rejected the SimpleLogin reverse alias. The broker address and queued letter are unchanged.')
+        if bounced and request.get('stage'):
+            request.update(state='bounced')
+            records.clear_mail(state, lambda m: m['ref'] == item['ref'], sent=False)
+            records.log(request, 'Delivery refused. Review manually.')
+            storage.save(state)
+            done.append(item['ref'] + ' (bounced)')
+            return
         if bounced:  # as a bounce reply: their form if they have one, otherwise the address is dead
             records.clear_mail(state, lambda m: m['ref'] == item['ref'], sent=False)
             request['bounced_to'] = item['to']
@@ -169,8 +203,33 @@ def send_all(state, limit=20, password=None, interactive=False):
             done.append(item['ref'])
         else:
             done.extend(records.clear_mail(state, lambda m: m['ref'] == item['ref'] and m['label'] == item['label']))
-        storage.save(state)
+        try:
+            storage.save(state)
+        except OSError:
+            if request.get('stage'):
+                raise errors.Oops('Mail accepted but saving failed. Check Sent and review ' + item['ref'] + ' before retrying.') from None
+            raise
 
+    pending = None
+
+    def before_delivery(item, original):
+        nonlocal pending
+        request = state['requests'][item['ref']]
+        if not access.queued(state, original) or state['brokers'][request['broker']].get('unseen'):
+            raise errors.Oops('Request blocked. Check list and review the access record.')
+        request.setdefault('relay_digest', access.relay_binding(state, request['broker']))
+        if not request.get('stage'):
+            return
+        pending = request
+        request['sending'] = item['label']
+        storage.save(state)  # a disconnect after DATA cannot safely be retried
+        if not access.queued(state, original, delivering=True):
+            request.pop('sending')
+            storage.save(state)
+            raise errors.Oops('Approval changed before delivery. Check review.')
+
+    for item in items:
+        item['before_delivery'] = lambda routed, original=item: before_delivery(routed, original)
     settings = mailsettings.load(profile)
     try:
         if not items:
@@ -182,10 +241,13 @@ def send_all(state, limit=20, password=None, interactive=False):
         else:
             outbound.smtp_send(profile, items, password, accepted)
     except errors.Oops as problem:
-        if done:
+        if done and not pending:
             raise errors.Oops(str(len(done)) + ' recorded before stopping. ' + str(problem)) from None
         raise
     except (OSError, smtplib.SMTPException) as problem:
+        if isinstance(problem, outbound.SendingLimit) and pending and pending.get('sending'):
+            pending.pop('sending')
+            storage.save(state)
         if done:
             raise errors.Oops(str(len(done)) + ' sent and recorded, then it stopped: ' + outbound.explain(problem) + ' Run "send" again for the rest; nothing will be sent twice.')
         if outbound.limited(problem):  # said plainly to the person and to an AI over MCP, not as a raw server code
@@ -202,6 +264,8 @@ def form_problem(state, ref, reason):
     if not request:
         raise errors.Oops('No request with reference ' + ref + '.')
     broker = state['brokers'][request['broker']]
+    if request.get('stage'):
+        raise errors.Oops('Access workflows are email only. Review this reply manually.')
     # Use the saved reference for instructions, never a value pasted at the prompt.
     ref = request['ref']
     result = {'ref': ref, 'broker': broker['name'], 'kind': 'form_' + reason, 'answer': None}
@@ -296,13 +360,24 @@ def chase(state):
     queued = {item['ref'] for item in state.get('mail', [])}
     for request in [r for r in state['requests'].values() if r['broker'] not in skipped]:  # a broker you skip is never written to
         broker, waiting = state['brokers'][request['broker']], waiting_for_reply(request)
+        if request.get('stage'):
+            if request.get('reminded') or request['state'] != 'sent' or not access.allowed(state, request):
+                continue
+        if not access.same_identity(state, request):
+            continue
         if waiting and request['due_at'] and request['due_at'] < clock.now() and not request.get('reminded'):
-            subject, body = templates.reminder_letter(profile, broker, request['law'], request)
+            if request.get('stage'):
+                subject, body = templates.stage_reminder(profile, request)
+            else:
+                subject, body = templates.reminder_letter(profile, broker, request['law'], request)
             if broker.get('email'):
                 request['reminded'] = clock.now()
                 records.log(request, 'Reminder written.')
-                out['reminders'].append({'ref': request['ref'], 'broker': broker['name'], 'to': broker['email'], 'subject': subject, 'body': body,
-                                         'draft': records.queue(state, profile, broker, request['ref'], 'reminder', subject, body)})
+                draft = records.queue(state, profile, broker, request['ref'], 'reminder', subject, body)
+                reminder = {'ref': request['ref'], 'broker': broker['name']}
+                if request.get('stage') != 'delete':
+                    reminder.update(to=broker['email'], subject=subject, body=body, draft=draft)
+                out['reminders'].append(reminder)
             elif formcheck.request_form(state, request):
                 request.update(state='form', via='form', body=body, reminded=clock.now())
                 records.log(request, 'Reminder placed on your forms page.')
@@ -331,7 +406,10 @@ def routine(state, limit=20, send=False, read=False):
     except Exception as problem:  # the list you already have is still good
         done['notes'].append('The broker list was not refreshed: ' + (str(problem) or type(problem).__name__)[:120])
     done['letters_written'] = len(prepare(state, limit))
-    prepare_forms(state, limit)
+    if state.get('request_mode', 'delete') == 'delete':
+        prepare_forms(state, limit)
+    else:
+        done['notes'].append('Access requests use email only. Form-only brokers skipped.')
     if read:
         try:
             missing = []
@@ -340,6 +418,11 @@ def routine(state, limit=20, send=False, read=False):
                 done['notes'].append(inbound.MISSING_FOLDERS + ', '.join(missing))
         except Exception as problem:  # whatever went wrong there, the rest of the run still happens
             done['notes'].append('Your mailbox was not read: ' + (str(problem) or type(problem).__name__)[:200])
+    pending = sum(1 for _ in access.pending(state))
+    if state.get('access_scan_incomplete'):
+        done['notes'].append('Sequential deletion paused until a complete inbox scan succeeds.')
+    if pending:
+        done['notes'].append(str(pending) + ' access replies awaiting review or approval. Run review.')
     chased = chase(state)
     done['forms_waiting'] = sum(1 for r in state['requests'].values() if records.form_waiting(r))
     done['reminders_written'], done['complaints_ready'] = len(chased['reminders']), len(chased['complaints'])
@@ -349,7 +432,9 @@ def routine(state, limit=20, send=False, read=False):
         if settings.get('transport') not in cloudmail.PROVIDERS and not os.environ.get('FDB_SMTP_PASS') and not settings.get('remember'):
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
-            done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
+            # Preserve the old deletion-only backlog behavior. Staged mail respects the explicit cap.
+            cap = limit if any(r.get('stage') for r in state['requests'].values()) else max(limit, 20)
+            done['sent'] = send_all(state, cap)
             done['waiting_to_send'] = len(records.unsent(state))
     return done
 
@@ -363,6 +448,7 @@ STATE_WORDS = {'id_wall': 'their only form demands ID', 'form': 'they want their
 def request_states(state):
     """A draft can be a form sheet. Use the same words on the list, in search and in the totals."""
     waiting = {item['ref'] for item in state.get('mail', []) if item['label'].startswith('answer-')}
+    queued = {item['ref'] for item in state.get('mail', []) if item['label'] == 'reminder'}
     shown = {}
     for request in state['requests'].values():
         key, ref = request['state'], request['ref']
@@ -372,6 +458,35 @@ def request_states(state):
             shown[ref] = STATE_WORDS['answer_waiting']
         else:
             shown[ref] = STATE_WORDS.get(key, key)
+        if not access.same_identity(state, request):
+            shown[ref] += ' (mail held, restore original profile and alias)'
+        if request.get('stage'):
+            policy = 'manual'
+            if key == 'fulfilled':
+                shown[ref] = 'unverified disclosure'
+            if request['mode'] == 'access':
+                policy = 'no deletion'
+            if key == 'refused':
+                shown[ref] = 'refusal reported'
+            shown[ref] = request['mode'] + ' / ' + request['stage'] + ' / ' + policy + ': ' + shown[ref]
+            if request.get('review_hold'):
+                shown[ref] += ' (review blocked, check mailbox: ' + request['review_hold'] + ')'
+            if request['stage'] == 'delete' and ref in queued:
+                shown[ref] += ' (reminder queued, use send or skip ' + ref + ':reminder)' if access.allowed(state, request) else ' (reminder held)'
+            if request.get('sending'):
+                shown[ref] += ' (delivery uncertain, check Sent before using sent or retry-unsent)'
+            elif request['state'] == 'draft' and not access.allowed(state, request):
+                shown[ref] += ' (blocked, review)'
+            elif request.get('approval') and request.get('deletion'):
+                child = state['requests'].get(request['deletion'])
+                blocked = not child or not access.allowed(state, child)
+                shown[ref] += (' (blocked, review ' if blocked else ' (authorized ') + request['deletion'] + ')'
+            elif request.get('responses') and request['stage'] == 'access' and request['mode'] == access.SEQUENTIAL:
+                shown[ref] += ' (review, awaiting approval)'
+            elif request.get('responses') and key != 'done':
+                shown[ref] += ' (review)'
+            elif waiting_for_reply(request) and request['due_at'] < clock.now():
+                shown[ref] += ' (check-in due)'
     return shown
 
 
@@ -380,7 +495,7 @@ def status(state):
     for words in request_states(state).values():
         counts[words] = counts.get(words, 0) + 1
     brokers = state['brokers']
-    return {'you': (state['profile'] or {}).get('name', ''), 'brokers_known': len(brokers), 'brokers_with_email': sum(1 for b in brokers.values() if b.get('email')),
+    return {'request_mode': state.get('request_mode', 'delete'), 'you': (state['profile'] or {}).get('name', ''), 'brokers_known': len(brokers), 'brokers_with_email': sum(1 for b in brokers.values() if b.get('email')),
             'requests': len(state['requests']), 'by_state': dict(sorted(counts.items())),
             'overdue': sum(1 for r in state['requests'].values() if waiting_for_reply(r) and r['due_at'] and r['due_at'] < clock.now()),
             'work_contact_sellers': 'written to' if state.get('business') else 'not written to (run "business on" to change it)',
@@ -421,7 +536,8 @@ def set_their_ref(state, ref, number):
 
 def record_sent(state, refs):
     if refs == ['all']:
-        avoid = roster.apps_avoided(state)
-        drafts = [r['ref'] for r in state['requests'].values() if r['state'] == 'draft' and r.get('via') != 'form' and state['brokers'][r['broker']].get('email') and not (avoid and not r.get('sent_at') and roster.is_app(r['broker']))]
-        return mark_sent(state, drafts) + records.clear_mail(state, lambda item: True)
+        visible = [item for item in records.unsent(state) if state['requests'][item['ref']].get('stage') != 'delete']
+        drafts = [item['ref'] for item in visible if item['label'] == 'request']
+        followups = {(item['ref'], item['label']) for item in visible if item['label'] != 'request'}
+        return mark_sent(state, drafts) + records.clear_mail(state, lambda m: (m['ref'], m['label']) in followups)
     return mark_sent(state, refs)

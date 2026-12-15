@@ -35,6 +35,14 @@ def write_send_page(state):
     cards, e, items = [], html.escape, records.unsent(state)
     follow_ups = [item['ref'] for item in items if item['label'] != 'request']
     for item in items:
+        stage = state['requests'][item['ref']].get('stage')
+        if stage == 'delete':
+            action = 'Deletion reminder' if item['label'] == 'reminder' else 'Approved deletion'
+            cards.append('<section>' + action + ' for ' + e(item['broker']) + ' (' + e(item['ref'])
+                         + '). Use the send command to recheck authorization. This page cannot send it.</section>')
+            continue
+        stage = stage or 'delete'
+        item = dict(item, broker=item['broker'] + ' (' + stage + ')')
         to, subject, body = item['to'], item['subject'], item['body']
         if state.get('simplelogin'):
             cards.append('<section><h2>' + e(item['broker']) + ' <small>' + e(item['ref']) + '</small></h2>'

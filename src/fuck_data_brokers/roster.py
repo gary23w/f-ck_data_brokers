@@ -30,6 +30,8 @@ def take(state, found):
     # A company the list now reaches only through its own page gets each first letter still waiting for it as a form sheet,
     # so no letter is left addressed to nobody.
     for request in state['requests'].values():
+        if request.get('stage'):
+            continue
         broker = found.get(request['broker'])
         if broker and not broker['email'] and addresses.form_url(broker) and request['state'] == 'draft' and request.get('via') != 'form':
             request.pop('draft', None)
@@ -100,6 +102,16 @@ def outdated(state):
     return any(not key.startswith('me-') for key in state['brokers']) and state.get('lists') != registry.shipped()
 
 
+def discard_draft(state, ref):
+    request = state['requests'].pop(ref)
+    if request.get('parent'):
+        parent = state['requests'][request['parent']]
+        parent.pop('reviewed', None)
+        for key in ('approval', 'approved_at', 'deletion', 'reason', 'reviewed_copy', 'approved_digest', 'automatic', 'auto_delete'):
+            parent.pop(key, None)
+        records.log(parent, 'Deletion draft discarded. New manual approval required.')
+
+
 def forget(state, gone):
     """A company found to be one already listed, or left out on purpose, after your copy of the list was made leaves
     your copy too, so it is not written to twice. A letter for it not yet sent is thrown away. One that already went out
@@ -108,8 +120,8 @@ def forget(state, gone):
     for key, same in sorted(gone.items()):
         if key not in state['brokers']:
             continue
-        for ref in [ref for ref, r in state['requests'].items() if r['broker'] == key and r['state'] == 'draft' and not r['sent_at']]:
-            del state['requests'][ref]
+        for ref in [ref for ref, r in state['requests'].items() if r['broker'] == key and r['state'] == 'draft' and not r['sent_at'] and not r.get('sending')]:
+            discard_draft(state, ref)
         if any(r['broker'] == key for r in state['requests'].values()):
             if same:
                 state['brokers'][key]['same_as'] = same
@@ -157,9 +169,9 @@ def unwanted_apps(state):
     if not apps_avoided(state):
         return 0
     gone = [ref for ref, r in state.get('requests', {}).items()
-            if is_app(r.get('broker')) and not r.get('sent_at') and r.get('state') in ('draft', 'form', 'form_blocked')]
+            if is_app(r.get('broker')) and not r.get('sent_at') and not r.get('sending') and r.get('state') in ('draft', 'form', 'form_blocked')]
     for ref in gone:
-        del state['requests'][ref]
+        discard_draft(state, ref)
     return len(gone)
 
 
@@ -232,9 +244,9 @@ def unwanted_business(state):
     after "business off", and after a list update marks a company already on their list as one. Returns how many."""
     if state.get('business'):
         return 0
-    gone = [ref for ref, r in state['requests'].items() if state['brokers'].get(r['broker'], {}).get('business') and r['state'] == 'draft' and not r['sent_at']]
+    gone = [ref for ref, r in state['requests'].items() if state['brokers'].get(r['broker'], {}).get('business') and r['state'] == 'draft' and not r['sent_at'] and not r.get('sending')]
     for ref in gone:
-        del state['requests'][ref]
+        discard_draft(state, ref)
     return len(gone)
 
 
@@ -255,7 +267,7 @@ def skip_brokers(state, text, undo=False):
     skipped = skipped - set(keys) if undo else skipped | set(keys)
     state['skip'] = sorted(skipped)
     if not undo:
-        for ref in [ref for ref, r in state['requests'].items() if r['broker'] in keys and r['state'] == 'draft' and not r['sent_at']]:
-            del state['requests'][ref]
+        for ref in [ref for ref, r in state['requests'].items() if r['broker'] in keys and r['state'] == 'draft' and not r['sent_at'] and not r.get('sending')]:
+            discard_draft(state, ref)
         records.clear_mail(state, lambda item: item['ref'] in state['requests'] and state['requests'][item['ref']]['broker'] in keys, sent=False)
     return {'brokers': sorted(state['brokers'][key]['name'] for key in keys), 'skipped_now': not undo}

@@ -13,13 +13,16 @@ from fuck_data_brokers import clock, commands, errors, inbound, person, tracker
 from .support import FdbCase
 
 
-def imap_heads(box, numbers, arrived=None, blank=b''):
+def imap_heads(box, numbers, arrived=None, blank=b'', fields=b'FROM SUBJECT MESSAGE-ID'):
     """What a mail server answers to a fetch of INTERNALDATE and a few header lines for a set of messages."""
     items = [b'9 (FLAGS (\\Seen))']  # servers may slip another message's flag change in first (issue #21)
+    wanted = fields.lower().split()
     for number in numbers.split(b','):
-        head = re.split(rb'\r?\n\r?\n', box[number] or blank, maxsplit=1)[0] + b'\r\n\r\n'
+        head = re.split(rb'\r?\n\r?\n', box[number] or blank, maxsplit=1)[0]
+        headers = re.split(rb'\r?\n(?![ \t])', head)
+        head = b'\r\n'.join(h for h in headers if h.partition(b':')[0].lower() in wanted) + b'\r\n\r\n'
         stamp = imaplib.Time2Internaldate((arrived or {}).get(number, clock.now())).encode()
-        items += [(number + b' (INTERNALDATE ' + stamp + b' BODY[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)] {' + str(len(head)).encode() + b'}', head), b')']
+        items += [(number + b' (INTERNALDATE ' + stamp + b' BODY[HEADER.FIELDS (' + fields + b')] {' + str(len(head)).encode() + b'}', head), b')']
     return 'OK', items
 
 
@@ -38,7 +41,7 @@ class InboxTests(FdbCase):
         message.set_content(body, subtype='html' if markup else 'plain')
         return bytes(message)
 
-    def imap_server(self, boxes, calls=None):
+    def imap_server(self, boxes, calls=None, sizes=True):
         """A stand-in for the IMAP mailbox: `boxes` maps `ref` -> {msg_num: raw_bytes_or_None}."""
         calls = [] if calls is None else calls
         flat = {number: raw for per_ref in boxes.values() for number, raw in per_ref.items()}
@@ -71,7 +74,14 @@ class InboxTests(FdbCase):
             def fetch(self, number, what):
                 calls.append(('fetch', what))
                 if what.startswith('(INTERNALDATE'):
-                    return imap_heads(heads, number)
+                    fields = re.search(r'HEADER.FIELDS \(([^)]+)\)', what)[1].encode()
+                    status, items = imap_heads(heads, number, fields=fields)
+                    if sizes and "RFC822.SIZE" in what:
+                        for index in range(1, len(items), 2):
+                            prefix, head = items[index]
+                            size = str(len(heads[prefix.split()[0]])).encode()
+                            items[index] = (prefix.replace(b"INTERNALDATE", b"RFC822.SIZE " + size + b" INTERNALDATE"), head)
+                    return status, items
                 raw = flat.get(number)
                 # Servers may slip another message's flag change in first, or send no body at all (issue #21).
                 return 'OK', [b'9 (FLAGS (\\Seen))', (b'x', raw), b')'] if raw else [number + b' (BODY[] NIL)']

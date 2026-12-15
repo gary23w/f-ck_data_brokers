@@ -107,18 +107,22 @@ class Gmail:
             raise errors.Oops('Gmail returned unreadable mail.') from None
 
     @mailapi.message_list
-    def messages(self, since):
+    def messages(self, since, staged=False):
         query = {'labelIds': 'INBOX', 'q': 'after:' + str(max(0, int(since))), 'maxResults': 100}
-        metadata = urlencode({'format': 'metadata', 'metadataHeaders': ['From', 'Subject', 'Message-ID']}, doseq=True)
+        names = ['From', 'Subject', 'Message-ID']
+        if staged:
+            names.extend(['References', 'In-Reply-To'])
+        metadata = urlencode({'format': 'metadata', 'metadataHeaders': names}, doseq=True)
         visited = set()
         while True:
             page = mailapi.request(self.host, self.base + '/messages?' + urlencode(query), self.headers)
             for item in page.get('messages', []):
                 path = self.base + '/messages/' + mailapi.message_id(item['id'])
                 head = mailapi.request(self.host, path + '?' + metadata, self.headers)
-                fields = {entry['name'].lower(): entry['value'] for entry in head['payload']['headers']}
+                headers = head['payload']['headers']
+                fields = {entry['name'].lower(): entry['value'] for entry in headers}
                 yield (fields.get('from'), fields.get('subject'), fields.get('message-id'), int(head['internalDate']) / 1000,
-                       lambda path=path: self.download(path))
+                       mailapi.thread_headers(headers), lambda path=path: self.download(path))
             token = page.get('nextPageToken')
             if not token:
                 break

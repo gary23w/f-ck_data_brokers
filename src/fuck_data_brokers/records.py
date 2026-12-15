@@ -2,25 +2,28 @@
 
 import secrets
 
-from . import clock, errors, laws, outbound, person
+from . import access, clock, errors, laws, outbound, person, workflow
 
 
 def unsent(state):
     """Every email waiting to go (first letters, then follow-ups), each to the address the broker list has now: a dead one is never used again."""
     avoid = bool(state.get('avoid_apps'))
     items = [{'ref': r['ref'], 'label': 'request', 'subject': r['subject'], 'body': r['body']}
-             for r in state['requests'].values()
-             if r['state'] == 'draft' and r.get('via') != 'form' and not (avoid and not r.get('sent_at') and r['broker'].startswith('app-'))]
+             for ref, r in state['requests'].items()
+             if workflow.valid(state['requests'], ref) and r['state'] == 'draft' and r.get('via') != 'form' and not (avoid and not r.get('sent_at') and r['broker'].startswith('app-'))]
     broker = lambda item: state['brokers'][state['requests'][item['ref']]['broker']]
-    return [dict(item, to=broker(item)['email'], broker=broker(item)['name']) for item in items + [m for m in state.get('mail', []) if m['ref'] in state['requests']] if broker(item).get('email')]
+    return [dict(item, to=broker(item)['email'], broker=broker(item)['name']) for item in items + [m for m in state.get('mail', []) if m['ref'] in state['requests'] and m['label'] != 'request'] if access.queued(state, item) and broker(item).get('email')]
 
 
 def mail_label(label):
     return label.replace('-', ' ').replace('_', ' ')
 
 
-def new_ref():
-    return 'req-' + secrets.token_hex(4)
+def new_ref(state=None):
+    ref = 'req-' + secrets.token_hex(4)
+    while state and ref in state['requests']:
+        ref = 'req-' + secrets.token_hex(4)
+    return ref
 
 
 def log(request, text):
@@ -28,12 +31,16 @@ def log(request, text):
 
 
 def form_waiting(request):
-    return request['state'] == 'form' or request['state'] == 'draft' and request.get('via') == 'form'
+    return workflow.FIELDS.isdisjoint(request) and (request['state'] == 'form' or request['state'] == 'draft' and request.get('via') == 'form')
 
 
 def queue(state, profile, broker, ref, label, subject, body):
-    """Put a follow-up email in the queue and write it as a draft file too."""
-    draft = outbound.write_draft(person.for_broker(profile, broker), broker['email'], subject, body, ref, label)
+    """Queue a follow-up. Sequential deletion reminders stay inside the managed sender."""
+    if not workflow.valid(state['requests'], ref) or not access.same_identity(state, state['requests'][ref]):
+        raise errors.Oops('Check the request record before writing a follow-up.')
+    draft = ''
+    if state['requests'][ref].get('stage') != 'delete':
+        draft = outbound.write_draft(person.for_broker(profile, broker), broker['email'], subject, body, ref, label)
     state.setdefault('mail', []).append({'ref': ref, 'label': label, 'subject': subject, 'body': body})
     return draft
 
@@ -45,7 +52,7 @@ def clear_mail(state, match, sent=True):
     done, kept = [], []
     for item in state.get('mail', []):
         request = state['requests'].get(item['ref'])
-        if not match(item):
+        if not match(item) or (not sent and request and request.get('sending')):
             kept.append(item)
             continue
         if request and request['state'] == 'form_followup' and item['label'].startswith('answer-form_'):
@@ -62,6 +69,7 @@ def clear_mail(state, match, sent=True):
             request.pop({'final_notice': 'notice_due', 'reminder': 'reminded'}.get(kind, ''), None)
         elif request and item['label'] == 'reminder':
             request['reminded'] = clock.now()
+            request.pop('sending', None)
         elif request and item['label'] == 'final-notice':
             request['notice_due'] = clock.now() + laws.NOTICE_DAYS * clock.DAY
         if request:

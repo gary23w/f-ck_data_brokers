@@ -376,6 +376,8 @@ def form_check(state, ref, url=''):
     if not request:
         raise errors.Oops('No request with reference ' + str(ref) + '.')
     broker = state['brokers'][request['broker']]
+    if request.get('stage'):
+        raise errors.Oops('Access workflows are email only.')
     given = str(url or '').strip()  # a Google Form the person gives is read for them; reading it does not make it the broker's
     url = given or request_form(state, request)
     if not url:

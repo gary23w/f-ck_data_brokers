@@ -3,7 +3,7 @@
 import json
 import re
 
-from . import addresses, clock, errors, formcheck, inbound, laws, outbound, person, records, registry, storage, templates, tracker
+from . import access, addresses, clock, errors, formcheck, inbound, laws, outbound, person, records, registry, storage, templates, tracker
 
 
 # A listing can disappear while the broker still keeps the data (issue 157).
@@ -419,7 +419,16 @@ def read_reply(state, ref, text):
     request = state['requests'].get(ref)
     if not request:
         raise errors.Oops('No request with reference ' + ref + '.')
+    original_text = str(text)
     text = str(text)[:READ_LIMIT]  # the reference was looked for in all of it; the rules read the first pages
+    if request.get('stage'):
+        references = access.references(original_text)
+        senders = re.findall(r'(?im)^from:[ \t]*(.+)$', original_text)
+        if (references and references != {ref}) or (not given and not references) or any(
+                addresses.sender(sender) != request['recipient'].lower() for sender in senders):
+            access.pause(request, 'conflicting references')
+            raise errors.Oops('Check the request stage and reference.')
+        return access.receive(state, request, original_text)
     # Issue 113: a reference given by hand, for a reply that names only another broker's requests, is a mix-up of files
     # that would close the wrong request. One of the same broker's other requests is its own business.
     company = lambda key: (state['brokers'].get(state['requests'][key]['broker']) or {}).get('name', state['requests'][key]['broker'])

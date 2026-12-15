@@ -62,10 +62,13 @@ class Graph:
                         data, expect=(202,), raw=True)
 
     @mailapi.message_list
-    def messages(self, since):
+    def messages(self, since, staged=False):
         date = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(max(0, since)))
-        path = self.inbox + '?' + urlencode({'$select': 'id,subject,from,internetMessageId,receivedDateTime',
-                                             '$filter': 'receivedDateTime ge ' + date, '$top': 100}, quote_via=quote)
+        fields = 'id,subject,from,internetMessageId,receivedDateTime'
+        if staged:
+            fields += ',internetMessageHeaders'
+        path = self.inbox + '?' + urlencode({'$select': fields,
+                                             '$filter': 'receivedDateTime ge ' + date, '$top': 10 if staged else 100}, quote_via=quote)
         visited = set()
         while path:
             if path in visited:
@@ -82,7 +85,8 @@ class Graph:
                     raise ValueError()
                 arrived = date.timestamp()
                 url = '/v1.0/me/messages/' + mailapi.message_id(item['id']) + '/$value'
-                yield (sender, item.get('subject'), item.get('internetMessageId'), arrived,
+                thread = mailapi.thread_headers(item['internetMessageHeaders']) if staged else []
+                yield (sender, item.get('subject'), item.get('internetMessageId'), arrived, thread,
                        lambda url=url: mailapi.request(self.host, url, self.headers, raw=True, limit=16 * 1024 * 1024))
             link = page.get('@odata.nextLink')
             if not link:

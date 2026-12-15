@@ -71,7 +71,7 @@ You get a menu. Go down the list:
 
 1. **Set up or edit your details.** Enter your name and email and choose the jurisdiction for your request. You can also provide [other emails brokers may know](#can-i-use-hide-my-email-for-broker-replies), a city, town or village, a county or other region, and a country or territory.
 2. **Get the list of data brokers.**
-3. **Write the deletion letters.** It writes 20 at a time.
+3. **Prepare privacy letters.** Deletion is the default. You can also [ask for a copy first](#ask-for-a-copy-first). It writes 20 at a time.
 4. **Send them.** See below.
 5. Come back when a broker answers, and pick **A broker answered. What now?** Paste the reply. It tells you what they are up to and writes your answer.
 6. Now and then, pick **Chase the quiet ones**. They will be quiet. They are counting on you giving up.
@@ -89,6 +89,75 @@ pip install fuck-data-brokers
 ```
 
 Then type `fuck-data-brokers` wherever this page says `python fuck_data_brokers.py`. Update with `pip install -U fuck-data-brokers`.
+
+## Ask for a copy first
+
+Setup keeps your current request mode. Use `preferences` or **Request mode** in the menu to change the default for new letters. Choose one of three modes.
+
+- `delete` keeps the original deletion and opt-out workflow. Existing installations start here.
+- `access` asks whether the company processes your data and requests an electronic copy and processing details. It never schedules a deletion for that request.
+- `access-then-delete` starts with access. A separate deletion letter needs your approval after you check the reply.
+
+Start small. A company that never had your details will receive what you send. Check the recipient, identifiers and waiting mail before sending. Your usual reply-only mailbox, previous addresses, alias and provider settings still apply.
+
+```
+fuck-data-brokers preferences --mode access-then-delete
+fuck-data-brokers letters --limit 1 --match Example
+fuck-data-brokers list
+```
+
+Use `send` for the first letter, or send the access draft yourself and immediately run `sent REF` with its reference. Run `inbox` or paste a reply with `reply REF`. If you already use scheduled mail, the same command can handle both stages. **It also prepares new letters and can send older mail of other types.**
+
+```
+fuck-data-brokers auto --inbox --send
+```
+
+`letters --mode access` overrides the saved mode for one batch. `auto` and MCP use the saved mode. Changing modes leaves existing queues in place. Ordinary deletion records keep their behavior without migration. Brokers with prior requests are skipped for access. Access workflows never restart on the ordinary six-month cycle.
+
+### Review and approve selected requests
+
+Use the original access references from `review` in place of REF1 and REF2. One reference works too.
+
+```
+fuck-data-brokers review
+fuck-data-brokers review REF1 REF2
+fuck-data-brokers review --confirm REF1 REF2
+fuck-data-brokers approve-deletion REF1 REF2
+fuck-data-brokers auto --inbox --send
+```
+
+1. Inspect the dates, classifications and local paths. **Read the retained files separately.** Verify the sender, request, contents and completeness, including any earlier replies. The tool cannot verify these for you. Rewritten subjects, sender addresses or thread headers may require manual handling.
+2. With `--confirm`, type `REVIEWED` separately for each complete disclosure you checked. Press Enter to skip anything uncertain. Review alone never authorizes deletion. The tool blocks replies classified as partial, verification, refusal, acknowledgement, extension, bounce, link, no data or premature deletion. Classification can be wrong. Check the original and use `reply REF` to record a complete copy when needed.
+3. Name only the reviewed access requests you want to delete. Each eligible reference gets a separate deletion request. Duplicates are skipped. A rejected selection returns a nonzero exit code and leaves successful approvals in place. The menu offers the same steps under **Review replies and approve selected deletions**, with a final `DELETE` confirmation.
+4. Approval applies to the latest reviewed copy. A new distinct access reply requires fresh review and approval. A missing or changed copy blocks delivery. To revoke a queued deletion before sending, use `skip DELETION_REF` with the **deletion** reference from `list`. This also skips that broker. Undoing the skip does not recreate the draft.
+
+**Sequential deletion letters and reminders require configured sending through this tool.** Use `send`, scheduled sending or an eligible MCP send. The send page has no compose links or copy buttons for these items. No email draft file is written for them and `sent all` excludes them. Ordinary deletion and first-stage access drafts remain exportable. Discard old exported drafts, pages and tabs from earlier versions. Copies already handed to an external application cannot be revoked.
+
+Changing your profile or broker alias holds mail tied to the old details, including reminders. Restore the original profile and alias to resume it. Setup rewrites ordinary unsent first letters. For older deletion records, the tool uses the saved profile and checks available letter details for inconsistencies. Check old drafts and Sent before switching identities.
+
+A failed or incomplete inbox scan pauses sequential deletions and their reminders across restarts. Complete a successful scan to release this hold. An unreadable or oversized message from the exact recipient can also block individual requests, even if the subject changed. This separate hold survives a successful scan. Check the original, resolve any conflicts, record a complete copy with `reply REF`, then review and approve again. For a queued deletion reminder, this renews the reminder only. Check rewritten subjects and replies outside scanned folders yourself. Check all relevant folders. `send` alone does not read new mail. If delivery is uncertain, check with your provider. Use `sent REF` if delivered or `retry-unsent REF` **only** after confirming non-delivery. Use `status` and `list` to track each stage. An opt-out alone leaves deletion unconfirmed. Deletion reports come from brokers and cannot be independently verified here.
+
+When `list` shows a queued deletion reminder, check the latest mail before running `send`. Use `skip DELETION_REF:reminder` to set it aside. A later chase can prepare it again. Skipping or excluding a broker leaves uncertain deliveries on hold until you reconcile them.
+
+There is no automatic approval. Stored experimental preferences are ignored. Pending automatic approvals and older approvals without an individual review stay blocked until you review and explicitly approve them. A matching thread, email authentication header, attachment, download link or claim of completeness cannot establish fulfillment. Future automation would need trustworthy evidence of origin and scope.
+
+### Copies, coverage and dates
+
+Access replies are stored as **unencrypted** raw mail or pasted text under `disclosures` beside `state.json`, with SHA-256 filenames and a 10 MiB limit per saved message. IMAP requests bounded bodies for staged replies. Cloud providers have separate download limits. Oversized messages need manual handling. Move a repeatedly skipped oversized message out of scanned folders after checking it and record a complete copy within the limit. There is no total storage quota or automatic cleanup.
+
+A retained copy proves neither authenticity nor complete disclosure. For ordinary inbox review, IMAP must supply a positive message size matching the downloaded bytes, with no detected MIME defects. A parseable message alone is insufficient. Gmail and Graph downloads here have no independent exact message length. Their access replies, older copies without retrieval evidence and uncertain IMAP copies require manual handling.
+
+A potential disclosure is a prompt for human inspection. The automatic hint looks for a disclosure declaration and a labelled value matching a lookup email. Generic claims, keywords or attachments alone do not qualify. Only you can identify a complete disclosure and resolve contradictions. Older classifications need fresh identification.
+
+For an unclassified or unverified reply, check the original sender, reference and all contents yourself. If you have the complete disclosure as text, run `reply REF`, enter `Disclosure for REF` with the actual reference on the first line, then paste the complete text. Finish with a dot on its own line. Keep conflicting references intact and resolve discrepancies with the broker before proceeding. Review and approve separately. Leave deletion blocked if the text cannot capture the full disclosure.
+
+Run `inbox` again to recover a missing file or retry a failed save. Recovery checks the same bytes against the recorded digest and requires fresh review and approval for a recovered current copy. Changed files are never overwritten. If the original is unavailable, obtain a fresh copy. Restoring an old state file can lose holds, replies or sent records and cause duplicate delivery. Check Sent and reconcile before resuming automation. The tool rejects inconsistent workflow links. It cannot protect against someone with unrestricted local write access.
+
+Use a private local folder outside any checkout, with file locks and hard links. POSIX permissions are 0700 for the directory and 0600 for files. Protect your account, device and backups. Copies may include attachments and private links. Read as untrusted text. The tool never opens those links, runs files or extracts archives. Remove copies yourself when finished.
+
+The existing geographic filters still apply. The EEA setting uses conditional [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj) wording under Articles 3, 12, 15, 17, 19 and 21. Article 15(3) says “The controller shall provide a copy of the personal data undergoing processing.” Applicability depends on the processing. Exceptions can limit access and erasure. Each stage estimates one calendar month from recorded submission in UTC. Actual receipt, local holidays, identity checks and [permitted extensions](https://www.edpb.europa.eu/system/files/documents/2025-09/right-of-access-guidelines-summary_en.pdf) can change the date. Elsewhere both stages use voluntary privacy-policy wording and a 45-day check-in. These dates guide reminders and do not establish statutory deadlines. Only silent stages get a single reminder. Review other replies yourself.
+
+Access is email-only. The form directory does not establish access support. Form-only brokers are skipped, and access does not use deletion forms, account closure (`--everything`) or automatic replies to verification demands. MCP can prepare letters, read mail and use the normal sending controls. Change preferences and approve manually in the local CLI or menu. Keep disclosures out of assistant chats.
 
 ## Sending the letters, for free
 
@@ -392,7 +461,7 @@ For **UnMask**, [a user reported](https://github.com/gary23w/f-ck_data_brokers/i
 
 ## Where your data lives
 
-In one file, `state.json`, in a folder called `.fuck_data_brokers` in your home directory. Letters waiting to be sent are in `outbox` beside it. Nothing is uploaded anywhere. Delete the folder and it is gone.
+Your records are in `state.json`, in a folder called `.fuck_data_brokers` in your home directory. Drafts are in `outbox` and access replies in `disclosures` beside it. Nothing is uploaded anywhere. Delete the folder and it is gone.
 
 Set **`FDB_HOME`** before running the tool to choose a different folder for your records, drafts and pages. For example, on Linux or macOS, run
 

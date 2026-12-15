@@ -88,9 +88,11 @@ class SimpleLoginTests(FdbCase):
             api.assert_called_once_with('aliases/13')
         with self.assertRaises(errors.Oops):
             simplelogin.configure(self.state, '../1')
+        queued = records.unsent(self.state)[0]
         self.state['profile']['email'] = 'other@example.com'
+        self.assertFalse(records.unsent(self.state))
         with self.assertRaises(errors.Oops):
-            simplelogin.route(self.state, records.unsent(self.state)[0])
+            simplelogin.route(self.state, queued)
 
     def test_api_does_not_follow_redirects_or_echo_credentials(self):
         with mock.patch('http.client.HTTPSConnection') as connect:
