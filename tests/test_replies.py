@@ -56,6 +56,8 @@ class ReplyTests(FdbCase):
                      'We are checking whether your record has been opted out.', 'Your data has been blocked from future sharing?',
                      'Your data has been blocked from future sharing only if you have completed verification.',
                      'We cannot confirm your record has been opted out.', 'Opt-out success rate is low.',
+                     'You have been opted out of the sale of your information only if you have verified.',
+                     'You have been opted out of the sale of your personal information?',
                      'Opt-out success! Click the link to confirm.', 'Your opt-out is pending.',
                      'We will send you a message once your data has been suppressed.', 'Your opt-out was not successful.'):
             self.assertNotIn(replies.classify(text), ('suppressed', 'done'), text)
@@ -490,10 +492,13 @@ class ReplyTests(FdbCase):
         # Issue 136: the letter asks for both, so a reply that confirms only the "do not sell" part closes nothing, and a
         # list of the request types they processed closes it only when the deletion is among them.
         for text, kind in {
-            'Your Do Not Sell request has been processed.': 'unclear',
-            'These are the request types we have processed: 1. Do not sell my personal information': 'unclear',
-            'These are the request types we processed: 1. Do not sell my personal information': 'unclear',
-            'You have been opted out of the sale of your personal information.': 'unclear',
+            'Your Do Not Sell request has been processed.': 'suppressed',
+            'We have processed your Do Not Sell request.': 'suppressed',
+            'These are the request types we have processed: 1. Do not sell my personal information': 'suppressed',
+            'These are the request types we processed: 1. Do not sell my personal information': 'suppressed',
+            'You have been opted out of the sale of your personal information.': 'suppressed',
+            'Your Do Not Sell request has not been processed yet.': 'received',
+            'This does not constitute confirmation that your Do Not Sell request has been processed.': 'received',
             'Your Do Not Sell request has been processed. We will delete your data within 45 days.': 'received',
             'These are the request types we processed: 1. Delete my personal information': 'done',
             'These are the request types we have processed: 1. Do not sell my personal information 2. Delete my personal information': 'done',
@@ -848,6 +853,10 @@ class ReplyTests(FdbCase):
         self.assertIsNone(result['answer'])
         self.assertIn('never clicks links', result['meaning'])
         self.assertEqual(self.state['requests'][request['ref']]['state'], 'sent', 'the request stays open')
+        expired = replies.read_reply(self.state, request['ref'], 'Your verification link has expired.')
+        self.assertIn('formproblem ' + request['ref'] + ' broken', expired['meaning'])
+        self.assertNotIn('click it yourself', expired['meaning'])
+        self.assertFalse(records.unsent(self.state))
 
     def test_a_second_use_our_form_reply_after_the_form_went_in_changes_nothing(self):
         request = self.sent_request('california')

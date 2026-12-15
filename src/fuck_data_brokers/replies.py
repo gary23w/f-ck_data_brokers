@@ -11,7 +11,9 @@ SUPPRESSION = (r'\b(?:your (?:personal )?(?:data|information|listing|record|prof
                r'|(?:has|have) (?:now |since |already )?been (?:successfully )?(?:suppressed|opted[- ]out)'
                r'|(?:was|were|is now|are now) (?:suppressed|opted[- ]out)'
                r"|we(?: have|['’]ve)? (?:now |already )?(?:suppressed|opted you out)"
-               r'|opt[- ]?out request (?:has been|was) (?:processed|completed)'
+               r'|(?:opt[- ]?out|do[- ]not[- ](?:sell|share)) request (?:has been|was) (?:processed|completed)'
+               r'|we (?:have )?(?:processed|completed) your do[- ]not[- ](?:sell|share) request'
+               r'|request types? (?:that )?we (?:have )?(?:processed|completed|fulfilled): (?:1[.)] )?do not (?:sell|share) my personal information(?= *(?:[.!;]|$))'
                r'|successfully opted[- ]out|(?:^|(?<=[.!;] ))(?:your )?opt[- ]?out (?:is |was )?(?:successful|completed?|success)(?=[.!;]|$))\b')
 
 # What a broker's reply usually means. Checked in this order; the first match wins.
@@ -165,7 +167,7 @@ SET_ASIDE['suppressed'] = SET_ASIDE['done'] + r'|\bwhether\b[^.!?;]*'
 NOT_IF = {'done': DENIED + '|' + HEDGED, 'no_record': HEDGED,
           'suppressed': DENIED + '|' + HEDGED + r'|' + STILL_OPEN_WORDS
                         + r'|\b(?:unsuccessful|failed|not (?:yet )?(?:been )?(?:blocked|opted out|successful))\b'
-                        + r'|' + SUPPRESSION + r' *(?:\?|(?:only )?(?:if|once|when|after|unless)\b)'}
+                        + r'|' + SUPPRESSION + r'(?: of [^.!?;]{0,120}?)? *(?:\?|(?:only )?(?:if|once|when|after|unless)\b)'}
 # "Please reply within 15 days. If you do not, we will be unable to complete the request" warns of a refusal that has not
 # happened. NOT_YET stops at the comma, so the warning after it is set aside too, to the end of its sentence.
 # Only a missing answer from you or to them: "if you do not reside in California, we cannot" is a refusal and stays.
@@ -186,10 +188,10 @@ def set_aside(kind, flat):
     still-open word is; before that word the pattern always matches where it stands, and after it only a "once ..."
     clause can. A warning about a missing answer (IF_NO_ANSWER) is taken out first; it starts at a fixed phrase and
     stops within its sentence, so it adds no square time."""
-    if kind in ('done', 'suppressed'):  # a sale opt-out alone leaves the deletion open (issue 136)
+    if kind == 'done':  # a sale opt-out alone leaves the deletion open (issue 136)
         flat = ''.join(piece for piece in re.split('(' + LIST_SENTENCE + ')', flat)
                        if not (re.search(SALE_ONLY, piece) and not re.search(DELETION_WORDS, piece)))
-        if kind == 'done' and re.search(SUPPRESSION, flat) and not re.search(r'\b(?:deleted|removed|erased)\b', flat):
+        if re.search(SUPPRESSION, flat) and not re.search(r'\b(?:deleted|removed|erased)\b', flat):
             return ''  # "request completed" alongside a suppression is still only a suppression
     if kind != 'refused':
         return re.sub(SET_ASIDE[kind], ' ', flat)
@@ -444,6 +446,8 @@ def read_reply(state, ref, text):
     if kind == 'bounced':
         request['bounced_to'] = broker.get('email')
     if kind == 'click_link' and not settled:
+        if re.search(r'\b(?:verification|confirmation) link (?:has expired|is (?:invalid|expired)|no longer works)\b', theirs, re.I):
+            result['meaning'] = 'The broker says the link no longer works.' + noted
         result['meaning'] += ' If the link fails, run "formproblem ' + ref + ' broken".'
     number = their_ref(text, theirs)
     if number and number != request.get('their_ref'):  # the first one stays theirs; a later one is kept in the log
