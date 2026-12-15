@@ -182,6 +182,19 @@ class InboxTests(FdbCase):
         self.assertIn('No new replies.', out.getvalue())
         self.assertIn(inbound.MISSING_FOLDERS + 'Brokres', out.getvalue())
 
+    def test_a_privacy_platform_counts_only_when_it_quotes_the_reference(self):
+        request = self.sent_request('california')
+        ref = request['ref']
+        box = {b'1': self.raw_mail('Privacy Team at broker.example <noreply@platform.example>', 'Confirmation: Your request has been completed',
+                                   'Request ' + ref + ': your request has been completed and your data deleted.', '<p-1@example.com>'),
+               b'2': self.raw_mail('noreply@platform.example', 'Confirmation: Your request has been completed', 'Your data has been deleted.', '<p-2@example.com>')}
+        Mailbox, calls = self.imap_server({ref: box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        with mock.patch.object(inbound, 'PLATFORMS', ('platform.example',)):
+            found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+        self.assertEqual([item['kind'] for item in found], ['done'], 'the notice without the reference is not about this request')
+        self.assertEqual(request['state'], 'done')
+
     def test_replies_are_read_from_the_persons_own_mailbox_without_changing_it(self):
         request = self.sent_request('california')
         ref, broker = request['ref'], self.state['brokers'][request['broker']]
