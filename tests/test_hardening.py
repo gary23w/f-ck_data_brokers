@@ -286,7 +286,7 @@ class HardeningTests(FdbCase):
         # The command line and the menu reach send_all too: a negative limit there sends no first letter.
         with mock.patch('fuck_data_brokers.outbound.smtp_send') as send:
             tracker.send_all(self.state, -1, password='app-password-for-test')
-        self.assertEqual([item['label'] for item in send.call_args[0][1]], [])
+        send.assert_not_called()  # no first letters, no follow-ups, no reason to log in
 
     def test_a_form_page_registered_as_http_opens_as_https(self):
         """The person types their name and address into the form: a registry's http:// would send it unencrypted."""

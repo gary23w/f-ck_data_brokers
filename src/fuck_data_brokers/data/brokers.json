@@ -5718,7 +5718,8 @@
    "email": "",
    "name": "Dateas",
    "only": [
-    "argentina"
+    "argentina",
+    "paraguay"
    ],
    "rights_url": "https://www.dateas.com/es/baja_datos",
    "source": "reported, with evidence",
@@ -6958,7 +6959,7 @@
    "website": "https://www.publicrecords.info"
   },
   "more-publicrecords-us": {
-   "email": "",
+   "email": "support@publicrecords.us",
    "name": "PublicRecords.us",
    "only": [
     "california",
@@ -6982,7 +6983,7 @@
     "utah",
     "virginia"
    ],
-   "rights_url": "https://www.publicrecords.us/",
+   "rights_url": "https://dashboard.mypublicrecords.us/opt-out",
    "source": "reported, with evidence",
    "website": "https://www.publicrecords.us"
   },

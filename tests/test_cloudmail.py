@@ -1,0 +1,178 @@
+"""Exercise mail APIs with simulated responses only."""
+
+import base64
+import concurrent.futures
+import contextlib
+import email
+import email.policy
+import hashlib
+import http.client
+import io
+import json
+import os
+import queue
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+from fuck_data_brokers import cli, cloudmail, errors, gmail, inbound, mailapi, mailsettings, mcp_server, prompts, records, storage, tracker, vault
+
+from .support import FdbCase
+
+
+class GmailTests(FdbCase):
+    def test_incomplete_metadata_stops_without_printing_provider_data(self):
+        for provider, responses in (
+            (gmail.Gmail, [{'messages': [{'id': 'one'}]}, {'payload': {'headers': []}, 'internalDate': 'private-value'}]),
+            (gmail.Gmail, [{'messages': [{'id': '..'}]}]),
+            (cloudmail.Graph, [{'value': [{'id': 'one', 'receivedDateTime': 'private-value'}]}]),
+            (cloudmail.Graph, [{'value': [{'id': 'one', 'receivedDateTime': '2026-12-14T12:30:00Z', 'from': 'private-value'}]}]),
+        ):
+            with mock.patch.object(mailapi, 'request', side_effect=[{}] + responses), self.assertRaises(errors.Oops) as caught:
+                list(provider('token').messages(0))
+            self.assertNotIn('private-value', str(caught.exception))
+
+    def test_callback_only_accepts_the_original_state_and_binds_the_code_to_the_verifier(self):
+        links = queue.Queue()
+        with mock.patch('builtins.print', side_effect=links.put), concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(gmail.authorization, 'client', True)
+            url = urlsplit(links.get(timeout=5).splitlines()[-1])
+            args = parse_qs(url.query)
+            redirect = urlsplit(args['redirect_uri'][0])
+            for state, status in [('wrong', 400), (args['state'][0], 200)]:
+                connection = http.client.HTTPConnection('127.0.0.1', redirect.port, timeout=5)
+                connection.request('GET', '/?code=sample&state=' + state)
+                result = connection.getresponse()
+                result.read()
+                self.assertEqual(result.status, status)
+                connection.close()
+            answer = pending.result(timeout=5)
+        self.assertEqual(answer['code'], 'sample')
+        self.assertEqual(args['code_challenge'], [gmail.encoded(hashlib.sha256(answer['code_verifier'].encode()).digest())])
+        self.assertEqual(args['access_type'], ['offline'])
+        self.assertNotIn('modify', args['scope'][0])
+
+    def test_gmail_uses_the_api_for_sending_and_only_reads_matched_mail(self):
+        self.person()
+        mailsettings.save({'transport': 'gmail', 'client_id': 'desktop', 'email': 'avery@example.com'})
+        letter = tracker.prepare(self.state, 1)[0]
+        profile = {'emailAddress': 'avery@example.com'}
+        with mock.patch.dict(os.environ, {'FDB_GMAIL_ACCESS_TOKEN': 'fake'}), mock.patch.object(mailapi, 'request', side_effect=[profile, {'id': 'sent'}]) as api:
+            self.assertEqual(tracker.send_all(self.state), [letter['ref']])
+            route = api.call_args.args
+            self.assertTrue(route[1].endswith('/messages/send'))
+            self.assertIn(letter['ref'].encode(), base64.urlsafe_b64decode(json.loads(route[3])['raw'] + '==='))
+        sender = self.state['brokers'][letter['broker']]['email']
+        raw = ('From: %s\r\nSubject: Re: %s\r\nMessage-ID: <reply>\r\n\r\nWe have deleted your record.' % (sender, letter['ref'])).encode()
+
+        def head(address, subject):
+            return {'internalDate': '1780000000000', 'payload': {'headers': [
+                {'name': 'From', 'value': address}, {'name': 'Subject', 'value': subject}, {'name': 'Message-ID', 'value': '<reply>'}]}}
+
+        results = [profile, {'messages': [{'id': 'one'}], 'nextPageToken': 'abc'}, head('other@example.org', 'unrelated'),
+                   {'messages': [{'id': 'two'}]}, head(sender, letter['ref']), {'raw': gmail.encoded(raw)}]
+        with mock.patch.dict(os.environ, {'FDB_GMAIL_ACCESS_TOKEN': 'fake'}), mock.patch.object(mailapi, 'request', side_effect=results) as api:
+            self.assertEqual([r['kind'] for r in inbound.inbox(self.state)], ['done'])
+        self.assertIn('pageToken=abc', api.call_args_list[3].args[1])
+        self.assertEqual([call.args[1] for call in api.call_args_list if 'format=raw' in call.args[1]], ['/gmail/v1/users/me/messages/two?format=raw'])
+        self.assertTrue(all(len(call.args) == 3 for call in api.call_args_list))
+
+    def test_client_secret_and_refresh_are_only_sent_to_google(self):
+        with mock.patch.dict(os.environ, {'FDB_GMAIL_CLIENT_SECRET': 'fake'}), mock.patch.object(mailapi, 'request', return_value={}) as api:
+            gmail.google({'client_id': 'test'}, 'refresh')
+        host, path, _, body = api.call_args.args
+        self.assertEqual((host, path), ('oauth2.googleapis.com', '/token'))
+        self.assertIn(b'grant_type=refresh_token', body)
+        self.assertIn(b'client_secret=fake', body)
+
+
+class GraphTests(FdbCase):
+    def setUp(self):
+        super().setUp()
+        self.person()
+        self.settings = {'transport': 'graph', 'tenant': 'common', 'client_id': 'fake-app', 'email': 'avery@example.com'}
+        mailsettings.save(self.settings)
+        env = mock.patch.dict(os.environ, {'FDB_GRAPH_ACCESS_TOKEN': 'test-token'})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_device_flow_handles_pending_and_slow_down_and_does_not_save_tokens(self):
+        storage.save(self.state)
+        pending = mailapi.Rejected('login', 400, b'{"error":"authorization_pending"}')
+        slow = mailapi.Rejected('login', 400, b'{"error":"slow_down"}')
+        grant = {'device_code': 'device-value', 'user_code': 'FAKE-CODE', 'interval': 2, 'expires_in': 60}
+        results = [grant, pending, slow, {'access_token': 'temp-value', 'refresh_token': 'renew-value'}, {'mail': 'avery@example.com'}]
+        with mock.patch.object(mailapi, 'request', side_effect=results) as api, mock.patch.object(cloudmail.time, 'sleep') as wait, \
+                mock.patch.object(prompts, 'ask', side_effect=['fake-app', 'common']), mock.patch.object(vault, 'access') as keychain, \
+                contextlib.redirect_stdout(io.StringIO()) as shown:
+            self.assertEqual(cli.main(['setup', '--mail', 'graph', '--remember']), 0)
+        self.assertIn('FAKE-CODE', shown.getvalue())
+        self.assertEqual(wait.call_args_list, [mock.call(2), mock.call(2), mock.call(7)])
+        self.assertIn(b'offline_access', api.call_args_list[0].args[3])
+        self.assertIn(b'device_code=device-value', api.call_args_list[1].args[3])
+        settings = mailsettings.load()
+        keychain.assert_called_once_with(settings, 'save', 'renew-value')
+        for value in ('temp-value', 'device-value', 'renew-value'):
+            self.assertNotIn(value, shown.getvalue() + json.dumps(storage.load()) + Path(self.folder.name, 'mail.json').read_text())
+
+    def test_mailbox_check_precedes_send_and_refresh_rotation(self):
+        tracker.prepare(self.state, 1)
+        with mock.patch.object(mailapi, 'request', return_value={'mail': 'other@example.com'}) as api, self.assertRaises(errors.Oops):
+            tracker.send_all(self.state)
+        self.assertEqual(api.call_count, 1)
+        self.assertEqual(len(records.unsent(self.state)), 1)
+        settings = dict(self.settings, remember=True)
+        with mock.patch.dict(os.environ, {'FDB_GRAPH_ACCESS_TOKEN': ''}), mock.patch.object(vault, 'access', return_value='old') as keychain, \
+                mock.patch.object(mailapi, 'request', side_effect=[{'refresh_token': 'new', 'access_token': 'short'}, {'mail': 'avery@example.com'}]):
+            cloudmail.connect(settings)
+        keychain.assert_called_with(settings, 'save', 'new')
+
+    def test_each_accepted_message_is_saved_and_a_refusal_never_kills_the_address(self):
+        letters = tracker.prepare(self.state, 2)
+        responses = [{'mail': 'avery@example.com'}, b'', mailapi.Rejected('graph', 429, b'')]
+        with mock.patch.object(mailapi, 'request', side_effect=responses) as api, mock.patch('time.sleep'), \
+                mock.patch('smtplib.SMTP', side_effect=AssertionError), self.assertRaises(errors.Oops):
+            tracker.send_all(self.state)
+        sent = api.call_args_list[1]
+        self.assertEqual(sent.args[1], '/v1.0/me/sendMail')
+        self.assertEqual(sent.kwargs['expect'], (202,))
+        message = email.message_from_bytes(base64.b64decode(sent.args[3]), policy=email.policy.default)
+        self.assertIn(letters[0]['ref'], message['Subject'])
+        self.assertEqual(message['To'], self.state['brokers'][letters[0]['broker']]['email'])
+        self.assertEqual(storage.load()['requests'][letters[0]['ref']]['sent_ids'], [message['Message-ID']])
+        self.assertEqual([item['ref'] for item in records.unsent(self.state)], [letters[1]['ref']])
+
+    def test_inbox_paginates_and_fetches_only_candidates_with_sender_checks(self):
+        letter = self.sent_request()
+        ref = letter['ref']
+        sender = self.state['brokers'][letter['broker']]['email']
+
+        def meta(number, who, subject):
+            return {'from': {'emailAddress': {'address': who}}, 'subject': subject, 'id': str(number), 'internetMessageId': '<m%d>' % number,
+                    'receivedDateTime': '2026-12-14T03:21:00.158Z'}
+
+        def raw(number, who):
+            return ('From: %s\r\nMessage-ID: <m%d>\r\nSubject: Re: %s\r\n\r\nYour data has been deleted.' % (who, number, ref)).encode()
+
+        stranger = 'stranger@example.org'
+        link = 'https://graph.microsoft.com' + cloudmail.Graph.inbox + '?$skip=2'
+        first = {'value': [meta(1, stranger, 'Other mail'), meta(2, stranger, ref)], '@odata.nextLink': link}
+        second = {'value': [meta(3, sender, ref)]}
+        with mock.patch.object(mailapi, 'request', side_effect=[{'mail': 'avery@example.com'}, first, raw(2, stranger), second, raw(3, sender)]) as api:
+            results = inbound.inbox(self.state)
+        self.assertEqual([r['kind'] for r in results], ['stranger', 'done'])
+        self.assertEqual(letter['state'], 'done')
+        self.assertEqual([call.args[1] for call in api.call_args_list if '$value' in call.args[1]], ['/v1.0/me/messages/2/$value', '/v1.0/me/messages/3/$value'])
+        with mock.patch.object(mailapi, 'request', side_effect=[{'mail': 'avery@example.com'}, first, second]):
+            self.assertEqual(inbound.inbox(self.state), [])
+
+    def test_pagination_cannot_redirect_the_bearer_token_and_mcp_cannot_initiate_sign_in(self):
+        self.sent_request()
+        storage.save(self.state)
+        page = {'value': [], '@odata.nextLink': 'https://other.example.com/v1.0/me/messages'}
+        with mock.patch.object(mailapi, 'request', side_effect=[{'mail': 'avery@example.com'}, page]) as api:
+            with self.assertRaises(errors.Oops):
+                inbound.inbox(self.state)
+            with self.assertRaises(errors.Oops):
+                mcp_server.call_tool('fdb_check_inbox', {})
+        self.assertEqual(api.call_count, 2)

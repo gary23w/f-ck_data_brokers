@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from . import VERSION, errors, formcheck, inbound, laws, pages, person, records, registry, replies, roster, storage, tracker
+from . import VERSION, cloudmail, errors, formcheck, inbound, laws, mailsettings, pages, person, records, registry, replies, roster, storage, tracker
 
 
 TOOLS = [
@@ -24,6 +24,8 @@ TOOLS = [
      'The tool fetches the page itself, with no cookies and nothing about the person, and only from the broker\'s own website or a known privacy form service; you need not open it. It fills in and submits nothing. '
      'Tell the person what is required, what they can leave empty, and whether the form is worth their time.', {'ref': 'Request reference', 'url': 'Optional: another page of the same broker\'s form, if the one on record is wrong'}, ['ref']),
     ('fdb_form_demands_id', 'Call this when a broker\'s form will not go through without a photo of the person\'s identity document. Never upload one. The request carries on by email, or the tool says where to complain.', {'ref': 'Request reference'}, ['ref']),
+    ('fdb_form_problem', 'Only when the person asks, draft a follow-up about a failed form or verification link or decline extra personal details. A request without a working email thread goes on hold. Never follow a link or supply extra details. Ask before sending.',
+     {'ref': 'Request reference', 'reason': 'broken for a failed form or link, details to decline extra data, retry to resume a request on hold'}, ['ref', 'reason']),
     ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
     ('fdb_mark_sent', 'Record that the person sent these letters themselves. When several emails wait for one request, the error lists them: ask the person which one went and pass REF:LABEL.',
      {'refs': 'Comma-separated references (REF:LABEL for one of several emails waiting for a request), or "all"'}, ['refs']),
@@ -63,8 +65,13 @@ def call_tool(name, args):
 
 def run_tool(name, args):
     state = storage.load()
+    reads = name == 'fdb_routine' and str(args.get('read_inbox', '')).strip().lower() in ('yes', 'true', '1')
+    if (reads or name in ('fdb_send', 'fdb_check_inbox')) and mailsettings.load().get('transport') in cloudmail.PROVIDERS:
+        raise errors.Oops('Use the CLI for OAuth mail. No mailbox access was attempted.')
     if name not in ('fdb_import_brokers', 'fdb_routine'):  # these two bring the list up to date themselves, and say what came new
         roster.keep_current(state)
+    if reads and not os.environ.get('FDB_SMTP_PASS'):
+        raise errors.Oops('Mailbox access from an assistant needs FDB_SMTP_PASS. Saved credentials are for the CLI only.')
     simple = {
         'fdb_status': lambda: tracker.status(state), 'fdb_import_brokers': lambda: {**roster.load_brokers(state), 'credit': registry.REGISTRY_CREDIT},
         'fdb_add_broker': lambda: {'added': roster.add_broker(state, args.get('name', ''), args.get('email', ''), args.get('website', ''), by_assistant=True),
@@ -79,6 +86,12 @@ def run_tool(name, args):
     }
     if name in simple:
         out = simple[name]()
+    elif name == 'fdb_form_problem':
+        out = tracker.form_problem(state, args.get('ref'), str(args.get('reason', '')))
+        if out['answer']:
+            out['send_page'] = pages.write_send_page(state)
+        elif records.form_waiting(state['requests'][out['ref']]):
+            out['forms_page'] = pages.write_forms_page(state)
     elif name == 'fdb_apps':
         setting = {'yes': False, 'true': False, '1': False, 'on': False, 'no': True, 'false': True, '0': True, 'off': True}.get(str(args.get('on', '')).strip().lower())
         out = {**roster.app_policy(state, setting), 'platforms': roster.apps(state, args.get('text', ''))}
@@ -103,6 +116,10 @@ def run_tool(name, args):
         out = {'written': len(made), 'letters': [{'ref': r['ref'], 'to': state['brokers'][r['broker']]['email'], 'broker': state['brokers'][r['broker']]['name'], 'subject': r['subject'], 'draft': r['draft']} for r in made],
                'send_page': pages.write_send_page(state),
                'next': 'The person opens send_page in a browser and clicks one button per letter (free, no setup), then you call fdb_mark_sent. Or use fdb_send if an app password is set.'}
+        if state.get('simplelogin'):
+            out['next'] = 'Review the letters on send_page and use the CLI send command for SimpleLogin. Opening a draft directly bypasses the alias.'
+        elif mailsettings.load().get('transport') in cloudmail.PROVIDERS:
+            out['next'] = 'Review the letters on send_page and use the CLI send command to sign in to the configured mailbox.'
     elif name == 'fdb_forms':
         tracker.prepare_forms(state, how_many(args, 10), args.get('match', ''))
         profile = person.need_profile(state)

@@ -3,7 +3,7 @@
 import os
 import smtplib
 
-from . import addresses, clock, errors, formcheck, inbound, laws, outbound, pages, person, records, replies, roster, storage, templates
+from . import addresses, clock, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, records, replies, roster, simplelogin, storage, templates
 
 
 def prepare(state, limit=20, match='', forms=False, everything=False):
@@ -55,7 +55,7 @@ def write_letter(profile, broker, key, law, ref, forms, everything=False):
 def not_gone_out(request):
     """True for a request whose letter or form text no broker has seen yet, so it can still be written again:
     a first letter or form sheet not sent, or the form waiting after a first letter bounced."""
-    return not request['sent_at'] and request['state'] in ('draft', 'form')
+    return not request['sent_at'] and request['state'] in ('draft', 'form', 'form_blocked')
 
 
 def redraft(state):
@@ -63,7 +63,7 @@ def redraft(state):
     so no broker is sent an old name, address or law. One for a broker that holds no one from where you live now is dropped."""
     profile, law, done = person.need_profile(state), person.law_of(state), []
     for ref, request in list(state.get('requests', {}).items()):
-        broker, forms = state.get('brokers', {}).get(request['broker']), records.form_waiting(request)
+        broker, forms = state.get('brokers', {}).get(request['broker']), records.form_waiting(request) or request['state'] == 'form_blocked'
         if not broker or not not_gone_out(request):
             continue
         if roster.apps_avoided(state) and roster.is_app(request['broker']):
@@ -117,6 +117,7 @@ def mark_sent(state, refs):
         if not pick and request and request['state'] in ('draft', 'form'):
             reminder = bool(request.get('reminded'))
             words = ('Reminder form' if reminder else 'Form') + ' submitted' if records.form_waiting(request) else 'Sent'
+            request.pop('email_body', None)
             days = SILENCE_DAYS if reminder else first_wait(request['law'], clock.now())
             request.update(state='sent', sent_at=request['sent_at'] or clock.now(), due_at=clock.now() + days * clock.DAY, **({'reminded': clock.now()} if reminder else {}))
             records.log(request, words + '. They have until ' + clock.day(request['due_at']) + '.')
@@ -134,19 +135,28 @@ def held(state):
     return {item['ref']: item['broker'] for item in records.unsent(state) if state['brokers'][state['requests'][item['ref']]['broker']].get('unseen')}
 
 
-def send_all(state, limit=20, password=None):
+def send_queue(state, limit):
+    """Only mail the tool can send now. Follow-ups do not count against the first-letter limit."""
+    blocked = held(state)
+    items = [item for item in records.unsent(state) if item['ref'] not in blocked]
+    return [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]
+
+
+def send_all(state, limit=20, password=None, interactive=False):
     """Send what is waiting: follow-ups first, then first letters, up to the limit. Each one is recorded the moment
     the mail server accepts it and the record is saved, so stopping half way never sends anything twice.
     An address the server refuses is a bounce, as if they had written back, and never holds up the rest."""
     profile = person.need_profile(state)
-    items, done = [i for i in records.unsent(state) if i['ref'] not in held(state)], []
-    items = [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]  # a negative limit would slice from the end
+    items, done = send_queue(state, limit), []
     items = [dict(i, sender=person.for_broker(profile, state['brokers'][state['requests'][i['ref']]['broker']])['email']) for i in items]
 
     def accepted(item, bounced=False):
         request = state['requests'][item['ref']]
+        if bounced and item.get('relay'):
+            raise errors.Oops('The mail server rejected the SimpleLogin reverse alias. The broker address and queued letter are unchanged.')
         if bounced:  # as a bounce reply: their form if they have one, otherwise the address is dead
             records.clear_mail(state, lambda m: m['ref'] == item['ref'], sent=False)
+            request['bounced_to'] = item['to']
             request.update(state='form', via='form', body=templates.form_text(profile, request['law'], item['ref'])) if addresses.form_url(state['brokers'][request['broker']]) else request.update(state='bounced')
             records.log(request, 'Bounced: ' + item['to'] + ' does not exist.')
             done.append(item['ref'] + ' (bounced: ' + item['to'] + ' does not exist)')
@@ -161,8 +171,20 @@ def send_all(state, limit=20, password=None):
             done.extend(records.clear_mail(state, lambda m: m['ref'] == item['ref'] and m['label'] == item['label']))
         storage.save(state)
 
+    settings = mailsettings.load(profile)
     try:
-        outbound.smtp_send(profile, items, password, accepted)
+        if not items:
+            return done
+        if state.get('simplelogin'):
+            items = (simplelogin.route(state, item) for item in items)
+        if settings.get('transport') in cloudmail.PROVIDERS:
+            outbound.api_send(cloudmail.connect(settings, interactive), profile, items, accepted)
+        else:
+            outbound.smtp_send(profile, items, password, accepted)
+    except errors.Oops as problem:
+        if done:
+            raise errors.Oops(str(len(done)) + ' recorded before stopping. ' + str(problem)) from None
+        raise
     except (OSError, smtplib.SMTPException) as problem:
         if done:
             raise errors.Oops(str(len(done)) + ' sent and recorded, then it stopped: ' + outbound.explain(problem) + ' Run "send" again for the rest; nothing will be sent twice.')
@@ -170,6 +192,59 @@ def send_all(state, limit=20, password=None):
             raise errors.Oops(outbound.explain(problem)) from None
         raise
     return done
+
+
+def form_problem(state, ref, reason):
+    """Report a problem by choice. Reading a form or a verification email never triggers this."""
+    profile = person.need_profile(state)
+    ref = str(ref or '').strip()
+    request = state['requests'].get(ref)
+    if not request:
+        raise errors.Oops('No request with reference ' + ref + '.')
+    broker = state['brokers'][request['broker']]
+    # Use the saved reference for instructions, never a value pasted at the prompt.
+    ref = request['ref']
+    result = {'ref': ref, 'broker': broker['name'], 'kind': 'form_' + reason, 'answer': None}
+    if request['broker'] in state.get('skip', ()):
+        raise errors.Oops('You skipped this broker. Nothing was changed.')
+    if not request['sent_at'] and roster.apps_avoided(state) and roster.is_app(request['broker']):
+        raise errors.Oops('App platforms are currently excluded.')
+    if reason == 'retry':
+        if request['state'] != 'form_blocked':
+            raise errors.Oops('Only a request on hold can be resumed.')
+        request['state'] = request.pop('form_previous')
+        records.log(request, 'Form problem set aside. Resumed the request.')
+        result['meaning'] = 'The request is back on your forms page.' if records.form_waiting(request) else 'The request is open again.'
+        return result
+    if reason not in ('broken', 'details'):
+        raise errors.Oops('Choose broken, details or retry.')
+    if not (records.form_waiting(request) or (request['sent_at'] and request['state'] in ('sent', 'acknowledged', 'answered'))):
+        raise errors.Oops('Choose a pending form or an open request you already sent. See "list".')
+    if result['kind'] in request['answers']:
+        raise errors.Oops('You already reported this problem to the broker.')
+    if any(m['ref'] == ref and m['label'] != 'reminder' for m in state.get('mail', [])):
+        raise errors.Oops('This request already has mail waiting. Review it before writing another answer.')
+
+    # A registry can still list an address that bounced. Older records only have the log.
+    to = broker.get('email')
+    bounced = (request['bounced_to'] == to if 'bounced_to' in request else
+               any('  Reply: bounced.' in line or '  Bounced: ' in line for line in request.get('log', ())))
+    previous = request['state']
+    if not request['sent_at'] or not to or bounced:
+        request.update(state='form_blocked', form_previous=previous)
+        result['meaning'] = ('This request is on hold. There is no working email thread to follow up on. '
+                             'Check the broker’s privacy page for another route. Run "formproblem ' + ref + ' retry" to resume.')
+    else:
+        kind = result['kind']
+        subject, body = templates.answer_letter(profile, broker, request['law'], request, kind)
+        draft = records.queue(state, profile, broker, ref, 'answer-' + kind, subject, body)
+        request['answers'].append(kind)
+        request.update(state='form_followup', form_previous=previous)
+        result['answer'] = {'to': to, 'subject': subject, 'body': body, 'draft': draft, 'kind': kind}
+        result['meaning'] = 'A follow-up is ready for review. Nothing has been sent. Use "send" to send queued mail.'
+    records.clear_mail(state, lambda item: item['ref'] == ref and item['label'] == 'reminder', sent=False)
+    records.log(request, ('Form or verification link broken.' if reason == 'broken' else 'Declined extra personal details.'))
+    return result
 
 
 WALL_WHY = 'takes requests only through a form that demands an identity document'
@@ -182,7 +257,7 @@ def form_demands_id(state, ref):
     request = state['requests'].get(str(ref or '').strip())
     if not request:
         raise errors.Oops('No request with reference ' + str(ref) + '.')
-    if not (records.form_waiting(request) or request.get('via') == 'form'):
+    if not (records.form_waiting(request) or (request.get('via') == 'form' and request['state'] in ('sent', 'acknowledged', 'answered'))):
         raise errors.Oops('That request is not waiting on a form.')
     if roster.apps_avoided(state) and roster.is_app(request['broker']) and not request['sent_at']:
         raise errors.Oops('App platforms (app-*) are currently excluded. Run "apps on" first if you want to email this platform.')
@@ -210,12 +285,17 @@ def form_demands_id(state, ref):
 SILENCE_DAYS, AGAIN_DAYS = 14, 180
 
 
+def waiting_for_reply(request):
+    # A successful opt-out settles a removal form. A letter also asked for deletion.
+    return request['state'] in ('sent', 'acknowledged', 'answered') or (request['state'] == 'suppressed' and request.get('via') != 'form')
+
+
 def chase(state):
     """Reminders for brokers that went quiet, and where to complain about the ones that refused twice or never answered."""
     profile, out, skipped = person.need_profile(state), {'reminders': [], 'complaints': []}, set(state.get('skip', []))
     queued = {item['ref'] for item in state.get('mail', [])}
     for request in [r for r in state['requests'].values() if r['broker'] not in skipped]:  # a broker you skip is never written to
-        broker, waiting = state['brokers'][request['broker']], request['state'] in ('sent', 'acknowledged', 'answered')
+        broker, waiting = state['brokers'][request['broker']], waiting_for_reply(request)
         if waiting and request['due_at'] and request['due_at'] < clock.now() and not request.get('reminded'):
             subject, body = templates.reminder_letter(profile, broker, request['law'], request)
             if broker.get('email'):
@@ -231,7 +311,7 @@ def chase(state):
         if request['ref'] in queued:  # a reminder or notice still waiting to go has not been ignored: nobody has it yet (issue 113)
             continue
         regulator, how = laws.REGULATOR[request['law']]
-        why = ('refused twice and ignored the final notice' if 'final_notice' in request['answers'] and request.get('notice_due', 0) < clock.now() and request['state'] not in ('done', 'no_record') else
+        why = ('refused twice and ignored the final notice' if 'final_notice' in request['answers'] and request.get('notice_due', 0) < clock.now() and request['state'] not in ('done', 'no_record', 'suppressed') else
                ('never answered' if request['state'] == 'sent' else 'did not carry it out') + ', even after a reminder' if waiting and request.get('reminded') and request['reminded'] + SILENCE_DAYS * clock.DAY < clock.now() else WALL_WHY if request['state'] == 'id_wall' else '')
         if why and regulator:
             out['complaints'].append({'ref': request['ref'], 'broker': broker['name'], 'why': why, 'regulator': regulator, 'how': how,
@@ -265,7 +345,8 @@ def routine(state, limit=20, send=False, read=False):
     done['reminders_written'], done['complaints_ready'] = len(chased['reminders']), len(chased['complaints'])
     done['waiting_to_send'], done['send_page'], done['forms_page'] = len(records.unsent(state)), pages.write_send_page(state), pages.write_forms_page(state)
     if send:
-        if not os.environ.get('FDB_SMTP_PASS'):
+        settings = mailsettings.load(state['profile'])
+        if settings.get('transport') not in cloudmail.PROVIDERS and not os.environ.get('FDB_SMTP_PASS') and not settings.get('remember'):
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
             done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
@@ -274,19 +355,34 @@ def routine(state, limit=20, send=False, read=False):
 
 
 STATE_WORDS = {'id_wall': 'their only form demands ID', 'form': 'they want their form filled in', 'draft': 'letter written, not sent', 'sent': 'sent, waiting', 'acknowledged': 'they said "received"', 'answered': 'you answered their excuse',
-               'answer_waiting': 'answer written, not sent', 'refused': 'refused twice', 'bounced': 'their address is dead', 'done': 'they say deleted', 'no_record': 'they hold nothing'}
+               'answer_waiting': 'answer written, not sent', 'refused': 'refused twice', 'bounced': 'their address is dead', 'done': 'they say deleted', 'no_record': 'they hold nothing',
+               'suppressed': 'opted out, deletion unconfirmed', 'form_blocked': 'on hold, no email follow-up',
+               'form_followup': 'form follow-up written, not sent'}
+
+
+def request_states(state):
+    """A draft can be a form sheet. Use the same words on the list, in search and in the totals."""
+    waiting = {item['ref'] for item in state.get('mail', []) if item['label'].startswith('answer-')}
+    shown = {}
+    for request in state['requests'].values():
+        key, ref = request['state'], request['ref']
+        if key == 'draft' and records.form_waiting(request):
+            shown[ref] = 'form sheet written, not submitted'
+        elif key == 'answered' and ref in waiting:
+            shown[ref] = STATE_WORDS['answer_waiting']
+        else:
+            shown[ref] = STATE_WORDS.get(key, key)
+    return shown
 
 
 def status(state):
-    counts, waiting = {}, {item['ref'] for item in state.get('mail', []) if item['label'].startswith('answer-')}
-    for request in state['requests'].values():
-        # An answer is given when it goes out, not when it is written: until then it waits on the send page.
-        key = 'answer_waiting' if request['state'] == 'answered' and request['ref'] in waiting else request['state']
-        counts[key] = counts.get(key, 0) + 1
+    counts = {}
+    for words in request_states(state).values():
+        counts[words] = counts.get(words, 0) + 1
     brokers = state['brokers']
     return {'you': (state['profile'] or {}).get('name', ''), 'brokers_known': len(brokers), 'brokers_with_email': sum(1 for b in brokers.values() if b.get('email')),
-            'requests': len(state['requests']), 'by_state': {STATE_WORDS[k]: v for k, v in sorted(counts.items())},
-            'overdue': sum(1 for r in state['requests'].values() if r['state'] in ('sent', 'acknowledged', 'answered') and r['due_at'] and r['due_at'] < clock.now()),
+            'requests': len(state['requests']), 'by_state': dict(sorted(counts.items())),
+            'overdue': sum(1 for r in state['requests'].values() if waiting_for_reply(r) and r['due_at'] and r['due_at'] < clock.now()),
             'work_contact_sellers': 'written to' if state.get('business') else 'not written to (run "business on" to change it)',
             'app_platforms': 'excluded; no app-* emails or forms (run "apps on" to change it)' if roster.apps_avoided(state) else 'only when named with --match (run "apps off" to exclude all app-*)',
             'note':'A sent letter is not a deletion. "Done" means the broker said so.'}
@@ -303,7 +399,8 @@ def listing(state, text='', page=1, hide=False, size=50):
     chosen = [r for r in every if want in company(r).lower()]
     pages = max(1, -(-len(chosen) // size))
     page = min(max(1, int(page or 1)), pages)
-    rows = [{'ref': r['ref'], 'sent': clock.day(r['sent_at']) if r.get('sent_at') else '', 'state': STATE_WORDS.get(r['state'], r['state']),
+    shown = request_states(state)
+    rows = [{'ref': r['ref'], 'sent': clock.day(r['sent_at']) if r.get('sent_at') else '', 'state': shown[r['ref']],
              'theirs': ('on record' if r.get('their_ref') else '') if hide else r.get('their_ref', ''),
              'company': 'company ' + str(numbered[r['broker']]) if hide else company(r)} for r in chosen[(page - 1) * size:page * size]]
     return {'requests': len(chosen), 'page': page, 'pages': pages, 'rows': rows}

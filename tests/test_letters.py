@@ -217,6 +217,26 @@ class LetterTests(FdbCase):
         for body in (chile['body'], israel['body']):
             self.assertNotIn('General Data Protection Regulation', body)
 
+    def test_paraguay_uses_local_commencement_and_keeps_earlier_requests_on_policy(self):
+        start = int(datetime.datetime(2027, 11, 27, 3, tzinfo=datetime.timezone.utc).timestamp())
+        with mock.patch.object(laws.clock, 'now', return_value=start - 1):
+            before = self.sent_request('paraguay')
+            self.assertEqual(before['law'], 'policy')
+            self.assertIn('your privacy policy', before['body'])
+            self.assertNotIn('7593', before['subject'] + before['body'])
+        with mock.patch.object(laws.clock, 'now', return_value=start):
+            letter = tracker.prepare(self.state, 1)[0]
+            self.assertEqual(letter['law'], 'ley_7593')
+            for body in (letter['body'], templates.form_text(self.state['profile'], letter['law'], letter['ref'])):
+                for phrase in ('Article 26', 'Article 30', 'Article 31', 'fifteen business days', 'thirty calendar days'):
+                    self.assertIn(phrase, body)
+            self.assertEqual(before['law'], 'policy')
+            self.assertEqual(laws.REGULATOR[before['law']][0], '')
+            reply = replies.read_reply(self.state, letter['ref'], 'Your request has been denied.')
+            self.assertIn('Article 51', reply['meaning'])
+            self.assertIn('fifteen business days', reply['meaning'])
+        self.assertEqual(laws.PLACES['guyana'][1], 'policy')
+
     def test_india_switches_letters_and_forms_at_midnight_in_india(self):
         self.assertEqual(laws.PLACES['india'], ('India', 'dpdp'))
         start = datetime.datetime(2027, 5, 12, 18, 30, tzinfo=datetime.timezone.utc).timestamp()

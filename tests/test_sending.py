@@ -87,8 +87,8 @@ class SendingTests(FdbCase):
         """Issue #44: "send" printed its help and stopped for any address outside the few providers it knows."""
         person.set_profile(self.state, 'Avery Exampleton', 'avery@example.org', '', '', '', 'other')
         roster.import_registry(self.state, REGISTRY)
-        tracker.prepare(self.state, 1)
         for typed, host in (('mail.example.org', ('mail.example.org', 587)), ('', None)):
+            tracker.prepare(self.state, 1)
             seen, server, no_wait = self.mail_server()
             asked, answers = [], iter([typed])
             with server, no_wait, mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()) as shown, \

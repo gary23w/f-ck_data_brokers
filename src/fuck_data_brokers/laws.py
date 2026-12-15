@@ -72,6 +72,7 @@ PLACES = {
     'trinidad_tobago': ('Trinidad and Tobago', 'policy'),
     'guyana': ('Guyana', 'policy'),
     'suriname': ('Suriname', 'policy'),
+    'paraguay': ('Paraguay', 'ley_7593'),
     'other': ('Anywhere else', 'policy'),
 }
 US_PLACES = ('california', 'colorado', 'connecticut', 'delaware', 'indiana', 'iowa', 'kentucky', 'maryland', 'minnesota', 'montana', 'nebraska', 'new_hampshire', 'new_jersey', 'oregon', 'rhode_island', 'tennessee', 'texas', 'utah', 'virginia', 'us_other')  # every US choice: an entry for "another US state" names them all, and the US tips show for each
@@ -131,7 +132,7 @@ DEADLINE_DAYS = {'ccpa': 45, 'njdpa': 45, 'vcdpa': 45, 'mncdpa': 45, 'ndpa': 45,
                  'do_172': 30,
                  'jm_dpa': 30,
                  'bb_dpa': 21,
-                 'bs_dpa': 40, 'policy': 30}
+                 'bs_dpa': 40, 'ley_7593': 30, 'policy': 30}
 
 LAW_NAME = {
     'ccpa': 'California Consumer Privacy Act deletion and opt-out request',
@@ -194,6 +195,7 @@ LAW_NAME = {
     'jm_dpa': 'Jamaica direct marketing objection',
     'bb_dpa': 'Barbados written notice to stop direct marketing',
     'bs_dpa': 'Bahamas request to stop using data for direct marketing',
+    'ley_7593': 'Paraguay Law 7593/2025 deletion and direct marketing objection',
     'policy': 'Deletion request under your privacy policy',
 }
 
@@ -273,6 +275,11 @@ LAW_TEXT = {
     'jm_dpa': "Where Jamaica's Data Protection Act, 2020 applies, I object under section 10 to all use of my personal data for direct marketing and withdraw any consent I gave for that purpose. This objection also applies if you consider me an existing customer. Please stop all such communications and delete my marketing profile under your privacy policy.",
     'bb_dpa': 'Where the Barbados Data Protection Act, 2019-29 applies, this is written notice under section 17(1). I require you to stop processing my personal data for direct marketing by the end of the 21-day period. I withdraw any consent to that use and ask you to delete my marketing profile under your privacy policy.',
     'bs_dpa': 'Where the Data Protection (Privacy of Personal Information) Act of The Bahamas applies, this is a written request under section 11. Please erase my personal data kept solely for direct marketing. Where you also keep the data for another purpose, stop using them for direct marketing. Please do this as soon as possible and within 40 days of this request and notify me in writing.',
+    'ley_7593': "Where Paraguay's Law 7593/2025 applies, I object under Article 30 to direct marketing, including related profiling. "
+                "Stop processing my data for those purposes within fifteen business days of this request. I withdraw any consent I gave. "
+                "Under Article 31, delete my data without unjustified delay where it is no longer necessary, where consent was the only legal basis, "
+                "or where my objection prevails, subject to the exceptions in that article. Please explain any reason for retention. "
+                "Under Article 26, please answer free of charge within thirty calendar days of submission or any shorter applicable period.",
     'policy': 'Under your privacy policy and any privacy law that applies where I live, I request that you delete the personal information you hold about me, stop publishing it, and confirm the action taken or the reason it is declined.',
 }
 
@@ -341,13 +348,26 @@ REGULATOR = {
     'jm_dpa': ("Jamaica's Office of the Information Commissioner", 'Use the Data Subject Complaint form at https://oic.gov.jm/form/data-subject-complaint . Identify the controller and date of the incident, describe the complaint and provide the request you sent and any response you received.'),
     'bb_dpa': ('the Data Protection Commissioner of Barbados', 'Contact the Data Protection Commission using the details at https://www.gov.bb/Departments/data-protection-commissioner . Include your notice, when you gave it and evidence of any continued marketing. Section 17(2) also allows an application to the High Court.'),
     'bs_dpa': ('the Data Protection Commissioner of The Bahamas', "Use the Office's privacy complaint form at https://cdn.bahamas.gov.bs/tenant/tenantdataprotection/documents/All%20Documents/DPA-PrivacyComplaintForm-1-20240426033836.pdf . Identify the controller, describe the issue and how you would like it resolved, and keep copies of your request and any response."),
+    'ley_7593': ("Paraguay's Agencia Nacional de Protección de Datos Personales",
+                 "Article 51 gives you fifteen business days from communication of a reply to complain. Do not wait for another reply. "
+                 "If the response period expired without an answer, you can complain at any time. Provide the request, proof of submission, "
+                 "any reply and the provisions you believe were breached. Article 26 bars the administrative route if you chose habeas data."),
     'policy': ('', 'This tool has no complaint route configured for this location.'),
 }
 
 NOTICE_DAYS = 7
 
 
+def applicable(law):
+    # Paraguay, Gaceta Oficial 287 of 27 November 2025, p. 7. Article 57 gives 24 months.
+    # Choose once per request so a pre-commencement letter cannot later acquire a statutory complaint route.
+    if law == 'ley_7593' and clock.day(clock.now() - 3 * 3600) < '2027-11-27':
+        return 'policy'
+    return law
+
+
 def request_text(law):
+    law = applicable(law)
     # G.S.R. 843(E)(c), 13 November 2025. Use the date in India even when the computer is elsewhere.
     if law == 'dpdp' and clock.day(clock.now() + 5 * 3600 + 30 * 60) < '2027-05-13':
         return ("I live in India. Under your privacy policy, please delete my personal data, stop sharing it "

@@ -6,12 +6,60 @@ import textwrap
 from pathlib import Path
 from unittest import mock
 
-from fuck_data_brokers import cli, clock, errors, inbound, laws, person, records, replies, roster, storage, templates, tracker
+from fuck_data_brokers import cli, clock, errors, inbound, laws, person, records, registry, replies, roster, storage, templates, tracker
 
 from .support import FdbCase
 
 
 class ReplyTests(FdbCase):
+    def test_openpeoplesearch_still_accepts_opt_outs_after_discontinuing_search(self):
+        self.person()
+        registry.MORE_LIST = self.more
+        key = 'more-openpeoplesearch'
+        entry = registry.read_more()[key]
+        self.assertEqual(entry['rights_url'], 'https://openpeoplesearch.com/Consumer')
+        roster.take(self.state, {key: entry})
+        sheet = tracker.prepare_forms(self.state, match='OpenPeopleSearch')[0]
+        reply = 'OPT-OUT SUCCESS!\nYour data has been blocked from future sharing!'
+        result = replies.read_reply(self.state, sheet['ref'], reply)
+        self.assertEqual((result['kind'], sheet['state'], result['answer']), ('suppressed', 'suppressed', None))
+        self.assertFalse(records.form_waiting(sheet))
+        sheet['due_at'] = 1
+        self.assertEqual(tracker.status(self.state)['by_state'], {'opted out, deletion unconfirmed': 1})
+        self.assertEqual(tracker.status(self.state)['overdue'], 0)
+        self.assertFalse(tracker.chase(self.state)['reminders'])
+        later = replies.read_reply(self.state, sheet['ref'], 'Please submit your request through our privacy portal.')
+        self.assertEqual((sheet['state'], later['answer']), ('suppressed', None))
+        replies.read_reply(self.state, sheet['ref'], 'We have deleted your information.')
+        self.assertEqual(sheet['state'], 'done')
+
+    def test_suppression_leaves_a_deletion_letter_open_and_cannot_undo_a_deletion(self):
+        request = self.sent_request()
+        request['due_at'] = 1
+        read = lambda text: replies.read_reply(self.state, request['ref'], text)
+        read('Your data has been blocked from future sharing.')
+        self.assertEqual(request['state'], 'suppressed')
+        self.assertEqual(tracker.status(self.state)['overdue'], 1)
+        self.assertTrue(tracker.chase(self.state)['reminders'])
+        read('We have deleted your data and opted you out.')
+        self.assertEqual(request['state'], 'done')
+        read('Opt-out successful!')
+        self.assertEqual(request['state'], 'done')
+        self.assertFalse(records.unsent(self.state))
+
+    def test_only_an_affirmative_opt_out_is_suppression(self):
+        for text in ('Thank you for your request. Your data has been blocked from future sharing.',
+                     'Re: deletion request\nYour opt-out request has been processed.', 'Your data has been suppressed.', 'Your request is complete. We have opted you out.',
+                     'Your personal information was blocked from future sharing.', 'OPT OUT SUCCESS!'):
+            self.assertEqual(replies.classify(text), 'suppressed', text)
+        for text in ('Your data has not been blocked from future sharing.', 'If your data has been blocked from future sharing, contact us.',
+                     'We are checking whether your record has been opted out.', 'Your data has been blocked from future sharing?',
+                     'Your data has been blocked from future sharing only if you have completed verification.',
+                     'We cannot confirm your record has been opted out.', 'Opt-out success rate is low.',
+                     'Opt-out success! Click the link to confirm.', 'Your opt-out is pending.',
+                     'We will send you a message once your data has been suppressed.', 'Your opt-out was not successful.'):
+            self.assertNotIn(replies.classify(text), ('suppressed', 'done'), text)
+
     def test_replies_are_read_for_what_they_mean(self):
         cases = {
             'Your information has been deleted from our systems.': 'done',
@@ -385,8 +433,8 @@ class ReplyTests(FdbCase):
             'We need additional information. If more details are required, we will ask.': 'wants_details',
             'If more information is required, please send your date of birth and address.': 'wants_details',
             # ... and so is a deletion said now, with or without a confirmation still to come.
-            'We can confirm that your record has been opted out.': 'done',
-            'Your record has been opted out. We will send you a confirmation email.': 'done',
+            'We can confirm that your record has been opted out.': 'suppressed',
+            'Your record has been opted out. We will send you a confirmation email.': 'suppressed',
             'Your data has been deleted, and you will receive an email confirming this.': 'done',
         }.items():
             self.assertEqual(replies.classify(text), kind, text)
@@ -451,9 +499,9 @@ class ReplyTests(FdbCase):
             'These are the request types we have processed: 1. Do not sell my personal information 2. Delete my personal information': 'done',
             'We have processed your request to delete your data and your do not sell request.': 'done',
             'Your data has been deleted and you have been opted out of the sale of your information.': 'done',
-            # a people-search opt-out is the removal of the listing, and stays done
-            'Your listing has been opted out.': 'done',
-            'We have opted you out.': 'done',
+            # Hiding a listing does not establish deletion of the underlying data.
+            'Your listing has been opted out.': 'suppressed',
+            'We have opted you out.': 'suppressed',
         }.items():
             self.assertEqual(replies.classify(text), kind, text)
 

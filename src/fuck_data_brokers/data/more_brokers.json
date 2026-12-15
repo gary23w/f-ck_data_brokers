@@ -1431,7 +1431,7 @@
    "name": "OpenPeopleSearch",
    "website": "https://openpeoplesearch.com",
    "rights_url": "https://openpeoplesearch.com/Consumer",
-   "evidence": "https://openpeoplesearch.com/privacy",
+   "evidence": "https://openpeoplesearch.com/Consumer",
    "only": [
     "california",
     "new_jersey",
@@ -1454,7 +1454,7 @@
     "tennessee",
     "us_other"
    ],
-   "checked": "2026-12-04"
+   "checked": "2026-12-14"
   },
   {
    "name": "PropertyRec",
@@ -2014,9 +2014,10 @@
   },
   {
    "name": "PublicRecords.us",
+   "email": "support@publicrecords.us",
    "website": "https://www.publicrecords.us",
-   "rights_url": "https://www.publicrecords.us/",
-   "evidence": "https://www.publicrecords.us/",
+   "rights_url": "https://dashboard.mypublicrecords.us/opt-out",
+   "evidence": "https://www.publicrecords.us/privacy",
    "only": [
     "california",
     "new_jersey",
@@ -2039,7 +2040,7 @@
     "tennessee",
     "us_other"
    ],
-   "checked": "2026-12-05"
+   "checked": "2026-12-14"
   },
   {
    "name": "Sprouts.ai",
@@ -2643,7 +2644,8 @@
    "rights_url": "https://www.dateas.com/es/baja_datos",
    "evidence": "https://www.dateas.com/es/servicios/buscar-personas",
    "only": [
-    "argentina"
+    "argentina",
+    "paraguay"
    ],
    "checked": "2026-12-14"
   },

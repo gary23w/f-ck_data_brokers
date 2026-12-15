@@ -66,6 +66,7 @@ MORE = [(('california',), DROP_TIP),  # more than brokers: each step is free, an
         (('montana',), 'Turn on Global Privacy Control in your browser; Brave, DuckDuckGo and Firefox have it built in. Since 1 January 2025, a controller must let Montana consumers opt out of targeted advertising and the sale of their personal data through an opt-out preference signal (MCA 30-14-2809(3)(b)). https://mca.legmt.gov/bills/mca/title_0300/chapter_0140/part_0280/section_0090/0300-0140-0280-0090.html'),
         (('colorado',), 'Turn on Global Privacy Control in your browser; Brave, DuckDuckGo and Firefox have it built in. Since 1 July 2024, a controller that sells personal data or uses it for targeted advertising must let Colorado consumers opt out through a user-selected universal opt-out mechanism (C.R.S. 6-1-1306(1)(a)(IV)(B)). https://leg.colorado.gov/sites/default/files/images/olls/crs2024-title-06.pdf'),
         (('connecticut',), 'Turn on Global Privacy Control in your browser; Brave, DuckDuckGo and Firefox have it built in. Since 1 January 2025, a controller must let Connecticut consumers opt out of targeted advertising and the sale of their personal data through an opt-out preference signal (Conn. Gen. Stat. section 42-520, as amended by Public Act 25-113). https://www.cga.ct.gov/2026/sup/chap_743jj.htm'),
+        (laws.US_PLACES, "Look up a broker by name or record number in Vermont's public registry. Check its listed opt-out methods before sending a request. https://bizfilings.vermont.gov/databrokersearch/Search"),
         (laws.US_PLACES, 'Stop sales calls: the National Do Not Call Registry is free and never expires. Register online, or by phone from the number you want listed. It does not stop scammers. https://consumer.ftc.gov/articles/national-do-not-call-registry-faqs'),
         (laws.US_PLACES, 'Freeze your credit: free at Equifax, Experian and TransUnion, each one separately. Nobody can open a new credit account in your name until you lift it. https://consumer.ftc.gov/articles/credit-freezes-and-fraud-alerts'),
         (laws.US_PLACES, 'Identity stolen? Report it to the FTC and get a free recovery plan with the letters already filled in. https://consumer.ftc.gov/articles/what-know-about-identity-theft'),
@@ -103,4 +104,4 @@ def need_profile(state):
 
 
 def law_of(state):
-    return laws.PLACES[need_profile(state)['place']][1]
+    return laws.applicable(laws.PLACES[need_profile(state)['place']][1])

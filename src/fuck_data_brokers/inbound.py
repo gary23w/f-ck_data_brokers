@@ -12,19 +12,15 @@ import socket
 import ssl
 import time
 
-from . import addresses, clock, errors, outbound, person, replies
+from . import addresses, clock, cloudmail, errors, mailsettings, outbound, person, replies
 
 
-def reading_server(sending):
-    """The reading server that goes with a sending server: smtp.gmail.com reads at imap.gmail.com. The app password goes
-    to it, so it must stay with the same company: mail.smtp2go.com must never become mail.imap2go.com, someone else's
-    domain. A server it cannot pair is used as it is, as for mail.example.org, which sends and reads at one host."""
-    return re.sub(r'^smtp(?=[.-])', 'imap', sending, flags=re.IGNORECASE)  # only a first label that is "smtp" itself
+reading_server = mailsettings.reading_server
 
 
 def imap_host(profile):  # the reading server is the sending server's twin: smtp.example.com, imap.example.com
     outbound.check_sign_in(profile)
-    host = os.environ.get('FDB_IMAP_HOST') or reading_server(outbound.smtp_host(profile))
+    host = mailsettings.endpoint(profile, 'IMAP')['host']
     if not host:
         raise errors.Oops('I do not know your provider\'s mail server. Set FDB_IMAP_HOST, or paste replies with "reply".')
     return host
@@ -33,13 +29,27 @@ def imap_host(profile):  # the reading server is the sending server's twin: smtp
 MAILBOX_WAIT = 120  # seconds of silence from the mail server before the run gives up
 
 
-def reach(connect, host):
+def reach(connect, host, options=None):
     """The connection to your mailbox, with a limit on how long the server may stay silent. One run works at a time, so
     a server that never answers must not hold up every run after it."""
     before = socket.getdefaulttimeout()
     socket.setdefaulttimeout(MAILBOX_WAIT)  # the connection made now keeps this limit for as long as it lives
     try:
-        return connect(host, ssl_context=ssl.create_default_context())
+        options = options or {'port': 993, 'implicit': True}
+        context = mailsettings.context(options)
+        if options['implicit']:
+            connect = connect or imaplib.IMAP4_SSL
+            if options['port'] == 993:
+                return connect(host, ssl_context=context)
+            return connect(host, options['port'], ssl_context=context)
+        box = (connect or imaplib.IMAP4)(host, options['port'])
+        try:
+            if box.starttls(ssl_context=context)[0] != 'OK':
+                raise errors.Oops('The mailbox refused STARTTLS. No password was sent.')
+            return box
+        except BaseException:
+            box.shutdown()
+            raise
     finally:
         socket.setdefaulttimeout(before)
 
@@ -68,7 +78,7 @@ def provider_domains(profile):
     """The domains your own mail provider writes from: your addresses', your sending and reading servers' (mail.example.org
     is example.org's), and their sister domains."""
     found = {addresses.email_domain(address) for address in person.own_emails(profile)}
-    for host in (outbound.smtp_host(profile), os.environ.get('FDB_IMAP_HOST')):
+    for host in (outbound.smtp_host(profile), mailsettings.endpoint(profile, 'IMAP')['host']):
         labels = str(host or '').strip().strip('.').lower().split('.')
         if len(labels) >= 2:
             found.add('.'.join(labels[1:] if len(labels) >= 3 else labels))
@@ -218,7 +228,7 @@ def imap_folder(name):
     return '"' + wire.replace('\\', '\\\\').replace('"', '\\"') + '"' if re.search(r'[ "\\]', wire) else wire
 
 
-def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
+def inbox(state, password=None, connect=None, missing=None, interactive=False):
     """Read the brokers' replies straight from your own mailbox, the way a mail app does: this computer to your
     provider, nobody in between. It only looks, it changes nothing there, and it asks only for mail about your requests:
     mail whose subject carries one of your references, bounces, whose copy of your letter carries one, and mail from the
@@ -229,16 +239,52 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
     letter failed. Mail from the broker's domain that does not name the request, such as a receipt from a company you
     are also a customer of, is listed for you to read and changes nothing."""
     profile, out, seen = person.need_profile(state), [], set(state.get('read', []))
-    host, mine = imap_host(profile), {address.lower() for address in person.own_emails(profile)}
+    mine = {address.lower() for address in person.own_emails(profile)}
     sent = {ref: r for ref, r in state['requests'].items() if r['sent_at'] and r['state'] != 'draft'}
     domains = {}
     for ref, request in sent.items():
         domain = addresses.email_domain(state['brokers'][request['broker']].get('email'))
         if domain and request['state'] not in CLOSED and domain not in SHARED_MAIL | {a.split('@')[-1] for a in mine}:
             domains.setdefault(domain, []).append(ref)
+
+    def match_header(sender, subject, ident, arrived):
+        sender = addresses.sender(sender)
+        if (ident or '').strip() in seen or yours(profile, mine, sender):
+            return None
+        ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', str(subject).lower()) if r in sent), None)
+        if ref:
+            return ref, 'subject', None
+        refs = [r for r in domains.get(addresses.plain_domain(sender), []) if not arrived or arrived >= sent[r]['sent_at'] - clock.DAY]
+        if sender.split('@')[0] in DAEMONS:
+            return None, 'bounce', refs[0] if len(refs) == 1 else None
+        if len(refs) == 1:
+            return refs[0], 'domain', None
+
+    def consume(pick, raw):
+        ref, how, fallback = pick
+        try:
+            found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback)
+        except Exception as problem:  # one odd message never stops the rest, nor every run after it
+            found = unreadable(state, sent, seen, ref, raw, problem)
+        if found:
+            out.append(found)
+
+    first = min((r['sent_at'] for r in sent.values()), default=0)
+    settings = mailsettings.load(profile)
     try:
-        with reach(connect, host) as box:
-            box.login(os.environ.get('FDB_SMTP_USER') or profile['email'], password or os.environ.get('FDB_SMTP_PASS') or '')
+        if settings.get('transport') in cloudmail.PROVIDERS:
+            if sent:
+                client = cloudmail.connect(settings, interactive)
+                for sender, subject, ident, arrived, download in client.messages(first - clock.DAY):
+                    pick = match_header(sender, subject, ident, arrived)
+                    if pick:
+                        consume(pick, download())
+            return out
+        host = imap_host(profile)
+        options = mailsettings.endpoint(profile, 'IMAP')
+        password = password or mailsettings.password(profile, 'IMAP', options)
+        with reach(connect, host, options) as box:
+            box.login(options['user'], password)
             for folder in mail_folders():
                 # A folder the server does not have answers NO and is passed over.
                 if box.select(imap_folder(folder), readonly=True)[0] != 'OK':
@@ -248,7 +294,6 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
                 # One search for everything since the first letter went out, and three header lines of each; the matching is
                 # done here. Two requests to the server however many letters are out, and a message read before is not
                 # downloaded again. Nothing that came before a letter is an answer to it.
-                first = min((r['sent_at'] for r in sent.values()), default=0)
                 status, found_ids = box.search(None, 'SINCE', imap_day(first)) if sent else ('OK', [b''])
                 numbers = (found_ids[0] or b'').split() if status == 'OK' and found_ids else []
                 wanted = []
@@ -258,32 +303,17 @@ def inbox(state, password=None, connect=imaplib.IMAP4_SSL, missing=None):
                             continue
                         try:  # header lines no parser takes are passed over, and the rest still looked at
                             head, arrived = email.message_from_bytes(item[1], policy=email.policy.default), imaplib.Internaldate2tuple(item[0])
-                            sender, number = addresses.sender(head['From']), item[0].split()[0]
-                            if (head['Message-ID'] or '').strip() in seen or yours(profile, mine, sender):
-                                continue
-                            # Most precise first: a reference in the subject, then a bounce, whose copy of the letter carries one,
-                            # then the domain of a broker with an open request that no other open request shares, since many
-                            # brokers write back without the reference, from the day before its letter went out.
-                            ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', str(head['Subject']).lower()) if r in sent), None)
-                            refs = [r for r in domains.get(addresses.plain_domain(sender), []) if not arrived or time.mktime(arrived) >= sent[r]['sent_at'] - clock.DAY]
+                            pick = match_header(head['From'], head['Subject'], head['Message-ID'], time.mktime(arrived) if arrived else None)
                         except Exception:
                             continue
-                        if ref:
-                            wanted.append((ref, number, 'subject', None))
-                        elif sender.split('@')[0] in DAEMONS:
-                            wanted.append((None, number, 'bounce', refs[0] if len(refs) == 1 else None))
-                        elif len(refs) == 1:
-                            wanted.append((refs[0], number, 'domain', None))
-                for ref, number, how, fallback in wanted:
+                        if pick:
+                            wanted.append((pick, item[0].split()[0]))
+                for pick, number in wanted:
                     raw = next((item[1] for item in box.fetch(number, '(BODY.PEEK[])')[1] if isinstance(item, tuple)), None)
-                    if raw is None:  # a server may send no body: try again next time
-                        continue
-                    try:
-                        found = read_message(state, profile, sent, mine, seen, ref, how, raw, fallback)
-                    except Exception as problem:  # one odd message never stops the rest, nor every run after it
-                        found = unreadable(state, sent, seen, ref, raw, problem)
-                    if found:
-                        out.append(found)
+                    if raw is not None:
+                        consume(pick, raw)
+    except ssl.SSLCertVerificationError:
+        raise errors.Oops(mailsettings.CERT_HELP) from None
     except imaplib.IMAP4.error as problem:
         raise errors.Oops('Your mailbox said no (' + str(problem)[:120] + '). It wants an app password, and mail-app access (IMAP) switched on in your email settings.')
     finally:  # mail already acted on stays recorded when a run stops partway; read again, a refusal would count twice

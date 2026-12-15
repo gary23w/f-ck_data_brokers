@@ -6,10 +6,18 @@ import re
 from . import addresses, clock, errors, formcheck, inbound, laws, outbound, person, records, registry, storage, templates, tracker
 
 
+# A listing can disappear while the broker still keeps the data (issue 157).
+SUPPRESSION = (r'\b(?:your (?:personal )?(?:data|information|listing|record|profile) (?:has been|was|is now) blocked from (?:future |further )?sharing'
+               r'|(?:has|have) (?:now |since |already )?been (?:successfully )?(?:suppressed|opted[- ]out)'
+               r'|(?:was|were|is now|are now) (?:suppressed|opted[- ]out)'
+               r"|we(?: have|['’]ve)? (?:now |already )?(?:suppressed|opted you out)"
+               r'|opt[- ]?out request (?:has been|was) (?:processed|completed)'
+               r'|successfully opted[- ]out|(?:^|(?<=[.!;] ))(?:your )?opt[- ]?out (?:is |was )?(?:successful|completed?|success)(?=[.!;]|$))\b')
+
 # What a broker's reply usually means. Checked in this order; the first match wins.
 REPLY_RULES = [
     ('bounced', r'\b(?:undeliverable|delivery (?:status notification|has failed|failed|incomplete)|could ?n[o\']t be delivered|undelivered mail returned|failed permanently|host or domain name not found|address (?:not found|couldn\'?t be found)|mailbox (?:unavailable|not found|is full)|user unknown|no such (?:user|recipient|address)|recipient address rejected|mailer-daemon)\b'),
-    ('done', r'\b(?:has|have) (?:now |since |already )?been (?:deleted|removed|erased|suppressed|opted out|processed|completed)\b|\b(?:we have|we\'ve) (?:now |since |already )?(?:deleted|removed|erased|suppressed|completed|processed|opted you out)\b|\bwe (?:deleted|removed|erased|suppressed)\b|\b(?:was|were) (?:deleted|removed|erased|suppressed)\b|\bsuccessfully (?:deleted|removed|opted|processed)\b|\brequest (?:is|has been) complete'),
+    ('done', r'\b(?:has|have) (?:now |since |already )?been (?:deleted|removed|erased|processed|completed)\b|\b(?:we have|we\'ve) (?:now |since |already )?(?:deleted|removed|erased|completed|processed)\b|\bwe (?:deleted|removed|erased)\b|\b(?:was|were) (?:deleted|removed|erased)\b|\bsuccessfully (?:deleted|removed|processed)\b|\brequest (?:is|has been) complete'),
     ('use_form', r'\bto submit (?:a |your )?(?:data )?(?:deletion|privacy|removal) request,? (?:please )?click (?:on )?the following link\b'),
     ('click_link', r'\b(?:click|follow|open|use) (?:on )?(?:the|this) (?:following )?(?:link|button)\b|\bverification (?:link|code)\b|\b(?:verify|confirm) your e-?mail\b|\b(?:verify|confirm)\b[^.!?]{0,60}\b(?:link|button)\b'),
     ('wants_id', r'\b(?:government[- ]issued|photo id|driver\'?s licen[cs]e|passport|identity document|proof of identity|copy of (?:your )?id|notari[sz]ed|power of attorney)\b'),
@@ -39,6 +47,7 @@ REPLY_RULES = [
     # removal from our portal" is a receipt, so words between "complete the" and "form" count only at the start.
     ('use_form', r'\b(?:web ?form|online form|our form|privacy (?:portal|center|request page)|opt[- ]?out (?:form|page|portal)|submit (?:your|the|a) request (?:through|via|using|at|on)|complete (?:the|our) (?:form|portal)|(?:^|(?<=[.!?:;)] ))complete (?:the|our) (?:[\w-]+ ){1,5}?(?:form|portal)|(?:do|does) not (?:accept|process)[^.!?]{0,60}(?:by|via|through|over) e-?mail|(?:sent|submitted|received) (?:by|via|through) e-?mail (?:are|is) not (?:processed|accepted)|not intended for privacy[- ]related requests|not monitored)\b|\b(?:this|the|our) (?:e-?mail address|address|inbox|mailbox)\b[^.!?]{0,40}\b(?:does not|cannot|will not) (?:accept|process|take)\b|\b(?:please|you (?:must|need to|will need to|have to))\b[^.!?]{0,80}\b(?:use|complete|submit|fill (?:in|out))\b[^.!?]{0,60}\b(?<!contact )(?:form|portal|privacy (?:choices|cent(?:er|re)))\b|\b(?:to|can|may) (?:opt[- ]?out|submit (?:a|your) request|exercise your (?:privacy )?rights)\b[^.!?]{0,80}\b(?:visit|go to|use|using)\b|\bplease visit\b[^.!?]{0,80}\b(?:opt[- ]?out|privacy|request)'),
     ('refused', r'\b(?:unable to (?:process|verify|honou?r|complete|fulfil)|cannot (?:process|verify|honou?r|complete|fulfil)|can\'?t (?:process|verify)|(?:is|has been|are) (?:denied|declined|rejected)|we (?:deny|decline)|not (?:subject to|covered by|applicable)|does not apply|exempt|(?:only|solely) (?:to|for) residents|will not be (?:taking action|acting) on)\b|\b(?:have|has) not (?:been )?(?:deleted|removed|erased|processed)\b|\bcannot be (?:deleted|removed|erased|processed|completed|honou?red)\b'),
+    ('suppressed', SUPPRESSION),
     ('received', r'\b(?:received|receipt of|acknowledge|thank you for (?:contacting|your)|ticket|case (?:number|id)|(?:will|\'ll) (?:respond|review|process|get back|delete|remove|erase)|will be (?:deleted|removed|erased|suppressed|processed|completed)|(?:aim|try|strive) to (?:respond|reply|get back)|request has been (?:successfully )?(?:submitted|logged|created))\b'
                  r'|\b(?:not (?:been )?(?:completed|processed|finished) yet|(?:stays?|remains?) open|on file|in progress|pending|under review|being (?:processed|reviewed)|will (?:email|contact|notify|update|reach out to) you|will be in touch)\b'),
     # Checked last, so each reads only a reply nothing above could: a receipt, a demand or a refusal beside it still wins.
@@ -56,6 +65,7 @@ REPLY_RULES = [
 ]
 
 MEANING = {
+    'suppressed': 'They report a successful opt-out or suppression. They may still hold your data. Deletion is unconfirmed.',
     'done': 'They say it is done. A broker saying so is a claim, not proof, but it is the answer you wanted.',
     'no_record': 'They say they hold nothing on you. Fine. One down.',
     'click_link': 'They want you to click a link to confirm. This tool never clicks links for you. Look at where the link goes: if it is on the broker\'s own website, click it yourself. If it goes anywhere else, ignore it. Decide soon: these links expire, some within the hour, and a request nobody confirms is usually cancelled.',
@@ -149,9 +159,13 @@ IF_WE_NEED += (r'|\bthank(?:s| you) for (?:[\w-]+ ){0,4}?(?:additional|more|furt
 NEXT_TIME += r'|\bif you have (?:more than one|another|additional) e-?mail address\b[^.!?;]{0,200}?\b(?:web ?form|online form)\b'
 SET_ASIDE = {'done': NOT_SAID + '|' + NOT_YET + '|' + NOTHING_FOUND + '|' + PROMISED + '|' + WILL_TELL, 'wants_details': IF_WE_NEED, 'refused': NOT_YET + '|' + STILL_OPEN,
              'no_record': NO_RECORD_OF_US, 'use_form': NEXT_TIME}
+SET_ASIDE['suppressed'] = SET_ASIDE['done'] + r'|\bwhether\b[^.!?;]*'
 # What rules a reading out wherever it is said in the reply. Both close a request, and a wrong close costs far more than a
 # reply left for you to read, so either one gives way to a denial or a hedge anywhere in it.
-NOT_IF = {'done': DENIED + '|' + HEDGED, 'no_record': HEDGED}
+NOT_IF = {'done': DENIED + '|' + HEDGED, 'no_record': HEDGED,
+          'suppressed': DENIED + '|' + HEDGED + r'|' + STILL_OPEN_WORDS
+                        + r'|\b(?:unsuccessful|failed|not (?:yet )?(?:been )?(?:blocked|opted out|successful))\b'
+                        + r'|' + SUPPRESSION + r' *(?:\?|(?:only )?(?:if|once|when|after|unless)\b)'}
 # "Please reply within 15 days. If you do not, we will be unable to complete the request" warns of a refusal that has not
 # happened. NOT_YET stops at the comma, so the warning after it is set aside too, to the end of its sentence.
 # Only a missing answer from you or to them: "if you do not reside in California, we cannot" is a refusal and stays.
@@ -172,9 +186,11 @@ def set_aside(kind, flat):
     still-open word is; before that word the pattern always matches where it stands, and after it only a "once ..."
     clause can. A warning about a missing answer (IF_NO_ANSWER) is taken out first; it starts at a fixed phrase and
     stops within its sentence, so it adds no square time."""
-    if kind == 'done':  # a sentence about a sale opt-out alone says nothing was deleted (issue 136)
+    if kind in ('done', 'suppressed'):  # a sale opt-out alone leaves the deletion open (issue 136)
         flat = ''.join(piece for piece in re.split('(' + LIST_SENTENCE + ')', flat)
                        if not (re.search(SALE_ONLY, piece) and not re.search(DELETION_WORDS, piece)))
+        if kind == 'done' and re.search(SUPPRESSION, flat) and not re.search(r'\b(?:deleted|removed|erased)\b', flat):
+            return ''  # "request completed" alongside a suppression is still only a suppression
     if kind != 'refused':
         return re.sub(SET_ASIDE[kind], ' ', flat)
     flat = re.sub(IF_NO_ANSWER, ' ', flat)
@@ -214,10 +230,10 @@ def teach(state, kind, phrase):
         raise errors.Oops('Give 2 to 12 words from the reply; that was ' + str(len(phrase.split())) + '. A short piece that carries the meaning is enough.')
     if re.search(r'[\d@/]', phrase):
         raise errors.Oops('Leave out numbers, addresses and links: a rule is meant to be shared, so it carries nothing about anyone.')
-    if kind in SETTLED and set(re.findall(r"[\w'’]+", phrase)) <= EVERYDAY_WORDS:
+    if (kind in SETTLED or kind == 'suppressed') and set(re.findall(r"[\w'’]+", phrase)) <= EVERYDAY_WORDS:
         # "your request" taught as done would close every request whose next reply says "we received your request".
         raise errors.Oops('"' + phrase + '" is in almost every reply, so as a rule that closes a request it would close requests that are still open. '
-                          'Give the words that say it is ' + ('deleted' if kind == 'done' else 'not held') + ', such as "in the purge queue".')
+                          'Give the words that say it is ' + {'done': 'deleted', 'suppressed': 'suppressed', 'no_record': 'not held'}[kind] + '.')
     state['learned'] = [rule for rule in state.get('learned', []) if rule[1] != phrase] + [[kind, phrase]]
     return {'rules_you_taught': len(state['learned']), 'share': share(state)}
 
@@ -251,7 +267,7 @@ def classify(text, learned=()):
     # carries the taught words.
     for kind, phrase in list(learned) + LEARNED:
         if kind in MEANING and phrase in (words_for(kind) or ''):
-            if kind in SETTLED and built_in() in HOLDS_OPEN:
+            if (kind in SETTLED or kind == 'suppressed') and built_in() in HOLDS_OPEN:
                 return built_in()
             return kind
     return built_in()
@@ -317,7 +333,7 @@ def about(state, ref):
     company = (state['brokers'].get(request['broker']) or {}).get('name', request['broker'])
     went = 'sent ' + clock.day(request['sent_at']) if request.get('sent_at') else ''
     theirs = 'their number ' + request['their_ref'] if request.get('their_ref') else ''
-    return '  '.join(part for part in (ref, company, went, tracker.STATE_WORDS.get(request['state'], request['state']), theirs) if part)
+    return '  '.join(part for part in (ref, company, went, tracker.request_states(state)[ref], theirs) if part)
 
 
 # Replies quote the letter they answer, and our letters name the very outcomes the rules look for: "the specific reason
@@ -419,7 +435,16 @@ def read_reply(state, ref, text):
     theirs = without_our_words(text, our_letters(state, request))
     broker, kind = state['brokers'][request['broker']], classify(theirs, state.get('learned', ()))
     result = {'ref': ref, 'broker': broker['name'], 'kind': kind, 'meaning': MEANING[kind] + noted, 'answer': None}
+    settled = SETTLED.get(request['state'])
+    if request['state'] == 'suppressed' and request.get('via') == 'form':
+        settled = 'the opt-out was successful'
+    if request['law'] == 'ley_7593' and kind in templates.ANSWERS and not settled:
+        result['meaning'] += ' ' + laws.REGULATOR[request['law']][1]
     records.log(request, 'Reply: ' + kind + '.')
+    if kind == 'bounced':
+        request['bounced_to'] = broker.get('email')
+    if kind == 'click_link' and not settled:
+        result['meaning'] += ' If the link fails, run "formproblem ' + ref + ' broken".'
     number = their_ref(text, theirs)
     if number and number != request.get('their_ref'):  # the first one stays theirs; a later one is kept in the log
         records.log(request, 'Their reference: ' + number + '.')
@@ -450,11 +475,11 @@ def read_reply(state, ref, text):
             request.update(subject=subject, body=body)
         request.update(state='draft', draft=outbound.write_draft(mine, moved, request['subject'], request['body'], ref, 'request'))
         result['meaning'] += ' The letter now goes to ' + moved + '. It is on your send page.'
-    elif kind in templates.ANSWERS and request['state'] in SETTLED:
-        # They already said it is deleted, or that they hold nothing. A demand or "use our form" after that is most often
+    elif kind in templates.ANSWERS and settled:
+        # They already reported an outcome. A demand or "use our form" after that is most often
         # their autoreply again; reopening would answer it, then send the final notice and list them for a complaint
         # about a request they closed. It is logged and changes nothing.
-        result['meaning'] = ('They already said ' + SETTLED[request['state']] + ', so this changes nothing and nothing is sent. '
+        result['meaning'] = ('They already said ' + settled + ', so this changes nothing and nothing is sent. '
                              'It is most likely their automatic reply again. If they really want more from you, answer them yourself.')
         records.log(request, 'Kept as ' + request['state'] + ': a later reply read as ' + kind + ' changes nothing.')
     elif kind == 'use_form' and request['state'] != 'form' and any(re.search(r'\bform submitted\b', line, re.I) for line in request['log']):
@@ -463,12 +488,16 @@ def read_reply(state, ref, text):
         result['meaning'] = 'They point to their web form again, but it was already submitted, so nothing changes.'
     elif kind in ('use_form', 'bounced') and addresses.form_url(broker):
         # You are right here, so filling their form beats arguing about it by email: the form they named, not just their home page.
+        if kind == 'use_form' and request.get('via') != 'form':
+            request['email_body'] = request['body']
         request.update(state='form', via='form', body=templates.form_text(profile, request['law'], ref))
         link = formcheck.form_link(text, broker, person.for_broker(profile, broker), ref) if kind == 'use_form' else ''  # a link carrying your per-broker address is yours alone too
         if link:
+            if link != request.get('form_url'):
+                request.pop('form_check', None)
             request['form_url'] = link
         result['form'] = formcheck.request_form(state, request)
-        result['meaning'] += ' It is on your forms page now: run "forms".'
+        result['meaning'] += ' It is on your forms page now: run "forms". If it fails, run "formproblem ' + ref + ' broken".'
         set_aside = formcheck.strangers_forms(text, broker) if kind == 'use_form' else []
         if set_aside:
             result['meaning'] += (' Their reply also links a Google Form (' + ', '.join(set_aside) + '). Anyone can make one and it is not the form their record names, '
@@ -489,6 +518,13 @@ def read_reply(state, ref, text):
             records.log(request, 'Asked about the remaining email addresses.')
         else:
             request['state'] = kind
+    elif kind == 'suppressed' and request['state'] not in SETTLED:
+        if request.get('via') == 'form':
+            records.clear_mail(state, lambda item: item['ref'] == ref, sent=False)
+            request['state'] = 'suppressed'
+        elif request['state'] in ('sent', 'acknowledged', 'suppressed') or (request['state'] == 'answered' and any(k.startswith('form_') for k in request['answers'])):
+            request['state'] = 'suppressed'
+            result['meaning'] += ' The email request stays open for a deletion reply.'
     elif kind == 'received':
         request['state'] = 'acknowledged' if request['state'] == 'sent' else request['state']
     elif kind in templates.ANSWERS:

@@ -36,6 +36,11 @@ def write_send_page(state):
     follow_ups = [item['ref'] for item in items if item['label'] != 'request']
     for item in items:
         to, subject, body = item['to'], item['subject'], item['body']
+        if state.get('simplelogin'):
+            cards.append('<section><h2>' + e(item['broker']) + ' <small>' + e(item['ref']) + '</small></h2>'
+                         '<p>Use <code>send</code> for SimpleLogin. Opening a draft manually sends directly to the broker.</p>'
+                         '<p>' + e(subject) + '</p><pre>' + e(body) + '</pre></section>')
+            continue
         link, paste = mail_link(to, subject, body)
         # A mail link cannot choose the From address, and the letter says which one it is written from
         sender = person.for_broker(state['profile'], state['brokers'][state['requests'][item['ref']]['broker']])['email']
@@ -49,6 +54,8 @@ def write_send_page(state):
                      + ('<p><strong>This letter is too long for some mail apps to open in one go.</strong> If it opens empty, press Copy letter and paste it in.</p>' if paste else '') +
                      '<p>Or copy and paste: <button data-copy="' + e(to) + '">Copy address</button> <button data-copy="' + e(subject) + '">Copy subject</button> '
                      '<button data-copy="' + e(body) + '">Copy letter</button></p><pre>' + e(body) + '</pre></section>')
+    if state.get('simplelogin'):
+        return write_page('send.html', 'Letters to send', 'letters to send', 'SimpleLogin is on. Review these letters, then run <code>send</code>.', cards)
     return write_page('send.html', 'Letters to send', 'letters to send', 'Each button opens a ready letter in your own email. Press send, then come back for the next one. '
                       'If "Open in my mail app" does nothing, use the copy buttons and paste the letter into the mail you use in your browser. '
                       'When you are done, run <code>sent all</code> so the clock starts (in the menu: &quot;' + MENU_SEND + '&quot;, then yes). To leave one out, run <code>skip</code> with its reference first.', cards)
@@ -104,4 +111,6 @@ def write_forms_page(state):
     return write_page('forms.html', 'Forms to fill in', 'brokers that hide behind a form', 'These ones will not act on an email, so you fill in their form. Open it, pick "delete" and "do not sell or share", '
                       'paste your details, do their CAPTCHA, submit. Give them only what is on this page. If a form demands a photo of your ID, close the tab '
                       'and run <code>noid</code> with that reference: the request carries on without the form. '
+                      'For a broken form or verification link, run <code>formproblem REF broken</code>. To decline other required personal details, run '
+                      '<code>formproblem REF details</code>. Replace REF with the reference beside the broker. '
                       'When you are done, run <code>sent</code> with the references you submitted (in the menu: &quot;' + MENU_SEND + '&quot;, then yes).', cards)

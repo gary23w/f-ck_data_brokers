@@ -1,0 +1,63 @@
+"""Bounded HTTPS calls to mail providers. Never forward credentials on redirects."""
+
+import http.client
+import json
+import ssl
+from urllib.parse import quote
+
+from . import errors
+
+
+def message_id(value):
+    if not isinstance(value, str) or not value or value in ('.', '..'):
+        raise errors.Oops('The provider returned an invalid message ID. Stopped reading mail.')
+    return quote(value, safe='')
+
+
+def message_list(read):
+    """Turn incomplete provider metadata into a brief error without exposing mail or sign-in data."""
+    def checked(client, since):
+        try:
+            for sender, subject, ident, arrived, download in read(client, since):
+                if not all(value is None or isinstance(value, str) for value in (sender, subject, ident)):
+                    raise ValueError()
+                yield sender, subject, ident, arrived, download
+        except (ValueError, KeyError, TypeError, OverflowError, AttributeError):
+            raise errors.Oops('Unexpected message details from ' + client.host + '. Stopped reading mail.') from None
+    return checked
+
+
+class Rejected(errors.Oops):
+    def __init__(self, service, status, body):
+        self.status = status
+        self.code = ''
+        try:
+            value = json.loads(body)
+            if isinstance(value, dict) and isinstance(value.get('error'), str):
+                self.code = value['error']
+        except (ValueError, RecursionError):
+            pass
+        super().__init__(service + ' refused the request (HTTP ' + str(status) + '). Check your settings and permissions.')
+
+
+def request(host, path, headers, body=None, expect=(200,), raw=False, limit=1024 * 1024):
+    # Only the host and the status appear in errors. A response or URL can contain mail or a credential.
+    connection = http.client.HTTPSConnection(host, timeout=45, context=ssl.create_default_context())
+    try:
+        connection.request('GET' if body is None else 'POST', path, body, headers)
+        response = connection.getresponse()
+        data = response.read(limit + 1)
+        if response.status not in expect:
+            raise Rejected(host, response.status, data[:8192])
+        if len(data) > limit:
+            raise errors.Oops('Response from ' + host + ' was too large.')
+        if raw:
+            return data
+        value = json.loads(data)
+        if isinstance(value, dict):
+            return value
+    except (http.client.HTTPException, OSError, ValueError, RecursionError):
+        raise errors.Oops('Could not complete the request to ' + host + '. Check your connection and any sent mail before retrying.') from None
+    finally:
+        connection.close()
+    raise errors.Oops('Unexpected response from ' + host + '.')

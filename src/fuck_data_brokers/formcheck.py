@@ -256,7 +256,7 @@ class FormReader(html.parser.HTMLParser):
                 self.searches.add(self.form)
         elif tag == 'label':
             self.label = {'for': a.get('for', ''), 'text': [], 'controls': []}
-        elif tag == 'span' and 'required' in a.get('class', '') and self.label is not None:
+        elif tag == 'span' and 'required' in a.get('class', '').lower().split() and self.label is not None:
             self.label['text'].append('*')
         elif tag == 'input' and kind == 'hidden' and a.get('name', '').lower() == 'required':
             # Mail-a-form scripts list the fields that must be filled in a hidden box.
@@ -351,9 +351,9 @@ def check_form(url, broker, read=None):
         needs = sorted(set(needs) | {'identity document'})
     words = ['Made with ' + form['made_with'] + '.']
     if needs:
-        words.append('It insists on: ' + ', '.join(needs) + '. Your letter did not give them ' + ('that' if len(needs) == 1 else 'those') + '. ' +
-                     ('A document or a photo of you is a wall: run "noid" for this request instead. ' if 'identity document' in needs or 'photo of you' in needs else '') +
-                     'You can leave it: your request by email stands.')
+        words.append('It insists on: ' + ', '.join(needs) + '.')
+        if 'identity document' in needs or 'photo of you' in needs:
+            words.append('Close the form and run "noid" with its reference.')
     else:
         words.append('It needs nothing your letter did not already give them.')
     if may_need:
@@ -383,7 +383,10 @@ def form_check(state, ref, url=''):
     try:
         found = check_form(url, broker, read=lambda page, whose: read_page(page, whose, given))
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as problem:
-        raise errors.Oops('Their form could not be read: ' + (str(getattr(problem, 'reason', '') or problem) or type(problem).__name__)[:160]) from None
+        raise errors.Oops('Their form could not be read: ' + (str(getattr(problem, 'reason', '') or problem) or type(problem).__name__)[:160]
+                          + '. If it also fails for you, run "formproblem ' + request['ref'] + ' broken".') from None
+    if found['needs'] and not {'identity document', 'photo of you'}.intersection(found['needs']):
+        found['meaning'] += ' To decline the extra details, run "formproblem ' + request['ref'] + ' details".'
     if GOOGLE_FORMS.match(url) and not form_host_allowed(url, broker):
         found['meaning'] = ('This Google Form is not the one in ' + broker['name'] + '\'s record, and anyone can make one: fill it in only if you know it is theirs. ') + found['meaning']
     request['form_check'] = {k: found[k] for k in ('url', 'made_with', 'needs', 'may_need', 'optional', 'checked', 'meaning')}

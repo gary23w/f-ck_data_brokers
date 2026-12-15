@@ -96,9 +96,41 @@ You do not need to pay for an email service. Pick whichever is easier.
 
 **The send page (no setup at all).** After writing letters, the tool gives you a page called `send.html`. Open it in your browser. Each letter has a button that opens it in your email, already addressed and written. Press send. Next. If the button does not open your email, the page also has copy buttons for the address, the subject and the letter. When you are done, run `python fuck_data_brokers.py sent all` so the clock starts.
 
-**Let the tool send them.** Run `python fuck_data_brokers.py send`. It sends through your own mailbox and knows the settings for Gmail, Outlook, Yahoo and iCloud. It asks for an *app password*, which you create in your email account's security settings after turning on two-step sign-in. The password is used once and never saved.
+**Let the tool send them.** Run `python fuck_data_brokers.py send`. It knows the servers for Gmail, Yahoo and iCloud. For other providers, enter the sending server when asked. You can include a port, for example `127.0.0.1:1025`. Use your provider’s *app password*. By default the tool forgets it when it exits.
+
+### Proton Mail Bridge and custom servers
+
+Run `python fuck_data_brokers.py setup --mail bridge` to save the servers and usernames shown in Bridge. The defaults are SMTP at `127.0.0.1:1025` and IMAP at `127.0.0.1:1143`, both using STARTTLS. Match the ports and connection modes in [Bridge settings](https://proton.me/support/comprehensive-guide-to-bridge-settings). Use the password Bridge generates. If certificate verification fails, export Bridge’s TLS certificate and enter the path to the certificate PEM file in setup. Keep the private key separate. The tool checks the server’s name and certificate before login.
+
+For other providers use `setup --mail smtp`. Choose `ssl` for TLS from the first byte or `starttls` to upgrade before login. Server settings go in `mail.json` beside your records. To let scheduled runs sign in, add `--remember` to either setup command. Passwords go to Windows Credential Manager, macOS Keychain or Linux Secret Service (requires `/usr/bin/secret-tool`). If the password manager is unavailable, use environment variables. Run `setup --mail clear` to remove saved settings and credentials.
+
+Environment variables take precedence. Both `FDB_SMTP_` and `FDB_IMAP_` accept `HOST`, `PORT`, `SECURITY`, `USER` and `PASS` as suffixes. For example, use `FDB_IMAP_HOST=127.0.0.1`, `FDB_IMAP_PORT=1143`, and `FDB_IMAP_SECURITY=starttls`. IMAP otherwise defaults to TLS on 993 and can reuse the SMTP login. `FDB_MAIL_CA_FILE` adds a trusted certificate for these two connections. Saved passwords are tied to the configured server settings.
 
 A separate mailbox can keep replies out of your main inbox. [Using Hide My Email or another alias?](#can-i-use-hide-my-email-for-broker-replies)
+
+### Microsoft 365 or Outlook with Microsoft Graph
+
+Run `python fuck_data_brokers.py setup --mail graph` with the client ID of your own [public client app registration](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration). Enable public client flows. Use delegated `User.Read`, `Mail.Send` and `Mail.Read` permissions. Enter your tenant ID or use `common` for a registration that accepts your account type.
+
+Run `send` or `inbox` and follow the [Microsoft device sign-in](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code) prompt. The primary signed-in mailbox must match your first address in setup. Use `setup --mail graph --remember` to request offline access and keep a refresh token in your system password manager. For unattended runs you can also supply a current `FDB_GRAPH_ACCESS_TOKEN`. No mailbox password is needed.
+
+API inbox checks cover the Inbox folder and use read-only operations. The same sender and request checks apply as with IMAP. A provider accepting a message starts the reminder clock. It does not prove delivery. If the connection fails during submission, check Sent before retrying. OAuth is available from the CLI only.
+
+### Gmail with Google sign-in
+
+Enable the Gmail API in your own Google Cloud project and create a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). Set `FDB_GMAIL_CLIENT_SECRET` from that client and enter its client ID when you run `python fuck_data_brokers.py setup --mail gmail`. Open the printed sign-in URL in a browser on the same computer. The tool requests Gmail send and read-only permissions and checks that you signed in to your first setup address.
+
+Without `--remember`, sign-in happens during `send` or `inbox`. Add `--remember` to the setup command to store a refresh token for scheduled runs. Keep the desktop client secret available in the environment for token refresh. A current `FDB_GMAIL_ACCESS_TOKEN` also works for unattended runs.
+
+### Send through SimpleLogin
+
+Use the mailbox that owns the alias as your first email in setup. Mark it reply-only and give the addresses brokers know if you want to keep that mailbox out of the letter. Otherwise the letter still lists it for lookup.
+
+1. Set `FDB_SIMPLELOGIN_API_KEY` to your [SimpleLogin API key](https://app.simplelogin.io/dashboard/api_key). Keep it out of command arguments and chat.
+2. Run `python fuck_data_brokers.py setup --simplelogin auto` to create one random alias per broker when sending. To reuse a particular alias, replace `auto` with its numeric ID. Use an enabled alias that forwards only to your configured mailbox. In automatic mode make it your default SimpleLogin mailbox.
+3. Run `send` or `auto --send`. SimpleLogin creates or reuses the broker contact and relays your message through its [reverse alias](https://simplelogin.io/docs/getting-started/send-email/). This requires a plan with sending enabled. A failed lookup leaves the letter queued. Forwarded replies with an unfamiliar sender need manual review with `reply`.
+
+Draft files still address the broker directly. Use the CLI to send through SimpleLogin. To resume direct sending, run `setup --simplelogin off`. Local alias IDs are retained for reuse. No aliases are deleted.
 
 ## Put it on a schedule
 
@@ -108,7 +140,7 @@ One command does everything that needs no decision from you:
 python fuck_data_brokers.py auto
 ```
 
-It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, using the app password in the `FDB_SMTP_PASS` environment variable.
+It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, using a saved mail credential or the app password in the `FDB_SMTP_PASS` environment variable.
 
 Run it once a week and the whole list is covered in a few months without you thinking about it. On Linux or macOS, add a line to your crontab. On Windows, create a weekly task in Task Scheduler that runs the same command.
 
@@ -118,15 +150,39 @@ Run it once a week and the whole list is covered in a few months without you thi
 
 It can read the replies too. `python fuck_data_brokers.py inbox`, or `auto --inbox`, signs in to your mailbox with the same app password, only looks, and acts only on mail from the broker's own domain that names your request. No app password? Paste each reply into `reply`.
 
+A broker that reports a successful opt-out may still hold your information. The request list shows **opted out, deletion unconfirmed** separately. That finishes an opt-out form like [OpenPeopleSearch’s](https://openpeoplesearch.com/Consumer). An email request for deletion still gets a reminder if the broker never confirms deletion.
+
 ## When a broker says "use our form"
 
 Some will not act on an email. They want you on their web form, behind a CAPTCHA, because a company that scrapes the internet with bots would like to be sure you are not a bot.
 
 Run `python fuck_data_brokers.py forms`. You get a page with a link to each broker's own form and copy buttons for exactly what to paste. You fill it in, you do the CAPTCHA, you press submit. Then tell the tool: `python fuck_data_brokers.py sent req-1a2b3c4d`.
 
+When `list` says **form sheet written, not submitted**, run `forms --limit 0` to see the forms already waiting. `send` only sends email. `sent all` leaves forms alone, so record each submitted form by its reference.
+
 Before you open one, `python fuck_data_brokers.py checkform req-1a2b3c4d` reads the form and tells you what it would take from you: what is required, what you can leave empty, and whether it insists on anything your letter never gave them, like a phone number, street address, birthday or ID. It reads the page only from the broker's own website or a known privacy form service (OneTrust, Google Forms and the like), with no cookies and nothing about you, and fills in nothing. When a reply says "use our form" and links to it, that link is the one kept.
 
 If your network requires an HTTPS proxy for a site, the tool skips that form check. It cannot verify which address the proxy would contact. You can still open the form yourself.
+
+### What if the form or verification link fails?
+
+Use the reference from `list`. If the form fails or a verification link has expired, ask for a working link or another way to finish by email.
+
+```
+python fuck_data_brokers.py formproblem req-1a2b3c4d broken
+```
+
+Leave optional fields blank. If a form requires your street address, phone number or other personal details you want to keep private, decline them.
+
+```
+python fuck_data_brokers.py formproblem req-1a2b3c4d details
+```
+
+`checkform` only reads the page. `formproblem` takes the form off the waiting list and drafts one follow-up to the broker using the original reference. Review it on the send page. It goes out with `send` or a scheduled `auto --send`. Use `skip REF` to cancel the draft and restore the previous status.
+
+If you have no working email thread, the request goes on hold. Nothing is sent or marked submitted. Check the broker’s own privacy page for another way to reach them. When you are ready to try again, run `formproblem REF retry`.
+
+### What if the form requires ID?
 
 If a form demands a photo of your ID, close the tab. They sell personal data. They are not getting more of it from you.
 
@@ -256,7 +312,12 @@ Pick where you live in setup. The tool uses that choice to select local brokers 
 | Trinidad and Tobago | The broker's own privacy policy | No route configured in this tool |
 | Guyana | The broker's own privacy policy | No route configured in this tool |
 | Suriname | The broker's own privacy policy | No route configured in this tool |
+| Paraguay | Privacy policy until [Law 7593/2025](https://www.bacn.gov.py/leyes-paraguayas/12924/ley-n-7593-2025-de-proteccion-de-datos-personales-en-la-republica-del-paraguay) takes effect | National Data Protection Agency once the law applies |
 | Anywhere else | The broker's own privacy policy | No route configured in this tool |
+
+**In Paraguay?** [Dateas lists graduates in Paraguay](https://www.dateas.com/es/explore/titulacion-grado-posgrado-paraguay). Its [removal form](https://www.dateas.com/es/baja_datos) asks for the exact listing URL. Article 57 of [Law 7593/2025](https://www.bacn.gov.py/leyes-paraguayas/12924/ley-n-7593-2025-de-proteccion-de-datos-personales-en-la-republica-del-paraguay) sets a 24-month delay after [publication on 27 November 2025](https://www.vouga.com.py/wp-content/uploads/2025/11/PROTECCION-DE-DATOS-PERSONALES.pdf#page=7). From 27 November 2027, new requests invoke Articles 26, 30 and 31. If an answer is inadequate, Article 51 allows only fifteen business days from that answer to file a complaint. Keep a copy and proof that you sent the request.
+
+**In Guyana?** The tool uses the broker’s privacy policy. [Act 18 of 2023](https://officialegazette.gov.gy/publications/8c58dcd0-d965-40bc-98dc-d0d965f0bce7) requires a commencement order. We have yet to verify one.
 
 **In the EU, UK or Brazil?** The broker list comes from US registries, because the US is where brokers are made to register. Your law still reaches them: the GDPR covers a company outside the EU that offers services to people in the EU or tracks what they do there (Article 3(2)), the UK GDPR does the same for people in the UK (Article 3(2)), and Brazil's law covers a company that processes the data of people in Brazil (Article 3). Add any broker from your own country with the `add` command.
 
@@ -362,6 +423,8 @@ The list comes from official public registries, where companies have to register
 - the [Texas Secretary of State](https://texas-sos.appianportalsgov.com/data-broker-registry)
 
 Together that is more than 700 companies. You do not have to live in any of those states to write to them. A company registered in more than one place is written to once.
+
+You can also [search Vermont’s registry](https://bizfilings.vermont.gov/databrokersearch/Search) by name or record number. The search requires human verification. The bundled list does not yet include a Vermont import. [Vermont’s spreadsheet requirement](https://legislature.vermont.gov/statutes/section/09/062/02446) takes effect on January 1, 2027.
 
 A job in this repository checks California's registry every hour. When a new broker registers there, it is on the list within the hour, and the commit says who it was. Oregon and Texas do not allow programs to fetch their lists, so those are downloaded by hand from the official pages and added with `update-list --from`.
 

@@ -86,6 +86,32 @@ class CliTests(FdbCase):
         self.assertNotIn('Alpha Forms Inc', page)
         self.assertNotIn('Gamma Forms Ltd', page)
 
+    def test_form_sheets_are_never_advertised_as_unsent_email(self):
+        self.person()
+        self.state['brokers'] = {'me-form': {'name': 'Form Only', 'email': '', 'website': 'https://form.example.com'}}
+        sheet = tracker.prepare_forms(self.state)[0]
+        storage.save(self.state)
+
+        def run(*args):
+            with contextlib.redirect_stdout(io.StringIO()) as shown:
+                self.assertEqual(cli.main(args), 0)
+            return shown.getvalue()
+
+        for command in ('list', 'find', 'status'):
+            shown = run(command)
+            self.assertIn('form sheet written, not submitted', shown)
+            self.assertNotIn('letter written, not sent', shown)
+        with mock.patch('builtins.input', side_effect=AssertionError), mock.patch.object(outbound, 'smtp_send') as send:
+            for command in ('letters', 'send'):
+                self.assertIn('forms --limit 0', run(command))
+            self.assertEqual(tracker.send_all(self.state), [])
+            send.assert_not_called()
+        run('sent', 'all')
+        self.assertIn('form sheet written', run('list'))
+        run('sent', sheet['ref'])
+        self.assertIn('sent, waiting', run('list'))
+        self.assertNotIn('forms --limit 0', run('send'))
+
     def test_cli_list_shows_every_request_with_the_brokers_own_number_and_hides_the_companies_to_share(self):
         # Issue 115: one line per request, the broker's number beside ours; --hide leaves the companies out of a list to share.
         request = self.sent_request('california')

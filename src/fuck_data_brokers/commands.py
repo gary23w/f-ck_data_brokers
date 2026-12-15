@@ -10,7 +10,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from . import VERSION, addresses, errors, formcheck, inbound, laws, outbound, pages, person, prompts, records, registry, replies, roster, storage, tracker
+from . import VERSION, addresses, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, prompts, records, registry, replies, roster, storage, tracker
 
 
 def pick_place(default):
@@ -18,7 +18,7 @@ def pick_place(default):
     print('Which location should the tool use for your request? Choose Anywhere else for a general privacy-policy request.')
     for number, key in enumerate(keys, 1):
         label, law = laws.PLACES[key]
-        print('   ' + str(number) + '. ' + label + (' (privacy policy)' if law == 'policy' and key != 'other' else ''))
+        print('   ' + str(number) + '. ' + label + (' (privacy policy)' if laws.applicable(law) == 'policy' and key != 'other' else ''))
     while True:
         answer = prompts.ask('Pick a number', str(keys.index(default) + 1 if default in keys else len(keys))).lower()
         if answer in ('/back', '/forward'):
@@ -47,7 +47,12 @@ def region_prompt(country):
     return 'County, province, state or other region'
 
 
-def do_setup(state):
+def do_setup(state, mail=None, remember=False):
+    if remember and mail in (None, 'clear'):
+        raise errors.Oops('Use --remember with setup --mail and a provider.')
+    configure = cloudmail.configure if mail in cloudmail.PROVIDERS else mailsettings.configure
+    if mail and (state.get('profile') or mail == 'clear'):
+        return configure(state.get('profile'), mail, remember)
     old = dict(state.get('profile') or {})
     print('\nWhose details should the brokers remove? Your answers are saved on this computer.')
     print('When you send a request, the broker receives the details in that letter.')
@@ -111,6 +116,8 @@ def do_setup(state):
         print(str(len(rewritten)) + ' letter' + 's' * (len(rewritten) != 1) + ' not sent yet now carry these details.')
     if old['place'] == 'california':
         print('\n' + person.DROP_TIP)
+    if mail:
+        configure(saved, mail, remember)
 
 
 def do_import(state):
@@ -128,7 +135,7 @@ BROKER_REGIONS = {
     'North America': {*laws.US_PLACES, 'quebec', 'canada_other', 'mexico', 'costa_rica', 'el_salvador', 'nicaragua', 'panama', 'dominican_republic', 'jamaica', 'barbados', 'bahamas',
                       'belize', 'guatemala', 'honduras', 'trinidad_tobago'},
     'Oceania': {'australia', 'new_zealand'},
-    'South America': {'argentina', 'brazil', 'chile', 'colombia', 'ecuador', 'peru', 'uruguay', 'guyana', 'suriname'},
+    'South America': {'argentina', 'brazil', 'chile', 'colombia', 'ecuador', 'peru', 'uruguay', 'guyana', 'suriname', 'paraguay'},
 }
 
 
@@ -166,6 +173,12 @@ def browse_brokers(state):
         print('Based on recorded coverage. Brokers without a known region are under Region unspecified.')
 
 
+def forms_hint(state):
+    count = sum(records.form_waiting(r) for r in state['requests'].values())
+    if count:
+        print('Forms waiting for you: ' + str(count) + '. Run "forms --limit 0" to see them. After submitting each one, run "sent REF" with its reference.')
+
+
 def do_letters(state, limit=20, match=None, everything=False):
     if person.need_profile(state) and not state['brokers']:  # no list yet (the region menu can be left without one): get it now
         print('\nGetting the list of data brokers first...')
@@ -176,7 +189,9 @@ def do_letters(state, limit=20, match=None, everything=False):
     if everything and made:
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
     if not made:
-        print('\nNo new letters to write. Everyone ' + ('matching "' + match + '" ' if match else '') + 'has been asked, publishes no email address (see "forms", or "apps" for a platform), or you have no brokers yet (run "brokers").')
+        scope = ' for this filter' if match else ''
+        print('\nNo new letters to write' + scope + '. Run "list" to see existing requests or "forms" for brokers without email.')
+        forms_hint(state)
         want = str(match or '').strip().lower()
         if want and roster.apps_avoided(state):
             skipped_apps = [b['name'] for k, b in sorted(state['brokers'].items(), key=lambda item: item[1]['name'].lower())
@@ -185,13 +200,23 @@ def do_letters(state, limit=20, match=None, everything=False):
                 print('Skipped app-* platform' + 's' * (len(skipped_apps) != 1) + ' (app-* platforms are turned off; run "apps on" to allow named ones): '
                       + ', '.join(skipped_apps[:5]) + (' ... and ' + str(len(skipped_apps) - 5) + ' more' if len(skipped_apps) > 5 else '') + '.')
         return
-    print('\nEach letter includes your name and email address, plus any second email, locality, region and country or territory you supplied.')
+    if state['profile'].get('reply_only'):
+        print('\nEach letter lists your name, lookup addresses and any location details you supplied.')
+    else:
+        print('\nEach letter includes your name and email address, plus any second email, locality, region and country or territory you supplied.')
     print('\nWrote ' + str(len(made)) + ' letters. Drafts are in ' + str(storage.home() / 'outbox') + '\n')
     for request in made[:5]:
         broker = state['brokers'][request['broker']]
         print('  ' + request['ref'] + '  ' + broker['name'] + '  <' + broker['email'] + '>')
     if len(made) > 5:
         print('  ... and ' + str(len(made) - 5) + ' more.')
+    if state.get('simplelogin'):
+        print('\nReview the letters here, then run "send" to use SimpleLogin. Opening a draft manually bypasses your alias.\n  ' + pages.write_send_page(state))
+        return
+    settings = mailsettings.load()
+    if settings:
+        print('\nReview the letters here, then run "send" with your saved mail settings.\n  ' + pages.write_send_page(state))
+        return
     print('\nSending costs nothing. Use the free mailbox you already have. Two ways:')
     print('  1. Open this page and click one button per letter, then run "sent all" (in the menu: "' + pages.MENU_SEND + '", then yes):')
     print('       ' + pages.write_send_page(state))
@@ -216,26 +241,45 @@ def do_forms(state, limit=10, match=''):
     print('Open this page. It has each form and your details ready to paste:\n  ' + pages.write_forms_page(state))
     print('You press submit and you do the CAPTCHA. Then run "sent" with the references you finished (in the menu: "' + pages.MENU_SEND + '", then yes).')
     print('If a form demands a photo of your ID, close the tab and run "noid" with its reference. The request carries on without it.')
+    print('If the form fails, run "formproblem REF broken". To decline other required personal details, run "formproblem REF details".')
+
+
+def mail_password(profile, protocol):
+    return mailsettings.password(profile, protocol) or prompts.read_prompt('App password for ' + profile['email'] + ' (not saved): ', secret=True)
 
 
 def do_send(state, limit=20):
-    if not outbound.smtp_host(person.need_profile(state)):  # a provider it does not know (issue #44): ask, the way it asks for the password
-        host = prompts.ask('Sending (SMTP) server for ' + addresses.email_domain(state['profile']['email']) + ', from your provider\'s help pages (Enter if you do not know it)')
-        if host:  # never guessed; kept for this run only, so "inbox" in the same session finds it too
-            os.environ['FDB_SMTP_HOST'] = host
-    outbound.check_sign_in(state['profile'])
-    password = None if os.environ.get('FDB_SMTP_PASS') or not outbound.smtp_host(state['profile']) else prompts.read_prompt('App password for ' + state['profile']['email'] + ' (not saved): ', secret=True)
-    done = tracker.send_all(state, limit, password)
-    print(('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.') if done else 'Nothing is waiting to be sent.')
-    if tracker.held(state):
-        print('\nNot sent: ' + ', '.join(sorted(set(tracker.held(state).values()))) + '. ' + tracker.HELD + '\n  ' + pages.write_send_page(state))
+    profile = person.need_profile(state)
+    if not tracker.send_queue(state, limit):
+        done = []
+    elif mailsettings.load(profile).get('transport') in cloudmail.PROVIDERS:
+        done = tracker.send_all(state, limit, interactive=True)
+    else:
+        if not outbound.smtp_host(person.need_profile(state)):  # a provider it does not know (issue #44): ask, the way it asks for the password
+            host = prompts.ask('Sending (SMTP) server (host or host:port) for ' + addresses.email_domain(state['profile']['email']) + ', from your provider\'s help pages (Enter if you do not know it)')
+            if host:  # never guessed; kept for this run only, so "inbox" in the same session finds it too
+                mailsettings.endpoint(state['profile'], 'SMTP', env={**os.environ, 'FDB_SMTP_HOST': host})
+                os.environ['FDB_SMTP_HOST'] = host
+        outbound.check_sign_in(state['profile'])
+        password = mail_password(state['profile'], 'SMTP') if outbound.smtp_host(state['profile']) else None
+        done = tracker.send_all(state, limit, password)
+    if done:
+        print('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.')
+    else:
+        print('No email to send with this limit.' if limit <= 0 else 'No email is waiting for automatic sending.')
+        forms_hint(state)
+    held = tracker.held(state)
+    if held:
+        print('\nNot sent: ' + ', '.join(sorted(set(held.values()))) + '. ' + tracker.HELD + '\n  ' + pages.write_send_page(state))
 
 
 def send_menu(state):
     """The menu's send step. The free way is the send page's buttons, and the menu had no way to say they were used: a
     letter sent from the page stayed a draft, nothing chased it, and the broker's reply to it was refused (issue #96)."""
     if records.unsent(state) or any(records.form_waiting(r) for r in state['requests'].values()):
-        if prompts.ask('\nDid you send them yourself, with the buttons on your send page or forms page? (y/N)').lower() in ('y', 'yes'):
+        question = ('Did you already send letters or submit forms yourself?' if state.get('simplelogin') else
+                    'Did you send them yourself, with the buttons on your send page or forms page?')
+        if prompts.ask('\n' + question + ' (y/N)').lower() in ('y', 'yes'):
             refs = prompts.ask('Which ones? Their references, with spaces between them (Enter for every letter on your send page)').split()
             print('Marked as sent: ' + (', '.join(tracker.record_sent(state, refs or ['all'])) or 'nothing') + '\nThe clock is running. They hate that.')
             return
@@ -262,7 +306,9 @@ def do_reply(state, ref=None, file=None):
     print('\n' + result['broker'] + ': ' + result['meaning'])
     if result['answer']:
         answer = result['answer']
-        if answer.get('to'):
+        if answer.get('to') and state.get('simplelogin'):
+            print('\nReview your answer here, then run "send" to use SimpleLogin.\n  ' + pages.write_send_page(state))
+        elif answer.get('to'):
             print('\nYour answer is written. Reply to their email with this text. It is also on your send page:\n  ' + pages.write_send_page(state) + '\n\n' + answer['body'])
         else:
             print('\nYour answer is written. Reply to their email with this text:\n\n' + answer['body'])
@@ -274,7 +320,7 @@ def do_chase(state):
         print('\nNobody to chase today. Come back when they are late. They will be late.')
     print(''.join('\nReminder for ' + item['broker'] + (' placed on your forms page.\n' if item.get('form') else ' written.\n') for item in out['reminders']), end='')
     if any(item.get('to') for item in out['reminders']):
-        print('\nSend the reminders from your send page, or run "send":\n  ' + pages.write_send_page(state))
+        print('\nReview your reminders here, then run "send".\n  ' + pages.write_send_page(state))
     if any(item.get('form') for item in out['reminders']):
         print('\nSubmit the form reminders from your forms page, then run "sent" with their references:\n  ' + pages.write_forms_page(state))
     for item in out['complaints']:
@@ -283,12 +329,16 @@ def do_chase(state):
 
 def do_inbox(state):
     missing = []
-    found = inbound.inbox(state, None if not inbound.imap_host(person.need_profile(state)) or os.environ.get('FDB_SMTP_PASS') else prompts.read_prompt('App password for ' + state['profile']['email'] + ' (not saved): ', secret=True), missing=missing)
+    if mailsettings.load(person.need_profile(state)).get('transport') in cloudmail.PROVIDERS:
+        found = inbound.inbox(state, missing=missing, interactive=True)
+    else:
+        inbound.imap_host(state['profile'])
+        found = inbound.inbox(state, mail_password(state['profile'], 'IMAP'), missing=missing)
     print('\n\n'.join(item['broker'] + ': ' + item['meaning'] for item in found) or 'No new replies.')
     if missing:
         print('\n' + inbound.MISSING_FOLDERS + ', '.join(missing))
     if any(item['answer'] and item['answer'].get('to', True) for item in found):
-        print('\nYour answers are written. Send them from your send page, or run "send":\n  ' + pages.write_send_page(state))
+        print('\nReview your answers here, then run "send".\n  ' + pages.write_send_page(state))
 
 
 def do_more(state):
@@ -431,9 +481,10 @@ def do_update_list(args):
 
 def do_find(state, text):
     found = roster.find_brokers(state, text)
+    shown = tracker.request_states(state)
     # Issue 115: each letter's reference under its company, for a reply whose subject line lost it.
     print(''.join('  ' + broker['name'] + '  <' + (broker['email'] or 'no email, form only') + '>  ' + broker['status'] + '\n'
-                  + ''.join('      ' + '  '.join(part for part in (r['ref'], 'sent ' + r['sent'] if r['sent'] else '', tracker.STATE_WORDS.get(r['state'], r['state']), 'their number ' + r['theirs'] if r['theirs'] else '') if part) + '\n' for r in broker['requests'])
+                  + ''.join('      ' + '  '.join(part for part in (r['ref'], 'sent ' + r['sent'] if r['sent'] else '', shown[r['ref']], 'their number ' + r['theirs'] if r['theirs'] else '') if part) + '\n' for r in broker['requests'])
                   for broker in found['brokers'])
           + str(found['matching']) + ' brokers match.' + (' Showing the first 50.' if found['matching'] > 50 else ''))
 
@@ -523,6 +574,18 @@ def do_noid(state, ref):
     print('\n' + result['broker'] + ': ' + result['meaning'])
     if result.get('answer'):
         print('\nYour answer is written and on your send page:\n  ' + pages.write_send_page(state) + '\n\n' + result['answer']['body'])
+
+
+def do_form_problem(state, ref=None, reason=None):
+    ref = ref if ref is not None else prompts.ask('Request reference (req-...)')
+    if reason is None:
+        reason = prompts.ask('Type broken for a failed form or verification link, details to decline extra information, or retry to resume').lower()
+    result = tracker.form_problem(state, ref, reason)
+    print('\n' + result['broker'] + ': ' + result['meaning'])
+    if result['answer']:
+        print(pages.write_send_page(state))
+    elif reason == 'retry' and records.form_waiting(state['requests'][result['ref']]):
+        print(pages.write_forms_page(state))
 
 
 def do_checkform(state, ref, url=''):

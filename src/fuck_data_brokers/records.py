@@ -33,8 +33,9 @@ def form_waiting(request):
 
 def queue(state, profile, broker, ref, label, subject, body):
     """Put a follow-up email in the queue and write it as a draft file too."""
+    draft = outbound.write_draft(person.for_broker(profile, broker), broker['email'], subject, body, ref, label)
     state.setdefault('mail', []).append({'ref': ref, 'label': label, 'subject': subject, 'body': body})
-    return outbound.write_draft(person.for_broker(profile, broker), broker['email'], subject, body, ref, label)
+    return draft
 
 
 def clear_mail(state, match, sent=True):
@@ -47,6 +48,14 @@ def clear_mail(state, match, sent=True):
         if not match(item):
             kept.append(item)
             continue
+        if request and request['state'] == 'form_followup' and item['label'].startswith('answer-form_'):
+            previous = request.pop('form_previous')
+            request['state'] = 'answered' if sent else previous
+            if sent and previous == 'form' and not request.get('reminded'):
+                # Before formproblem existed, a redirect replaced the email body with form text.
+                # Keep that text if necessary rather than inventing what the original letter said.
+                request['body'] = request.pop('email_body', request['body'])
+                request.pop('via', None)
         if request and not sent:
             kind = 'final_notice' if item['label'] == 'final-notice' else item['label'].replace('answer-', '', 1)
             request['answers'] = [k for k in request['answers'] if k != kind]

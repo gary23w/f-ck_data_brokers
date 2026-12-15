@@ -34,8 +34,21 @@ def take(state, found):
             request.pop('draft', None)
             request.update(via='form', subject=laws.LAW_NAME[request['law']] + ' [' + request['ref'] + ']', body=templates.form_text(person.need_profile(state), request['law'], request['ref']))
             records.log(request, 'The list now gives only their form: written as a form sheet.')
-        elif broker and broker['email'] and request['state'] == 'draft' and request.get('via') != 'form' and old_addresses.get(request['broker']) != broker['email']:
+        elif broker and broker['email'] and request['state'] == 'draft' and old_addresses.get(request['broker']) != broker['email']:
             profile = person.for_broker(person.need_profile(state), broker)
+            if request.get('via') == 'form':
+                # Only a first, unsent form can switch to a newly published address. A broker may have
+                # explicitly sent someone to a form after a letter, and a submitted form needs no second copy.
+                if (request['sent_at'] or old_addresses.get(request['broker']) != '' or request['broker'] in state.get('skip', ())
+                        or is_app(request['broker']) or (broker.get('business') and not state.get('business'))
+                        or profile['place'] not in broker.get('only', laws.PLACES)):
+                    continue
+                subject, body = templates.first_letter(profile, broker, request['law'], request['ref'])
+                request['draft'] = outbound.write_draft(profile, broker['email'], subject, body, request['ref'], 'request')
+                request.update(subject=subject, body=body)
+                request.pop('via')
+                records.log(request, 'The broker now accepts email. Replaced the unsent form with a letter.')
+                continue
             request['draft'] = outbound.write_draft(profile, broker['email'], request['subject'], request['body'], request['ref'], 'request')
     return {'in_registry': len(found), 'new': added, 'with_email': sum(1 for b in found.values() if b['email'])}
 
@@ -139,7 +152,7 @@ def unwanted_apps(state):
     if not apps_avoided(state):
         return 0
     gone = [ref for ref, r in state.get('requests', {}).items()
-            if is_app(r.get('broker')) and not r.get('sent_at') and r.get('state') in ('draft', 'form')]
+            if is_app(r.get('broker')) and not r.get('sent_at') and r.get('state') in ('draft', 'form', 'form_blocked')]
     for ref in gone:
         del state['requests'][ref]
     return len(gone)
