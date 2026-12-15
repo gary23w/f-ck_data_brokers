@@ -3498,6 +3498,7 @@
   "privacy@epsilon.com": "Checked 2026-12-04. Epsilon's request page, the one Oregon lists with no email address beside it, says \"Please use the form below to submit your requests\" and gives a phone number for people in the United States who prefer not to ask online. It names no email address for requests.",
   "privacy@intentisfy.io": "Found by the daily check on 2026-11-29: intentisfy.io has no mail server, so nothing sent there can arrive.",
   "privcy@theswarm.com": "Checked 2026-12-05. California lists this address for Swarm Holdings, Inc. with a letter missing: its privacy policy and the Oregon and Texas registries all give privacy@theswarm.com. Reported in issue 80.",
+  "support@meadleybrothers.com": "Checked 2026-12-15. Texas lists the general support mailbox of My Lead Hawk, LLC (Meadley Bros.). Its contact page offers it for questions about lists, files and accounts, and it answers a privacy request with an order-support auto-reply. Its privacy policy names another address for deletion and opt-out requests; see \"found\".",
   "tgonzalez@maxmind.com": "Checked 2026-12-01. It is one employee's own work mailbox, not read for privacy requests. MaxMind wrote that day asking that requests stop going there and go to privacy@maxmind.com, which opens a ticket for its privacy team. Its privacy policy gives privacy@maxmind.com for privacy questions, rights requests and appeals."
  },
  "found": {
@@ -3614,6 +3615,13 @@
    "preferred": true,
    "email": "compliance@idatabasesolutions.com",
    "rights_url": "https://idatabasesolutions.com/privacy/"
+  },
+  "tx-20260180": {
+   "name": "My Lead Hawk, LLC",
+   "email": "privacy@meadleybrothers.com",
+   "rights_url": "https://meadleybrothers.com/privacy",
+   "checked": "2026-12-15",
+   "why": "Texas lists the general support mailbox (see \"dead\"). The privacy policy at meadleybrothers.com says the site is run by My Lead Hawk, LLC, doing business as Meadley Bros., and its Texas data broker notice gives this address for deletion and opt-out requests."
   }
  },
  "same": {
