@@ -108,6 +108,16 @@ class MailSettingsTests(FdbCase):
                 mailsettings.configure(self.profile, 'bridge', False)
             self.assertEqual(mailsettings.load(), {})
 
+    def test_setup_validates_the_local_certificate_before_saving(self):
+        certificate = Path(self.folder.name, 'test.pem')
+        certificate.write_text('test certificate')
+        with mock.patch('os.path.expanduser', side_effect=lambda p: self.folder.name if p == '~' else p), \
+                mock.patch.object(prompts, 'read_prompt', side_effect=[''] * 6 + [str(certificate)]), \
+                mock.patch.object(mailsettings, 'context') as check:
+            mailsettings.configure(self.profile, 'bridge', False)
+        check.assert_called_once()
+        self.assertEqual(mailsettings.load()['ca'], str(certificate.resolve()))
+
     def test_sending_server_accepts_a_port_without_saving_it(self):
         tracker.prepare(self.state, 1)
         seen, server, no_wait = self.mail_server()

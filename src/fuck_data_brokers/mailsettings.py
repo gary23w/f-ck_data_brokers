@@ -173,8 +173,14 @@ def configure(profile, transport, remember):
         # Only accept a regular certificate file chosen here by the local operator.
         # Reject network shares before Windows attempts to authenticate to them.
         path = os.path.abspath(os.path.expanduser(ca))
-        if path.startswith(('\\\\', '//')) or not os.path.isfile(path):
-            raise errors.Oops('Choose a local PEM certificate file or leave the field empty for system trust.')
+        home = os.path.realpath(os.path.expanduser('~'))
+        help_text = ('Choose a local PEM file inside your home directory or leave the field empty for system trust. '
+                     'To use a certificate elsewhere, set FDB_MAIL_CA_FILE.')
+        if path.startswith(('\\\\', '//')):
+            raise errors.Oops(help_text)
+        path = os.path.realpath(path)
+        if not path.startswith(home + os.sep) or not os.path.isfile(path):
+            raise errors.Oops(help_text)
         settings['ca'] = path
         context(settings)
     value = None

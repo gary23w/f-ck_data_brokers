@@ -581,11 +581,16 @@ def do_form_problem(state, ref=None, reason=None):
     if reason is None:
         reason = prompts.ask('Type broken for a failed form or verification link, details to decline extra information, or retry to resume').lower()
     result = tracker.form_problem(state, ref, reason)
-    print('\n' + result['broker'] + ': ' + result['meaning'])
     if result['answer']:
+        print('\nA follow-up is ready for review. Nothing has been sent. Use "send" to send queued mail.')
         print(pages.write_send_page(state))
-    elif reason == 'retry' and records.form_waiting(state['requests'][result['ref']]):
-        print(pages.write_forms_page(state))
+    elif reason == 'retry':
+        print('\nThe request is open again.')
+        if records.form_waiting(state['requests'][result['ref']]):
+            print(pages.write_forms_page(state))
+    else:
+        print('\nThis request is on hold. There is no working email thread to follow up on. '
+              'Check the broker’s privacy page for another route. Use "formproblem" with the saved reference and "retry" to resume.')
 
 
 def do_checkform(state, ref, url=''):
