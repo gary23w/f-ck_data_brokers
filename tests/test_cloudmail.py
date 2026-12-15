@@ -32,7 +32,8 @@ class GmailTests(FdbCase):
                 list(provider('token').messages(0))
             self.assertNotIn('private-value', str(caught.exception))
 
-    def test_callback_only_accepts_the_original_state_and_binds_the_code_to_the_verifier(self):
+    @mock.patch('socket.getfqdn', side_effect=AssertionError('Loopback sign-in must not wait for DNS'))
+    def test_callback_only_accepts_the_original_state_and_binds_the_code_to_the_verifier(self, lookup):
         links = queue.Queue()
         with mock.patch('builtins.print', side_effect=links.put), concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             pending = pool.submit(gmail.authorization, 'client', True)
@@ -48,6 +49,8 @@ class GmailTests(FdbCase):
                 connection.close()
             answer = pending.result(timeout=5)
         self.assertEqual(answer['code'], 'sample')
+        lookup.assert_not_called()
+        self.assertEqual(redirect.hostname, '127.0.0.1')
         self.assertEqual(args['code_challenge'], [gmail.encoded(hashlib.sha256(answer['code_verifier'].encode()).digest())])
         self.assertEqual(args['access_type'], ['offline'])
         self.assertNotIn('modify', args['scope'][0])

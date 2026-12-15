@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 import secrets
+import socketserver
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -44,7 +45,14 @@ def authorization(client_id, remember):
             self.end_headers()
             self.wfile.write(b'Return to the terminal to check your sign-in. You can close this page.')
 
-    with http.server.HTTPServer(('127.0.0.1', 0), Callback) as server:
+    class LoopbackServer(http.server.HTTPServer):
+        def server_bind(self):
+            # The redirect always uses the numeric loopback address. HTTPServer's
+            # reverse DNS lookup can block sign-in on a machine without local DNS.
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address
+
+    with LoopbackServer(('127.0.0.1', 0), Callback) as server:
         redirect = 'http://127.0.0.1:' + str(server.server_port) + '/'
         args = {'client_id': client_id, 'redirect_uri': redirect, 'response_type': 'code', 'state': state,
                 'scope': 'https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly',
