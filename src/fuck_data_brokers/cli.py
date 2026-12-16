@@ -37,6 +37,8 @@ COMMANDS = [
     ('update', 'which version this is, and how to get a newer one; it changes nothing itself', []),
     ('password', 'is a password of yours in a known leak? only 5 characters of its fingerprint leave your computer', []),
     ('status', 'where things stand', []), ('more', 'free official steps beyond brokers, for where you live', []), ('mcp', 'run as an MCP server for your AI', []),
+    ('ui', 'open the app in your browser: every step, one account per email address or user ID', [('--port', dict(type=int, default=8765)), ('--no-browser', dict(action='store_true', help='only print the address')),
+                                                                                                 ('--host', dict(default='127.0.0.1', help='serve on a network address (needs FDB_UI_PASSWORD; set FDB_UI_ALLOWED_HOSTS to its names)'))]),
 ]
 
 
@@ -69,6 +71,9 @@ def run_cli(argv=None):
             pass
     if args.command in (None, 'mcp', 'update-list'):
         return menu.menu() if not args.command else mcp_server.mcp_serve() if args.command == 'mcp' else commands.do_update_list(args)
+    if args.command == 'ui':
+        from . import web
+        return commands.attempt(lambda: web.serve(args.port, not args.no_browser, args.host))
     if args.command in ('update', 'password'):  # touch no state
         return commands.attempt(commands.do_update if args.command == 'update' else commands.do_password)
     try:

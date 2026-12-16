@@ -80,6 +80,25 @@ In menu option 2, choose a geographic region to list its brokers, or select all 
 
 Every menu item is also a command, if you prefer: `python fuck_data_brokers.py --help`.
 
+**Prefer a window to a terminal?** Run `python fuck_data_brokers.py ui`. Your browser opens the app on this computer at `http://127.0.0.1:8765/`, with every step in tabs: details, broker list, letters with one-click send buttons, forms, replies, chasing. Each email address is its own profile with its own folder (`profiles/<email>` inside your data folder), so several people can use one computer without their requests mixing. A profile made before this keeps its place. The first visit sets the app's own password; it asks for it from then on. Only this computer can open the app, and mail app passwords are used once and never saved. Use `--port` to pick another port and `--no-browser` to only print the address. The app starts in a dark theme; the button next to its name switches to light, and it remembers your choice.
+
+**Or run it in Docker.** The repository has a `Dockerfile`:
+
+```
+docker build -t fuck-data-brokers .
+docker run -p 8080:8080 -v fdb-data:/data fuck-data-brokers
+```
+
+Open `http://localhost:8080/`. The first visit asks you to choose the app's password (10 characters or more); after that it asks for it, with its own sign-in page. Set it straight away: until then, whoever opens the page first chooses it. To fix the password from outside instead, pass `-e FDB_UI_PASSWORD=...`. Behind a reverse proxy or a DNS name, also set `FDB_UI_ALLOWED_HOSTS` to that name: any other name gets "Wrong host". Everything lives in the `/data` volume.
+
+**Sending without app passwords.** Under *Letters & sending* the app offers up to three ways to send by itself:
+
+- **Connect Gmail.** Each account signs in with Google once and its letters go out from its own Gmail, filed in Sent. The app asks only for permission to send, never to read. Whoever runs the app registers it with Google once (a free OAuth client); *Settings* walks through it step by step and shows the redirect address to give Google. The client can also come from `FDB_GOOGLE_CLIENT_ID` and `FDB_GOOGLE_CLIENT_SECRET`.
+- **The app's mail server.** Set `FDB_RELAY_HOST`, `FDB_RELAY_PORT`, `FDB_RELAY_USER`, `FDB_RELAY_PASS` and `FDB_RELAY_FROM`, and everyone can send with one press: letters go out From that address with the person's name, and Reply-To their own address, so replies reach them. `FDB_RELAY_DAILY_LIMIT` caps how many go out a day.
+- **An app password** (Gmail, Yahoo, iCloud and others), used once and never saved.
+
+The sign-in page has a user name and password, so password managers such as Bitwarden save and fill them. The pages work on phones.
+
 `list` shows every request on one line: its reference, when it went, where it stands, the company, and the company's own number for it once a reply gives one. A follow-up or a complaint that quotes their number shows the request reached them. To share the list, `list --hide` leaves out the companies and their numbers.
 
 **Or install it** with pip, lists included:

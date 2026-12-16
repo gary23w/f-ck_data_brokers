@@ -145,7 +145,7 @@ def send_queue(state, limit):
     return [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]
 
 
-def send_all(state, limit=20, password=None, interactive=False):
+def send_all(state, limit=20, password=None, interactive=False, **how):
     """Send what is waiting: follow-ups first, then first letters, up to the limit. Each one is recorded the moment
     the mail server accepts it and the record is saved, so stopping half way never sends anything twice.
     An address the server refuses is a bounce, as if they had written back, and never holds up the rest."""
@@ -180,7 +180,9 @@ def send_all(state, limit=20, password=None, interactive=False):
             return done
         if state.get('simplelogin'):
             items = (simplelogin.route(state, item) for item in items)
-        if settings.get('transport') in cloudmail.PROVIDERS:
+        if how:  # the web app: its Gmail sign-in or the shared server
+            outbound.smtp_send(profile, items, password, accepted, **how)
+        elif settings.get('transport') in cloudmail.PROVIDERS:
             outbound.api_send(cloudmail.connect(settings, interactive), profile, items, accepted)
         else:
             outbound.smtp_send(profile, items, password, accepted)

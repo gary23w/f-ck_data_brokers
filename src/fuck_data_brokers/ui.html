@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fuck Data Brokers</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('fdb-theme') || 'dark';</script>
+<style>
+/* Dark is the default; [data-theme=light] is the alternative. Every colour goes through these tokens. */
+:root,[data-theme=dark]{color-scheme:dark;--bg:#0f1014;--card:#17181d;--ink:#e8e8ec;--mute:#a4a4ae;--line:#2a2b33;--accent:#ff4d5e;--field:#101116;--code:#0c0d11;--pill:#262730;--warn-pill:#4a2a30;--hover:#1e1f26;
+  --head:#0a0a0d;--head-ink:#f2f2f5;--head-mute:#a4a4ae;--btn:#1d1e24;--primary:#e8e8ec;--primary-ink:#0f1014;--toast:#e8e8ec;--toast-ink:#0f1014;--shade:#000a}
+[data-theme=light]{color-scheme:light;--bg:#f6f5f1;--card:#fff;--ink:#16161a;--mute:#55555d;--line:#e2e0da;--accent:#c81d33;--field:#fff;--code:#f4f3ef;--pill:#eee;--warn-pill:#fde;--hover:#faf9f6;
+  --head:#16161a;--head-ink:#fff;--head-mute:#c4c4cc;--btn:#fff;--primary:#16161a;--primary-ink:#fff;--toast:#16161a;--toast-ink:#fff;--shade:#0006}
+:root{--radius:10px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--accent)}
+header{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 1.5rem;background:var(--head);color:var(--head-ink);border-bottom:1px solid var(--line)}
+header h1{font-size:1.05rem;margin:0;letter-spacing:.02em}
+header h1 b{color:var(--accent)}
+header small,header label{color:var(--head-mute)}
+header .who{margin-left:auto;display:flex;gap:.5rem;align-items:center}
+header select{min-width:16rem}
+nav{display:flex;gap:.2rem;padding:0 1.5rem;background:var(--card);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:0;background:none;padding:.8rem .9rem;font:inherit;color:var(--mute);cursor:pointer;border-bottom:3px solid transparent;border-radius:0;white-space:nowrap}
+nav button.on{color:var(--ink);border-color:var(--accent);font-weight:600}
+main{max-width:72rem;margin:0 auto;padding:1.5rem}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;margin-bottom:1rem}
+.card h2{font-size:1.05rem;margin:0 0 .6rem}
+.muted,small{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.8rem}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1rem}
+.stat b{display:block;font-size:1.7rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:end;margin:.4rem 0}
+label{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem;color:var(--mute);flex:1;min-width:12rem}
+label.check{flex-direction:row;align-items:center;min-width:auto;flex:0}
+input,select,textarea{font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink)}
+textarea{width:100%;min-height:10rem}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button,.btn{font:inherit;padding:.45rem .85rem;border:1px solid var(--line);border-radius:7px;background:var(--btn);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--mute)}
+button.primary,.btn.primary{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+button.danger{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.5;cursor:wait}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+tr.click{cursor:pointer}tr.click:hover{background:var(--hover)}
+pre{white-space:pre-wrap;background:var(--code);border:1px solid var(--line);padding:.8rem;border-radius:7px;max-height:22rem;overflow:auto;font-size:.85rem}
+.pill{display:inline-block;padding:.05rem .5rem;border-radius:99px;background:var(--pill);font-size:.8rem}
+.pill.warn{background:var(--warn-pill)}
+.item{border-top:1px solid var(--line);padding:.9rem 0}
+.item:first-child{border-top:0}
+#toast{position:fixed;bottom:1rem;right:1rem;max-width:28rem;padding:.8rem 1rem;border-radius:8px;background:var(--toast);color:var(--toast-ink);display:none;white-space:pre-wrap;z-index:9}
+#toast.err{background:var(--accent);color:#fff}
+dialog{border:1px solid var(--line);border-radius:var(--radius);max-width:48rem;width:92vw;padding:1.2rem;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:var(--shade)}
+.empty{padding:2rem;text-align:center;color:var(--mute)}
+td,th{overflow-wrap:anywhere}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Phones: one column, the header wraps, tables become stacked cards, nothing scrolls sideways. */
+@media (max-width:700px){
+  body{font-size:16px}
+  header{padding:.6rem .8rem;gap:.5rem}
+  header h1{font-size:1rem;flex:1}
+  header .who{margin-left:0;width:100%;flex-wrap:wrap}
+  header .who label{display:none}
+  header select{min-width:0;flex:1 1 100%}
+  header .who button{flex:1}
+  nav{padding:0 .4rem;position:sticky;top:0;z-index:5}
+  nav button{padding:.75rem .6rem}
+  main{padding:.75rem}
+  .card{padding:1rem}
+  .grid{grid-template-columns:1fr 1fr;gap:.5rem}
+  .stat{padding:.7rem}.stat b{font-size:1.4rem}
+  label{min-width:100%}
+  label.check{min-width:auto}
+  input,select,textarea{font-size:16px} /* below 16px iOS zooms in on every field */
+  .row>button,.row>.btn{flex:1 1 auto;text-align:center}
+  button,.btn{padding:.6rem .9rem}
+  table,tbody,tr,td{display:block;width:100%}
+  table tr:first-child:has(th){display:none}
+  tr{border-bottom:1px solid var(--line);padding:.5rem 0}
+  td{border:0;padding:.15rem 0}
+  #toast{left:.5rem;right:.5rem;bottom:.5rem;max-width:none}
+  dialog{width:100vw;max-width:100vw;max-height:92vh;margin:auto 0 0;border-radius:var(--radius) var(--radius) 0 0}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>F*ck</b> Data Brokers <small>v__VERSION__</small></h1>
+  <button id="themeBtn" type="button" aria-label="Switch theme" title="Switch theme"></button>
+  <div class="who">
+    <label class="check" for="profile">Account</label>
+    <select id="profile"></select>
+    <button id="newProfile">+ Add account</button>
+    <button id="logoutBtn" type="button">Sign out</button>
+  </div>
+</header>
+<nav id="tabs"></nav>
+<main>
+
+<section class="tab" id="t-overview">
+  <div class="grid" id="stats"></div>
+  <div class="card" style="margin-top:1rem">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 style="margin:0">Your requests</h2>
+      <div class="row">
+        <input id="listFilter" placeholder="Filter by company">
+        <button class="primary" id="routineBtn" title="Refresh list, write next letters and reminders. Sends nothing.">Run the routine</button>
+      </div>
+    </div>
+    <div id="requests"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-auth">
+  <div class="card" style="max-width:26rem;margin:4rem auto">
+    <h2 style="font-size:1.4rem" id="authTitle"></h2>
+    <p class="muted" id="authText"></p>
+    <form id="authForm" method="post" action="/login">
+      <label>User name<input id="username" name="username" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" value="admin"></label>
+      <label>Password<input id="password" name="password" type="password" required autocomplete="current-password" minlength="10"></label>
+      <label id="authRepeat">Same password again<input name="repeat" type="password" autocomplete="new-password"></label>
+      <div class="row" style="margin-top:1rem"><button class="primary" id="authBtn" style="width:100%"></button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tab" id="t-welcome">
+  <div class="card" style="max-width:44rem;margin:1rem auto">
+    <h2 style="font-size:1.5rem">Welcome. Let's make data brokers delete you.</h2>
+    <p>This app writes legal deletion letters to hundreds of registered data brokers in your name, helps you send them from your own mailbox, reads their replies and chases the ones that go quiet.</p>
+    <p class="muted">Your details stay on this machine. Letters carry your name and email, plus anything optional you add. Never a street address, birthday or ID.</p>
+    <ol class="muted"><li>Create your account</li><li>Download the broker list</li><li>Write and send letters</li></ol>
+    <form id="welcomeForm">
+      <h3>1. Your account</h3>
+      <div class="row">
+        <label>Account ID: your email, or a user ID like "sam"<input name="account" required autocomplete="off"></label>
+      </div>
+      <div class="row">
+        <label>Full legal name<input name="name" required></label>
+        <label>Email brokers will reply to<input name="email" type="email" required></label>
+      </div>
+      <div class="row">
+        <label>Where you live (the law your letters quote)<select name="place" class="placeSelect" required></select></label>
+      </div>
+      <div class="row">
+        <label>City (optional)<input name="city"></label>
+        <label>County, state or province (optional)<input name="region"></label>
+        <label>Country (optional)<input name="country"></label>
+      </div>
+      <h3>2. The policy</h3>
+      <label class="check" style="flex:1"><input type="checkbox" name="accept" required> I have read the <a href="https://github.com/gary23w/f-ck_data_brokers/blob/main/policy.md" target="_blank" rel="noopener noreferrer">policy</a>: I send the letters in my own name and I am responsible for them.</label>
+      <div class="row" style="margin-top:1rem"><button class="primary">Create account and get the broker list</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tab" id="t-settings">
+  <div class="card" id="googleCard">
+    <h2>Gmail sign-in (one-time setup)</h2>
+    <p class="muted">Lets every account press "Connect Gmail" and send from its own Gmail, with no app password. Whoever runs this app does this once, in about ten minutes. Google asks only for permission to <b>send</b>; the app can never read the mailbox.</p>
+    <p id="googleState"></p>
+    <p class="muted">Redirect URI to give Google: <code id="redirectUri"></code></p>
+    <details><summary>Step by step</summary>
+      <ol class="muted">
+        <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud</a> and create a project, for example "Data brokers".</li>
+        <li>APIs &amp; Services, Library: search <b>Gmail API</b> and press Enable.</li>
+        <li>Google Auth Platform (OAuth consent screen): Get started. App name "Data brokers", your email, Audience <b>External</b>. Under Audience, add each Gmail address that will connect as a test user, or press Publish app.</li>
+        <li>Data access: Add scope <code>https://www.googleapis.com/auth/gmail.send</code>.</li>
+        <li>Clients: Create client, type <b>Web application</b>. Under Authorized redirect URIs add exactly the address shown below.</li>
+        <li>Copy the Client ID and Client secret into the boxes below and press Save.</li>
+      </ol>
+      <p class="muted">While the app is in Testing, Google ends each connection after 7 days; press Publish app (no review is needed for your own use) to keep it.</p>
+    </details>
+    <form id="googleForm" class="row">
+      <label>Client ID<input name="id" autocomplete="off" placeholder="â€¦.apps.googleusercontent.com"></label>
+      <label>Client secret<input name="secret" type="password" autocomplete="off"></label>
+      <button class="primary">Save</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Accounts</h2>
+    <p class="muted">Each account has its own details, letters and replies, kept in its own folder. Name one by an email address or by a user ID.</p>
+    <div id="accounts"></div>
+  </div>
+  <div class="card">
+    <h2>Add an account</h2>
+    <form id="accountForm" class="row">
+      <label>Email address or user ID<input name="account" required autocomplete="off" placeholder="sam@example.com or sam"></label>
+      <button class="primary">Add</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>App password</h2>
+    <p class="muted">The password this app asks for. Changing it signs out every other browser.</p>
+    <form id="pwChangeForm" class="row">
+      <label>Current password<input name="old" type="password" required autocomplete="current-password"></label>
+      <label>New password (10+ characters)<input name="new" type="password" required minlength="10" autocomplete="new-password"></label>
+      <button class="primary">Change</button>
+    </form>
+  </div>
+</section>
+
+<section class="tab" id="t-profile">
+  <div class="card">
+    <h2>Your details</h2>
+    <p class="muted">Letters carry your name and email, plus anything optional you fill in. Never a street address, birthday or ID.</p>
+    <form id="setupForm">
+      <div class="row">
+        <label>Full legal name<input name="name" required></label>
+        <label>Email (letters are sent from it, replies come back to it)<input name="email" type="email" required></label>
+      </div>
+      <div class="row">
+        <label>Other emails brokers may hold (comma separated)<input name="email2"></label>
+        <label class="check"><input type="checkbox" name="reply_only"> First email is new, only for these requests</label>
+      </div>
+      <div class="row">
+        <label>City, town or village<input name="city"></label>
+        <label>County, state or province<input name="region"></label>
+        <label>Country or territory<input name="country"></label>
+      </div>
+      <div class="row">
+        <label>Where you live (the law your letter quotes)<select name="place" class="placeSelect" required></select></label>
+        <label>Your own catch-all domain (optional)<input name="alias_domain" placeholder="optout.example.com"></label>
+      </div>
+      <div class="row"><button class="primary">Save</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="tab" id="t-brokers">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>Broker list</h2>
+      <button class="primary" id="importBtn">Download latest list</button>
+    </div>
+    <div class="row"><input id="findText" placeholder="Search by name" style="flex:1"><button id="findBtn">Search</button></div>
+    <div id="brokerList"></div>
+  </div>
+  <div class="card">
+    <h2>Add a broker by hand</h2>
+    <form id="addForm" class="row">
+      <label>Name<input name="name" required></label>
+      <label>Privacy email<input name="email" type="email" required></label>
+      <label>Website<input name="website"></label>
+      <button>Add</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Categories</h2>
+    <div id="business"></div>
+    <div id="apps" style="margin-top:1rem"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-send">
+  <div class="card">
+    <h2>Write letters</h2>
+    <form id="lettersForm" class="row">
+      <label style="max-width:8rem">How many<input name="limit" type="number" min="1" max="500" value="20"></label>
+      <label>Only names containing (optional)<input name="match"></label>
+      <label class="check" title="For a named platform: ask for everything, account included"><input type="checkbox" name="everything"> Everything, account too</label>
+      <button class="primary">Write</button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>Waiting to send <span class="pill" id="queueCount">0</span></h2>
+      <button id="allSent">I sent them all</button>
+    </div>
+    <p class="muted">Open each in your mail app or Gmail and press send. Then mark it sent so the clock starts.</p>
+    <div id="queue"></div>
+  </div>
+  <div class="card">
+    <h2>Or let the app send them for you</h2>
+    <p class="muted">Pick one way. Letters already waiting go out straight away; each is marked sent the moment it leaves.</p>
+    <label style="max-width:10rem">How many letters at most<input id="sendLimit" type="number" min="1" value="20"></label>
+    <div id="mailWays"><p class="muted">Checking how this app can sendâ€¦</p></div>
+    <details style="margin-top:1rem"><summary>Use an app password instead (Gmail, Yahoo, iCloud and others)</summary>
+      <ol class="muted">
+        <li>Turn on 2-Step Verification for your email account.</li>
+        <li>Make an app password. For Gmail: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a>, name it "Data brokers", copy the 16 letters.</li>
+        <li>Paste it below. It is used for this send only and never saved.</li>
+      </ol>
+      <p class="muted">Outlook and Hotmail do not allow app passwords: use Gmail sign-in, the app's mail server or the buttons above.</p>
+      <form id="smtpForm" class="row">
+        <label>App password<input name="password" type="password" autocomplete="off"></label>
+        <label>SMTP server (only if unknown)<input name="smtp_host" placeholder="smtp.example.com"></label>
+        <button class="primary">Send with app password</button>
+      </form>
+    </details>
+  </div>
+</section>
+
+<section class="tab" id="t-forms">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>Brokers that want their own form</h2>
+      <form id="formsForm" class="row"><input name="match" placeholder="Only names containing"><input name="limit" type="number" value="10" style="width:5rem"><button class="primary">Add form sheets</button></form>
+    </div>
+    <p class="muted">You fill the form, do the CAPTCHA and submit. If it demands ID, close the tab and press "It demands ID".</p>
+    <div id="forms"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-replies">
+  <div class="card">
+    <h2>A broker answered</h2>
+    <form id="replyForm">
+      <div class="row"><label>Request (leave empty if the reply contains req-...)<select name="ref" id="replyRef"></select></label></div>
+      <textarea name="text" placeholder="Paste their reply, subject line included" required></textarea>
+      <div class="row"><button class="primary">Read it</button></div>
+    </form>
+    <div id="replyOut"></div>
+  </div>
+  <div class="card">
+    <h2>Read replies from my mailbox</h2>
+    <p class="muted">Signs in read-only, marks nothing as read. App password used once, never saved.</p>
+    <form id="inboxForm" class="row">
+      <label>App password<input name="password" type="password" autocomplete="off"></label>
+      <label>SMTP server (only if unknown)<input name="smtp_host"></label>
+      <button class="primary">Check inbox</button>
+    </form>
+    <div id="inboxOut"></div>
+  </div>
+  <div class="card">
+    <h2>Teach it a phrase</h2>
+    <p class="muted">When it says "unclear": give the meaning and 2 to 12 plain words from the reply. No names, numbers or links.</p>
+    <form id="teachForm" class="row"><label>Meaning<select name="kind" id="kindSelect"></select></label><label>Phrase<input name="phrase" required></label><button>Teach</button></form>
+  </div>
+</section>
+
+<section class="tab" id="t-chase">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2>Chase the quiet ones</h2><button class="primary" id="chaseBtn">Chase now</button></div>
+    <p class="muted">Writes reminders for brokers past their deadline and lists where to complain about the ones that refused.</p>
+    <div id="chaseOut"></div>
+  </div>
+</section>
+
+<section class="tab" id="t-more">
+  <div class="card"><h2>More you can do for free</h2><div id="moreOut"></div></div>
+  <div class="card">
+    <h2>Is my password in a leak?</h2>
+    <p class="muted">Only the first 5 characters of its SHA-1 fingerprint leave this computer.</p>
+    <form id="pwForm" class="row"><label>Password<input name="password" type="password" autocomplete="off"></label><button>Check</button></form>
+    <div id="pwOut"></div>
+  </div>
+</section>
+
+</main>
+<dialog id="detail"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const TOKEN = '__TOKEN__', AUTH = '__AUTH__';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Links come from the broker list, which anyone can edit upstream: only web and mail links, never javascript: or data:.
+const safeUrl = v => /^(https?:|mailto:)/i.test(String(v ?? '').trim()) ? esc(v) : '#';
+const TABS = [['overview','Overview'],['profile','My details'],['brokers','Brokers'],['send','Letters & sending'],['forms','Forms'],['replies','Replies'],['chase','Chase'],['more','More'],['settings','Settings']];
+const isEmail = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+let profile = localStorage.getItem('fdb-profile') || '', accounts = [], places = {}, kinds = [];
+
+function toast(text, err) {
+  const t = $('#toast'); t.textContent = text; t.className = err ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(t.timer); t.timer = setTimeout(() => t.style.display = 'none', err ? 9000 : 4000);
+}
+
+async function api(action, args = {}, button) {
+  if (button) button.disabled = true;
+  try {
+    const res = await fetch('/api/' + action, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-FDB-Token': TOKEN}, body: JSON.stringify({profile, ...args})});
+    const out = await res.json();
+    if (res.status === 401 && !['login', 'auth_change'].includes(action)) { showAuth('login'); throw new Error('Signed out. Sign in again.'); }
+    if (!res.ok) throw new Error(out.error || 'Failed');
+    return out;
+  } catch (e) { toast(e.message, true); throw e; }
+  finally { if (button) button.disabled = false; }
+}
+
+function paintTheme() { $('#themeBtn').textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Light' : '☾ Dark'; }
+$('#themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('fdb-theme', t); paintTheme(); };
+paintTheme();
+window.addEventListener('unhandledrejection', e => e.preventDefault());  // api() already showed the error
+const formData = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v]).concat([...f.querySelectorAll('input[type=checkbox]')].map(c => [c.name, c.checked ? 'yes' : ''])));
+const copyBtn = (label, value) => `<button type="button" data-copy="${esc(value)}">${esc(label)}</button>`;
+document.addEventListener('click', e => {
+  const v = e.target.getAttribute && e.target.getAttribute('data-copy');
+  if (v !== null && v !== undefined) navigator.clipboard.writeText(v).then(() => toast('Copied'), () => toast('Could not copy', true));
+});
+
+// ---- tabs
+$('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-tab="${k}">${l}</button>`).join('');
+$('#tabs').addEventListener('click', e => e.target.dataset.tab && show(e.target.dataset.tab));
+// ---- sign in, and the first visit's password
+function showAuth(mode) {
+  const f = $('#authForm'), setup = mode === 'setup';
+  $('#authTitle').textContent = setup ? 'First, protect this app' : 'Sign in';
+  $('#authText').textContent = setup ? 'Choose the password this app will ask for from now on. It guards everyone\'s letters and can send mail, so make it at least 10 characters. Keep the user name or choose your own; your password manager saves both.' : 'Enter this app\'s user name and password. Your password manager can fill them.';
+  $('#authBtn').textContent = setup ? 'Set password and continue' : 'Sign in';
+  $('#authRepeat').style.display = setup ? '' : 'none';
+  f.repeat.required = setup;
+  f.password.autocomplete = setup ? 'new-password' : 'current-password';
+  f.dataset.mode = mode;
+  $('#tabs').style.display = 'none';
+  document.querySelector('header .who').style.display = 'none';
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 't-auth'));
+  f.password.focus();
+}
+$('#authForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, setup = f.dataset.mode === 'setup';
+  if (setup && f.password.value !== f.repeat.value) return toast('The two passwords are not the same.', true);
+  await api(setup ? 'auth_setup' : 'login', {username: f.username.value, password: f.password.value}, e.submitter).catch(e => { f.password.value = ''; throw e; });
+  location.reload();
+};
+$('#logoutBtn').onclick = async () => { await api('logout'); location.reload(); };
+
+function show(tab) {
+  if (!accounts.length && tab !== 'welcome') return show('welcome');
+  if (accounts.length && tab === 'welcome') tab = 'overview';
+  const current = accounts.find(a => a.id === profile);
+  if (current && !current.ready && !['profile', 'settings', 'more'].includes(tab)) { toast('Finish this account\'s details first.'); tab = 'profile'; }
+  $('#tabs').style.display = tab === 'welcome' ? 'none' : '';
+  document.querySelector('header .who').style.display = tab === 'welcome' ? 'none' : '';
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + tab));
+  ({welcome: loadPlaces, overview: loadOverview, profile: loadProfile, brokers: loadBrokers, send: loadQueue, forms: loadForms, replies: loadReplies, more: loadMore, settings: loadSettings}[tab] || (() => {}))();
+}
+
+// ---- accounts (one per email address or user ID)
+async function loadAccounts() {
+  accounts = (await api('accounts')).accounts;
+  if (!accounts.some(a => a.id === profile)) profile = accounts.length ? accounts[0].id : '';
+  $('#profile').innerHTML = accounts.map(a => `<option value="${esc(a.id)}">${esc(a.id)}${a.name ? ' (' + esc(a.name) + ')' : a.ready ? '' : ' (not set up)'}</option>`).join('');
+  $('#profile').value = profile;
+  localStorage.setItem('fdb-profile', profile);
+}
+function pick(id) { profile = id; localStorage.setItem('fdb-profile', id); $('#profile').value = id; }
+$('#profile').onchange = e => { pick(e.target.value); show('overview'); };
+$('#newProfile').onclick = () => { show('settings'); $('#accountForm').account.focus(); };
+
+async function loadPlaces() {
+  if (Object.keys(places).length) return;
+  const p = await api('places'); places = p.places; kinds = p.kinds;
+  const opts = '<option value="">Choose...</option>' + Object.entries(places).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+  document.querySelectorAll('.placeSelect').forEach(sel => sel.innerHTML = opts);
+  $('#kindSelect').innerHTML = kinds.map(k => `<option>${esc(k)}</option>`).join('');
+}
+
+// ---- first boot
+$('#welcomeForm').account.oninput = e => { const f = e.target.form; if (isEmail(e.target.value.trim()) && (!f.email.value || f.email.dataset.auto)) { f.email.value = e.target.value.trim(); f.email.dataset.auto = '1'; } };
+$('#welcomeForm').onsubmit = async e => {
+  e.preventDefault();
+  const args = formData(e.target), btn = e.submitter;
+  btn.disabled = true;
+  try {
+    const id = (await api('account_add', {id: args.account})).id;
+    pick(id);
+    await api('setup', args);
+    btn.textContent = 'Getting the broker list...';
+    try { await api('import'); } catch (err) { /* the list can be fetched later from the Brokers tab */ }
+    await loadAccounts();
+    toast('All set. Next: write your first letters.');
+    show('send');
+  } catch (err) {
+    await loadAccounts();
+    if (accounts.length) show('profile');
+  } finally { btn.disabled = false; btn.textContent = 'Create account and get the broker list'; }
+};
+
+// ---- settings
+async function loadSettings() {
+  await loadAccounts();
+  loadGoogle();
+  $('#accounts').innerHTML = `<table><tr><th>Account ID</th><th>Name</th><th>Email</th><th></th></tr>${accounts.map(a => `<tr><td><b>${esc(a.id)}</b>${a.id === profile ? ' <span class="pill">open</span>' : ''}</td>
+    <td>${esc(a.name) || '<small>not set up</small>'}</td><td>${esc(a.email)}</td>
+    <td><button data-open="${esc(a.id)}">Open</button> ${a.legacy ? '<small>made before accounts; lives in the main folder</small>' : `<button class="danger" data-del="${esc(a.id)}">Delete</button>`}</td></tr>`).join('')}</table>`;
+}
+$('#accounts').onclick = async e => {
+  const d = e.target.dataset;
+  if (d.open) { pick(d.open); show('overview'); }
+  if (d.del) {
+    const typed = prompt(`Delete account "${d.del}" and everything in it: its record of what was sent, its letters and replies? This cannot be undone.\n\nType the account ID to confirm:`);
+    if (typed === null) return;
+    await api('account_delete', {id: d.del, confirm: typed}, e.target);
+    toast('Deleted ' + d.del);
+    await loadAccounts();
+    show(accounts.length ? 'settings' : 'welcome');
+  }
+};
+$('#pwChangeForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('auth_change', formData(e.target), e.submitter); toast('Password changed.'); } finally { e.target.reset(); }
+};
+$('#accountForm').onsubmit = async e => {
+  e.preventDefault();
+  const id = (await api('account_add', {id: e.target.account.value}, e.submitter)).id;
+  e.target.reset(); await loadAccounts(); pick(id);
+  toast('Account added. Now enter its details.');
+  show('profile');
+};
+
+// ---- overview
+async function loadOverview() {
+  if (!profile) return;
+  const out = await api('status');
+  const s = out.status, by = s.by_state;
+  const stats = [['Brokers known', s.brokers_known], ['Requests', s.requests], ['Waiting to send', out.queued], ['Forms waiting', out.forms], ['Overdue', s.overdue],
+                 ['They say deleted', by['they say deleted'] || 0], ['Hold nothing', by['they hold nothing'] || 0], ['Sent, waiting', by['sent, waiting'] || 0]];
+  $('#stats').innerHTML = stats.map(([l, n]) => `<div class="stat"><b>${esc(n)}</b><small>${esc(l)}</small></div>`).join('');
+  renderRequests(out.list.rows);
+}
+function renderRequests(rows) {
+  const want = $('#listFilter').value.toLowerCase();
+  rows = rows.filter(r => r.company.toLowerCase().includes(want));
+  window.lastRows = rows;
+  $('#requests').innerHTML = rows.length ? `<table><tr><th>Company</th><th>Where it stands</th><th>Sent</th><th>Ref</th><th>Their number</th></tr>${rows.map(r =>
+    `<tr class="click" data-ref="${esc(r.ref)}"><td>${esc(r.company)}</td><td><span class="pill">${esc(r.state)}</span></td><td>${esc(r.sent || '-')}</td><td><small>${esc(r.ref)}</small></td><td>${esc(r.theirs)}</td></tr>`).join('')}</table>`
+    : '<div class="empty">No requests yet. Download the broker list, then write letters.</div>';
+}
+$('#listFilter').oninput = () => api('status').then(o => renderRequests(o.list.rows));
+$('#requests').onclick = e => { const tr = e.target.closest('tr[data-ref]'); if (tr) openDetail(tr.dataset.ref); };
+$('#routineBtn').onclick = async e => {
+  const o = await api('routine', {}, e.target);
+  toast(`New brokers: ${o.new_brokers}\nLetters written: ${o.letters_written}\nReminders: ${o.reminders_written}\nWaiting to send: ${o.waiting_to_send}\nForms waiting: ${o.forms_waiting}` + (o.notes.length ? '\n' + o.notes.join('\n') : ''));
+  loadOverview();
+};
+
+async function openDetail(ref) {
+  const d = await api('request', {ref});
+  const dlg = $('#detail');
+  dlg.innerHTML = `<h2>${esc(d.broker)} <small>${esc(d.ref)}</small></h2>
+    <p><span class="pill">${esc(d.state)}</span> ${d.to ? 'to ' + esc(d.to) : ''} ${d.form ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${safeUrl(d.form)}">Open their form</a>` : ''}</p>
+    <p><b>${esc(d.subject)}</b></p><pre>${esc(d.body)}</pre>
+    <h3>History</h3><pre>${esc(d.log.join('\n'))}</pre>
+    <form class="row" id="theirsForm"><label>Their own number for it<input name="number" value="${esc(d.their_ref)}"></label><button>Save</button></form>
+    <div class="row"><button class="danger" id="skipThis">Skip this broker / set aside waiting mail</button><button id="closeDlg" class="primary">Close</button></div>`;
+  dlg.showModal();
+  $('#closeDlg').onclick = () => dlg.close();
+  $('#theirsForm').onsubmit = async e => { e.preventDefault(); await api('theirs', {ref, number: e.target.number.value}); toast('Saved'); };
+  $('#skipThis').onclick = async () => { if (!confirm('Leave this one out? An unsent first letter is thrown away.')) return; await api('skip', {text: ref}); dlg.close(); toast('Done'); loadOverview(); };
+}
+
+// ---- profile
+async function loadProfile() {
+  await loadPlaces();
+  const f = $('#setupForm');
+  f.reset();
+  f.email.readOnly = isEmail(profile);
+  f.email.value = isEmail(profile) ? profile : '';
+  const out = await api('status').catch(() => null);
+  const p = (out && out.profile) || {};
+  for (const k of ['name', 'email', 'email2', 'city', 'region', 'country', 'place', 'alias_domain']) if (p[k]) f[k].value = p[k];
+  f.reply_only.checked = !!p.reply_only;
+}
+$('#setupForm').onsubmit = async e => {
+  e.preventDefault();
+  const out = await api('setup', formData(e.target), e.submitter);
+  toast('Saved.' + (out.rewritten.length ? ` ${out.rewritten.length} unsent letters now carry these details.` : '') + (out.tip ? '\n\n' + out.tip : ''));
+  await loadAccounts(); show('overview');
+};
+
+// ---- brokers
+async function loadBrokers() { find(); loadCategories(); }
+async function find() {
+  const out = await api('find', {text: $('#findText').value});
+  $('#brokerList').innerHTML = `<p class="muted">${out.matching} match${out.matching > 200 ? ', showing 200' : ''}.</p>` + (out.brokers.length ? `<table><tr><th>Name</th><th>Contact</th><th>Status</th><th></th></tr>${out.brokers.map(b =>
+    `<tr><td>${esc(b.name)}<br><small>${esc(b.from)}</small></td><td>${esc(b.email || 'form only')}</td><td><span class="pill">${esc(b.status)}</span></td>
+     <td>${b.status === 'skipped by you' ? `<button data-unskip="${esc(b.name)}">Unskip</button>` : `<button class="danger" data-skip="${esc(b.name)}">Skip</button>`}</td></tr>`).join('')}</table>`
+    : '<div class="empty">No brokers yet. Press "Download latest list".</div>');
+}
+$('#findBtn').onclick = find;
+$('#findText').onkeydown = e => e.key === 'Enter' && find();
+$('#brokerList').onclick = async e => {
+  const name = e.target.dataset.skip || e.target.dataset.unskip;
+  if (!name) return;
+  if (e.target.dataset.skip && !confirm(`Never write to brokers whose name contains "${name}"?`)) return;
+  await api('skip', {text: name, undo: e.target.dataset.unskip ? 'yes' : ''}, e.target); find();
+};
+$('#importBtn').onclick = async e => {
+  const o = await api('import', {}, e.target);
+  toast(`Loaded ${o.in_registry} entries from ${o.from}.\nNew: ${o.new}, with email: ${o.with_email}, removed: ${o.dropped}`); find();
+};
+$('#addForm').onsubmit = async e => { e.preventDefault(); await api('add', formData(e.target), e.submitter); e.target.reset(); toast('Added'); find(); };
+async function loadCategories() {
+  const b = await api('business'), a = await api('apps');
+  $('#business').innerHTML = `<p><b>Sellers of work contacts</b> (${b.companies}): ${b.written_to ? 'written to' : 'not written to'}. <small>${esc(b.what)}</small></p>
+    <button data-biz="${b.written_to ? 'no' : 'yes'}">${b.written_to ? 'Stop writing to them' : 'Write to them too'}</button>`;
+  $('#apps').innerHTML = `<p><b>Social media, shops and big tech</b> (${a.platforms.length}): ${a.avoid_apps ? 'excluded entirely' : 'written to only when you name one'}. <small>${esc(a.what)}</small></p>
+    <button data-avoid="${a.avoid_apps ? 'no' : 'yes'}">${a.avoid_apps ? 'Allow named platforms' : 'Exclude all platforms'}</button>
+    <details style="margin-top:.6rem"><summary>Their privacy, download and account deletion pages</summary><table>${a.platforms.map(p =>
+      `<tr><td>${esc(p.name)}</td><td>${p.their_privacy_page ? `<a target="_blank" rel="noopener noreferrer" href="${safeUrl(p.their_privacy_page)}">privacy</a>` : ''} ${p.download_your_data_first ? `<a target="_blank" rel="noopener noreferrer" href="${safeUrl(p.download_your_data_first)}">download data</a>` : ''} ${p.close_your_account_yourself ? `<a target="_blank" rel="noopener noreferrer" href="${safeUrl(p.close_your_account_yourself)}">delete account</a>` : ''}</td><td><small>${esc(p.letter)}</small></td></tr>`).join('')}</table></details>`;
+}
+$('#t-brokers').addEventListener('click', async e => {
+  if (e.target.dataset.biz) { await api('business', {on: e.target.dataset.biz}, e.target); loadCategories(); }
+  if (e.target.dataset.avoid) { await api('apps', {avoid: e.target.dataset.avoid}, e.target); loadCategories(); }
+});
+
+// ---- letters and sending
+$('#lettersForm').onsubmit = async e => {
+  e.preventDefault();
+  const o = await api('letters', formData(e.target), e.submitter);
+  toast(o.written ? `Wrote ${o.written} letters. Review them below before sending.` : 'No new letters to write: everyone matching was asked, or has no email (see Forms).');
+  loadQueue();
+};
+async function loadQueue() {
+  loadMail();
+  const o = await api('queue');
+  $('#queueCount').textContent = o.items.length;
+  const many = {}; o.items.forEach(i => many[i.ref] = (many[i.ref] || 0) + 1);
+  $('#queue').innerHTML = o.items.length ? o.items.map(i => {
+    const id = i.ref + (many[i.ref] > 1 && i.label !== 'request' ? ':' + i.label : '');
+    return `<div class="item"><div class="row" style="justify-content:space-between"><div><b>${esc(i.broker)}</b> <small>${esc(id)}</small> ${i.label !== 'request' ? `<span class="pill">${esc(i.label)}</span>` : ''}${o.held[i.ref] ? ' <span class="pill warn">check the address</span>' : ''}<br><small>to ${esc(i.to)} · ${esc(i.subject)}</small></div>
+      <div class="row"><a class="btn primary" href="${safeUrl(i.mailto)}">Open in mail app</a><a class="btn" target="_blank" rel="noopener" href="${safeUrl(i.gmail)}">Open in Gmail</a>
+      <button data-sent="${esc(id)}">Mark sent</button><button class="danger" data-skipq="${esc(id)}">Leave out</button></div></div>
+      ${i.too_long ? '<p><b>Too long for some mail apps:</b> if it opens empty, copy the letter and paste it.</p>' : ''}
+      <details><summary>Letter</summary><div class="row">${copyBtn('Copy address', i.to)}${copyBtn('Copy subject', i.subject)}${copyBtn('Copy letter', i.body)}</div><pre>${esc(i.body)}</pre></details></div>`;
+  }).join('') : '<div class="empty">Nothing waiting. Write some letters above.</div>';
+}
+$('#queue').onclick = async e => {
+  if (e.target.dataset.sent) { await api('sent', {refs: [e.target.dataset.sent]}, e.target); toast('Marked as sent. The clock is running.'); loadQueue(); }
+  if (e.target.dataset.skipq) { if (!confirm('Leave this one out?')) return; await api('skip', {text: e.target.dataset.skipq}, e.target); loadQueue(); }
+};
+$('#allSent').onclick = async e => {
+  if (!confirm('Record every letter on this list as sent? Only do this if you really sent them.')) return;
+  const o = await api('sent', {refs: ['all']}, e.target); toast('Marked as sent: ' + o.marked_sent.length); loadQueue();
+};
+async function sendNow(how, button, extra = {}) {
+  if (!confirm('Send the waiting letters for ' + profile + ' now?')) return;
+  try {
+    const o = await api('send', {how, limit: $('#sendLimit').value, ...extra}, button);
+    toast(o.sent.length ? 'Sent: ' + o.sent.length + (o.not_sent ? '\nNot sent: ' + o.not_sent.join(', ') : '') : 'Nothing was waiting to be sent.');
+  } finally { loadQueue(); loadMail(); }
+}
+$('#smtpForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await sendNow('', e.submitter, formData(e.target)); } finally { e.target.password.value = ''; }
+};
+
+// The ways this account can send by itself: the app's own mail server, Gmail sign-in, or (folded away) an app password.
+async function loadMail() {
+  const m = await api('mail'), ways = [];
+  if (m.shared) ways.push(`<div class="item"><b>The app's mail server</b> <span class="pill">ready</span>
+    <p class="muted">Letters go out from ${esc(m.shared)} with your name on them, and replies go to ${esc(m.email)}.${m.left_today !== null ? ' ' + m.left_today + ' more can go today.' : ''}</p>
+    <button class="primary" data-how="shared">Send now</button></div>`);
+  if (m.gmail) ways.push(`<div class="item"><b>Gmail</b> <span class="pill">connected</span>
+    <p class="muted">Letters go out from ${esc(m.gmail)} and appear in its Sent folder.${m.gmail !== m.email ? ' Replies go to ' + esc(m.email) + '.' : ''}</p>
+    <div class="row"><button class="primary" data-how="gmail">Send with Gmail</button><button id="gmailOff">Disconnect Gmail</button></div></div>`);
+  else if (m.gmail_ready) ways.push(`<div class="item"><b>Gmail</b>
+    <p class="muted">Sign in with Google once; after that letters send with one press, from your own Gmail.</p>
+    <a class="btn primary" href="/oauth/google/start?profile=${encodeURIComponent(profile)}">Connect Gmail</a></div>`);
+  else ways.push(`<div class="item"><b>Gmail</b> <span class="pill">not set up</span>
+    <p class="muted">To send from Gmail with one press, Gmail sign-in needs a one-time setup in <a href="#" id="toGoogle">Settings</a>.</p></div>`);
+  $('#mailWays').innerHTML = ways.join('');
+  $('#mailWays').querySelectorAll('[data-how]').forEach(b => b.onclick = () => sendNow(b.dataset.how, b));
+  if ($('#gmailOff')) $('#gmailOff').onclick = async e => { if (confirm('Stop sending from ' + m.gmail + '? Google will be told to forget this app.')) { await api('gmail_disconnect', {}, e.target); loadMail(); } };
+  if ($('#toGoogle')) $('#toGoogle').onclick = e => { e.preventDefault(); show('settings'); };
+}
+
+async function loadGoogle() {
+  $('#redirectUri').textContent = location.origin + '/oauth/google';
+  const g = await api('google_client');
+  $('#googleState').innerHTML = g.ready ? `<span class="pill">set up</span> Client ${esc(g.id.slice(0, 18))}â€¦${g.from_env ? ' (from the server settings)' : ''}` : '<span class="pill warn">not set up</span>';
+  $('#googleForm').style.display = g.from_env ? 'none' : '';
+}
+$('#googleForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('google_client', formData(e.target), e.submitter); toast('Gmail sign-in is set up. Each account can now press "Connect Gmail".'); } finally { e.target.reset(); loadGoogle(); }
+};
+
+// ---- forms
+async function loadForms(write) {
+  const o = await api('forms', write || {});
+  $('#forms').innerHTML = o.forms.length ? o.forms.map(f => `<div class="item"><div class="row" style="justify-content:space-between"><div><b>${esc(f.broker)}</b> <small>${esc(f.ref)}</small></div>
+    <div class="row">${f.form_page ? `<a class="btn primary" target="_blank" rel="noopener noreferrer" href="${safeUrl(f.form_page)}">Open their form</a>` : ''}
+    <button data-check="${esc(f.ref)}">What will it ask?</button><button data-sent="${esc(f.ref)}">Submitted</button><button class="danger" data-noid="${esc(f.ref)}">It demands ID</button></div></div>
+    ${f.what_it_asks ? `<p><b>What it asks:</b> ${esc(f.what_it_asks)}</p>` : ''}
+    <div class="row">${copyBtn('Copy name', f.enter.name)}${f.enter.emails.map((m, n) => copyBtn(n ? 'Copy other email' : 'Copy email', m)).join('')}${['city', 'region', 'country'].filter(k => f.enter[k]).map(k => copyBtn('Copy ' + k, f.enter[k])).join('')}${copyBtn('Copy request text', f.body)}</div>
+    <details><summary>Request text</summary><pre>${esc(f.body)}</pre></details></div>`).join('') : '<div class="empty">No forms waiting. Press "Add form sheets" for brokers that publish no email.</div>';
+}
+$('#formsForm').onsubmit = async e => { e.preventDefault(); e.submitter.disabled = true; try { await loadForms({...formData(e.target), write: 'yes'}); } finally { e.submitter.disabled = false; } };
+$('#forms').onclick = async e => {
+  const d = e.target.dataset;
+  if (d.check) { const o = await api('checkform', {ref: d.check}, e.target); toast(o.broker + ': ' + o.meaning); loadForms(); }
+  if (d.sent) { await api('sent', {refs: [d.sent]}, e.target); toast('Recorded. The clock is running.'); loadForms(); }
+  if (d.noid) { const o = await api('noid', {ref: d.noid}, e.target); toast(o.meaning); loadForms(); }
+};
+
+// ---- replies
+async function loadReplies() {
+  await loadPlaces();
+  const o = await api('status');
+  $('#replyRef').innerHTML = '<option value="">Find it in the reply</option>' + o.list.rows.filter(r => r.sent || r.state !== 'letter written, not sent').map(r => `<option value="${esc(r.ref)}">${esc(r.company)} (${esc(r.ref)})</option>`).join('');
+}
+function renderReply(r) {
+  return `<div class="item"><p><b>${esc(r.broker || '')}</b> <span class="pill">${esc(r.kind || '')}</span></p><p>${esc(r.meaning || '')}</p>
+    ${r.answer ? `<p><b>Your answer</b>${r.answer.to ? ' is on the "Letters & sending" tab' : ': reply to their email with this'}</p><div class="row">${copyBtn('Copy answer', r.answer.body)}</div><pre>${esc(r.answer.body)}</pre>` : ''}</div>`;
+}
+$('#replyForm').onsubmit = async e => { e.preventDefault(); const r = await api('reply', formData(e.target), e.submitter); $('#replyOut').innerHTML = renderReply(r); };
+$('#inboxForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const o = await api('inbox', formData(e.target), e.submitter);
+    $('#inboxOut').innerHTML = (o.replies.length ? o.replies.map(renderReply).join('') : '<div class="empty">No new replies.</div>') + (o.folders_not_found ? `<p class="muted">Folders not found: ${esc(o.folders_not_found.join(', '))}</p>` : '');
+  } finally { e.target.password.value = ''; }
+};
+$('#teachForm').onsubmit = async e => { e.preventDefault(); if (!confirm('A rule applies to every broker. Teach it?')) return; await api('teach', formData(e.target), e.submitter); e.target.reset(); toast('Learned. Read the reply again.'); };
+
+// ---- chase
+$('#chaseBtn').onclick = async e => {
+  const o = await api('chase', {}, e.target);
+  $('#chaseOut').innerHTML = (!o.reminders.length && !o.complaints.length ? '<div class="empty">Nobody to chase today. They will be late. Come back then.</div>' : '') +
+    (o.reminders.length ? '<h3>Reminders written</h3>' + o.reminders.map(r => `<p>${esc(r.broker)} <small>${esc(r.ref)}</small> ${r.form ? '<span class="pill">on Forms tab</span>' : '<span class="pill">on sending tab</span>'}</p>`).join('') : '') +
+    (o.complaints.length ? '<h3>Complain about these</h3>' + o.complaints.map(c => `<div class="item"><b>${esc(c.broker)}</b> ${esc(c.why)}.<p>Complain to <b>${esc(c.regulator)}</b>. ${esc(c.how)}</p><small>Include: ${esc(c.include)}</small></div>`).join('') : '');
+};
+
+// ---- more
+async function loadMore() {
+  if (!profile) return;
+  const o = await api('more');
+  $('#moreOut').innerHTML = o.steps.length ? o.steps.map(s => `<p>${esc(s).replace(/(https?:\/\/[^\s]+?)([.,)]?(\s|$))/g, '<a target="_blank" rel="noopener noreferrer" href="$1">$1</a>$2')}</p>`).join('') : '<p class="muted">Nothing checked for where you live yet.</p>';
+}
+$('#pwForm').onsubmit = async e => { e.preventDefault(); try { const o = await api('password', formData(e.target), e.submitter); $('#pwOut').innerHTML = `<p><b>${esc(o.verdict)}</b></p>`; } finally { e.target.password.value = ''; } };
+
+if (AUTH === 'ok') loadAccounts().then(() => { const note = sessionStorage.getItem('fdb-note'); show(note ? 'send' : 'overview'); if (note) { sessionStorage.removeItem('fdb-note'); toast(note, !note.startsWith('Gmail connected')); } }); else showAuth(AUTH);
+</script>
+</body>
+</html>
