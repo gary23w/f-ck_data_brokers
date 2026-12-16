@@ -2861,6 +2861,214 @@
     "australia"
    ],
    "checked": "2026-12-16"
+  },
+  {
+   "name": "Publiactivos Comunicación y Marketing, S.L.",
+   "email": "derechosrgpd@publiactivos.com",
+   "website": "https://publiactivos.com",
+   "rights_url": "https://publiactivos.com/politica-de-privacidad",
+   "evidence": "https://publiactivos.com/bases",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Coregistros, S.L.U.",
+   "email": "dpo@coregistros.com",
+   "website": "https://www.coregistros.com",
+   "rights_url": "https://www.coregistros.com/politica-de-privacidad",
+   "evidence": "https://www.coregistros.com/comprar-base-de-datos/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Baysync Solutions S.L. (Miqado)",
+   "email": "dpo@miqado.com",
+   "website": "https://www.miqado.com",
+   "rights_url": "https://www.miqado.com/aviso-legal",
+   "evidence": "https://www.miqado.com/es/alquiler-bases-de-datos/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Meydis, S.L.",
+   "email": "info@meydis.com",
+   "website": "https://www.meydis.com",
+   "rights_url": "https://www.meydis.com/aviso-legal",
+   "evidence": "https://www.meydis.com/marketing-directo/alquiler-bases-de-datos/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Kapta ListBroking S.L.",
+   "website": "https://kaptalistbroking.es",
+   "rights_url": "https://kaptalistbroking.es/politica-de-privacidad/",
+   "evidence": "https://kaptalistbroking.es/servicios/bases-de-datos-de-particulares/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Axesor Conocer para Decidir, S.A.U.",
+   "email": "buzoncliente@axesor.es",
+   "website": "https://www.axesor.es",
+   "rights_url": "https://www.axesor.es/politica-de-privacidad",
+   "evidence": "https://www.axesor.es/bases-datos-marketing/multicanal-particulares",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Camerdata, S.A.",
+   "email": "informacion@camerdata.es",
+   "website": "https://www.camerdata.es",
+   "rights_url": "https://www.camerdata.es/avisoLegal",
+   "evidence": "https://www.camerdata.es/avisoLegal",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Iberinform Internacional, S.A.U.",
+   "email": "atencionclientes@iberinform.es",
+   "website": "https://www.iberinform.es",
+   "rights_url": "https://www.iberinform.es/aviso-legal",
+   "evidence": "https://www.iberinform.es/aviso-legal",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-14"
+  },
+  {
+   "name": "Commify Iberia S.L. (SMSpubli)",
+   "email": "proteccion.datos@smspubli.com",
+   "website": "https://www.smspubli.com",
+   "rights_url": "https://www.smspubli.com/politica-privacidad/",
+   "evidence": "https://www.smspubli.com/base-de-datos-sms/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Zinkdirect, S.L.",
+   "email": "masinfo@zinkdirect.com",
+   "website": "https://zinkdirect.com",
+   "rights_url": "https://zinkdirect.com/politica-de-privacidad",
+   "evidence": "https://zinkdirect.com/bases-datos-particulares/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Z99M Digital Consulting, S.L.",
+   "email": "dpo@z99m.com",
+   "website": "https://z99m.com",
+   "rights_url": "https://z99m.com/politica-de-privacidad/",
+   "evidence": "https://z99m.com/bases-de-datos-de-particulares/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Globo Digital, S.L.",
+   "email": "dpo@globodigitalagency.com",
+   "website": "https://globodigitalagency.com",
+   "rights_url": "https://globodigitalagency.com/politica-de-privacidad/",
+   "evidence": "https://globodigitalagency.com/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "DMS Europe Ltd",
+   "website": "https://www.dmseurope.com",
+   "rights_url": "https://www.dmseurope.com/site/privacy-policy.php?lang=es",
+   "evidence": "https://www.dmseurope.com/site/audience-spain.php?lang=es",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Asesor Consumer Services, S.L. (Acierto.com)",
+   "email": "dpd@acierto.com",
+   "website": "https://www.acierto.com",
+   "rights_url": "https://www.acierto.com/privacidad/",
+   "evidence": "https://www.acierto.com/privacidad/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Autoinet Interactivo, S.L. (Todotest)",
+   "email": "infos@todotest.com",
+   "website": "https://www.todotest.com",
+   "rights_url": "https://www.todotest.com/politica_privacidad.asp",
+   "evidence": "https://partners.todotest.com/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Vidika Martech Agency, S.L.U. (LeadGo)",
+   "email": "privacidad@leadgo.es",
+   "website": "https://www.leadgo.es",
+   "rights_url": "https://www.leadgo.es/privacidad.html",
+   "evidence": "https://partners.leadgo.es/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Sfera Editores España, S.L.U. (Sfera Media Group)",
+   "email": "info@sfera.es",
+   "website": "https://sfera.es",
+   "rights_url": "https://sfera.es/aviso-legal/",
+   "evidence": "https://sfera.es/medios-de-communicacion/base-de-datos/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
+  },
+  {
+   "name": "Brekiadata, S.L.",
+   "email": "info@brekiadata.com",
+   "website": "https://www.brekiadata.com",
+   "rights_url": "https://www.brekiadata.com/privacidad/empresas-y-profesionales/",
+   "evidence": "https://www.brekiadata.com/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15",
+   "business": true
+  },
+  {
+   "name": "TapTap Digital, S.L.",
+   "email": "dpo.privacy@taptapdigital.com",
+   "website": "https://www.taptapdigital.com",
+   "rights_url": "https://www.taptapdigital.com/es/legal/privacy-policy",
+   "evidence": "https://www.taptapdigital.com/es/",
+   "only": [
+    "spain"
+   ],
+   "checked": "2026-12-15"
   }
  ],
  "looked_at": {
