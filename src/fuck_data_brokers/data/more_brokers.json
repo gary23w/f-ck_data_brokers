@@ -7,7 +7,8 @@
    "rights_url": "https://www.acxiom.de/datenschutzanfragen/",
    "evidence": "https://www.acxiom.de/datenschutz/datenschutzinformationen-fuer-verbraucher-und-firmendatenbank/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -27,7 +28,8 @@
    "website": "https://www.addressvitt.it",
    "evidence": "https://www.addressvitt.it/avviso-agli-abbonati-al-telefono/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -47,7 +49,8 @@
    "website": "https://zielgruppenmarketing.de",
    "evidence": "https://zielgruppenmarketing.de/adressen/privatadressen.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -78,7 +81,8 @@
    "website": "https://www.avanci.fr",
    "evidence": "https://www.avanci.fr/expertises/data-activation/acquisition/calculette-btoc/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -89,7 +93,8 @@
    "rights_url": "https://www.az-direct.com/site/ib/",
    "evidence": "https://www.az-direct.com/site/multichannel-marketing-produkte/postalische-werbung",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -100,7 +105,8 @@
    "rights_url": "https://at.az-direct.com/links/datenschutz-adressverlag",
    "evidence": "https://at.az-direct.com/links/datenschutz-adressverlag",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -110,7 +116,8 @@
    "website": "https://www.bedirect-online.de",
    "evidence": "https://www.bedirect-online.de/datenschutz/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -141,7 +148,8 @@
    "rights_url": "https://www.bpost.be/en/forms/personal_data/step1",
    "evidence": "https://www.bpost.be/en/data-supply",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -174,7 +182,8 @@
    "website": "https://capaneo.de",
    "evidence": "https://capaneo.de/b2c/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -334,7 +343,8 @@
    "website": "https://www.datacentric.es",
    "evidence": "https://www.datacentric.es/bases-de-datos-telefonos-particulares/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -355,7 +365,8 @@
    "website": "https://www.postdirekt.de",
    "evidence": "https://www.deutschepost.de/de/d/deutsche-post-direkt/consumer-adressen.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -365,7 +376,8 @@
    "website": "https://dp-it.at",
    "evidence": "https://dp-it.at/datenschutz/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -375,7 +387,8 @@
    "rights_url": "https://www.dnb.com/da-dk/hvorfor-dnb/data-gennemsigtighed/privatpersoner.html",
    "evidence": "https://www.dnb.com/da-dk/hvorfor-dnb/data-gennemsigtighed/privatpersoner.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -385,7 +398,8 @@
    "rights_url": "https://submit-irm.trustarc.eu/services/validation/ba81b98f-997d-4216-b4cc-d64cf261b082",
    "evidence": "https://www.dnb.com/fi-fi/miksi-dnb/tietojen-lapinakyvyys/henkilotiedot/yhteystieto-ja-henkilomarkkinointirekisterin-tietosuojaseloste.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -395,7 +409,8 @@
    "website": "https://www.ediscom.it",
    "evidence": "https://www.ediscom.it/privacy.htm",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -412,7 +427,8 @@
    "website": "https://www.indirizzi.it",
    "evidence": "https://www.indirizzi.it/liste_b2c.asp",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -422,7 +438,8 @@
    "website": "https://aimon.it",
    "evidence": "https://aimon.it/noleggio-liste/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-06"
   },
@@ -432,7 +449,8 @@
    "website": "https://www.vinciadesso.com",
    "evidence": "https://www.vinciadesso.com/privacy",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-06"
   },
@@ -442,7 +460,8 @@
    "website": "https://www.thetopwinners.eu",
    "evidence": "https://www.thetopwinners.eu/informativa.php",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-06"
   },
@@ -452,7 +471,8 @@
    "website": "https://www.offertegratis.com",
    "evidence": "https://www.offertegratis.com/informativaCessione",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-06"
   },
@@ -535,7 +555,8 @@
    "website": "https://www.geno-media-circle.de",
    "evidence": "https://www.geno-media-circle.de/datenschutz.php",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -545,7 +566,8 @@
    "rights_url": "https://www.global-group.de/de-weitere-betroffenenrechte",
    "evidence": "https://cdn.prod.website-files.com/699dc238abf2cf5dff7dae8d/69dce64efcf059f076cb6d96_global-group-datenschutzhinweise-personen-mai-2024.pdf",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -555,7 +577,8 @@
    "website": "https://www.easyfichiers.com",
    "evidence": "https://www.easyfichiers.com/fr/politique-de-donnees-personnelles",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -566,7 +589,8 @@
    "rights_url": "https://www.informa.es/textos-legales#privacidadbd",
    "evidence": "https://www.informa.es/marketing-ventas/bases-de-datos-de-particulares",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -576,7 +600,8 @@
    "website": "https://www.itl.fr",
    "evidence": "https://www.itl.fr/service/prospection/fichier-prospect/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -586,7 +611,8 @@
    "rights_url": "https://aide.laposte.fr/mesdonneespersonnelles",
    "evidence": "https://www.laposte.fr/professionnel/media-relationnel/solutions-ciblage",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -655,7 +681,8 @@
    "website": "https://www.dnb.com/sv-se/",
    "evidence": "https://www.dnb.com/sv-se/varfor-dnb/dataskydd/personuppgifter/personuppgifter-mia.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15",
    "rights_url": "https://www.dnb.com/sv-se/varfor-dnb/dataskydd/personuppgifter/personuppgifter-mia.html"
@@ -676,7 +703,8 @@
    "website": "https://www.mediainformationsystems.de",
    "evidence": "https://www.mediainformationsystems.de",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -686,7 +714,8 @@
    "website": "https://www.mediaposte.fr",
    "evidence": "https://www.mediaposte.fr/solutions/location-base-donnees-postales-btob-btoc/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -728,7 +757,8 @@
    "website": "https://www.panadress.de",
    "evidence": "https://www.panadress.de/datenschutz/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -759,7 +789,8 @@
    "rights_url": "https://www.quadress.de/daten-sperren.html",
    "evidence": "https://www.quadress.de/leistungen/daten/zielgruppendaten.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -780,7 +811,8 @@
    "website": "https://rbinformationservices.de",
    "evidence": "https://rbinformationservices.de/Das-Unternehmen/Datenschutz",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -866,7 +898,8 @@
    "website": "https://comprarbasesdedatos.com",
    "evidence": "https://comprarbasesdedatos.com/aspectos-legales/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -887,7 +920,8 @@
    "rights_url": "https://mydata.zecible.fr",
    "evidence": "https://www.zecible.fr/nos-prestations/fichiers-de-particuliers-location-vente-enrichissement-email-mobile-fixe-postal/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -898,7 +932,8 @@
    "rights_url": "https://www.post.at/datenschutz",
    "evidence": "https://www.post.at/i/c/datenschutz-marketing",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -909,7 +944,8 @@
    "rights_url": "https://iper.no/en/",
    "evidence": "https://iper.no/gdpr-policy/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -919,7 +955,8 @@
    "website": "https://selekt.no",
    "evidence": "https://selekt.no/personvern/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -930,7 +967,8 @@
    "rights_url": "https://markedsdata.no/slett-mine-opplysninger/",
    "evidence": "https://markedsdata.no/personvern/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -941,7 +979,8 @@
    "rights_url": "https://www.dnb.com/no/hvorfor-dnb/data-transparens/dette-kan-du-gjore.html",
    "evidence": "https://www.dnb.com/no/hvorfor-dnb/data-transparens/personvern-privat.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -951,7 +990,8 @@
    "website": "https://ja.is",
    "evidence": "https://um.ja.is/skraning-hja-ja-og-medferd-personuupplysinga",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -961,7 +1001,8 @@
    "website": "https://1819.is",
    "evidence": "https://1819.is/um/fyrirtaekid/medferd-personuupplysinga/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1090,7 +1131,8 @@
    "website": "https://adress.se",
    "evidence": "https://adress.se/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1101,7 +1143,8 @@
    "rights_url": "https://adressleverantoren.se/gdpr/",
    "evidence": "https://adressleverantoren.se/adresser-till-privatpersoner/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1112,7 +1155,8 @@
    "rights_url": "https://beleader.com/es/baja",
    "evidence": "https://beleader.com/es/base-de-datos/particulares",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1123,7 +1167,8 @@
    "rights_url": "https://opplysning.byndle.no/er-du-oppfort",
    "evidence": "https://byndle.no/personvern",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1133,7 +1178,8 @@
    "website": "https://companyinfo.nl",
    "evidence": "https://companyinfo.nl/privacy/privacy-dataverwerking/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1143,7 +1189,8 @@
    "website": "https://direct100.mobi",
    "evidence": "https://direct100.mobi/base-de-dados-email",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1154,7 +1201,8 @@
    "rights_url": "https://dbms.com.pl/iod/",
    "evidence": "https://dmsales.com/konsumenckie-bazy-danych-b2c/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1164,7 +1212,8 @@
    "website": "https://www.fonecta.fi",
    "evidence": "https://tuki.fonecta.com/tietosuojaseloste",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1175,7 +1224,8 @@
    "rights_url": "https://www.optimalkommunikation.se/integritetspolicy",
    "evidence": "https://www.optimalkommunikation.se/tjanster/adressregister-privatpersoner",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1186,7 +1236,8 @@
    "rights_url": "https://panoramadanych.pl/obowiazek-informacyjny-2/",
    "evidence": "https://panoramadanych.pl/udostepnianie-bazy-danych/bazy-danych-panorama-firm/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -1196,7 +1247,8 @@
    "website": "https://www.yasni.de",
    "evidence": "https://www.yasni.de/datenschutz",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-02"
   },
@@ -2086,7 +2138,8 @@
    "website": "https://www.optinplay.com",
    "evidence": "https://www.optinplay.com/fichier-email-btoc-location.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2096,7 +2149,8 @@
    "website": "https://mkdgroupe.com",
    "evidence": "https://mkdgroupe.com/fichiers-btoc/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2106,7 +2160,8 @@
    "website": "https://www.mv-group.fr",
    "evidence": "https://www.mv-group.fr/expertises/megabases/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2116,7 +2171,8 @@
    "website": "https://www.rekkolt.com",
    "evidence": "https://www.rekkolt.com/megabase-location-enrichissement",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2126,7 +2182,8 @@
    "website": "https://www.cleverbigdata.com",
    "evidence": "https://www.cleverbigdata.com/notre-offre/fichiers-b2c/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2136,7 +2193,8 @@
    "website": "https://www.marketespace.fr",
    "evidence": "https://www.marketespace.fr/vie-privee/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2146,7 +2204,8 @@
    "website": "https://www.prismamedia.com",
    "evidence": "https://www.prismamedia.com/espace-confidentialite/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2156,7 +2215,8 @@
    "website": "https://www.tresordupatrimoine.fr",
    "evidence": "https://www.tresordupatrimoine.fr/content/82-reglement-general-sur-la-protection-des-donnees",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2166,7 +2226,8 @@
    "website": "https://isoskele.fr",
    "evidence": "https://isoskele.fr/politique-de-confidentialite/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2176,7 +2237,8 @@
    "website": "https://www.assurland.com",
    "evidence": "https://www.assurland.com/donnees-personnelles.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2186,7 +2248,8 @@
    "website": "https://www.weendeal.com",
    "evidence": "https://www.weendeal.com/fr/privacy-policy.html",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2196,7 +2259,8 @@
    "website": "https://www.tagadamedia.com",
    "evidence": "https://www.tagadamedia.com/fr/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2206,7 +2270,8 @@
    "website": "https://www.habitatpresto.com",
    "evidence": "https://www.habitatpresto.com/mentions-legales",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2216,7 +2281,8 @@
    "website": "https://bonjourdata.io",
    "evidence": "https://bonjourdata.io/base-de-donnees-qualifiees-et-volumineuse/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2226,7 +2292,8 @@
    "website": "https://www.thewave.digital",
    "evidence": "https://www.thewave.digital/nl/data/location-fichiers",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2256,7 +2323,8 @@
    "website": "https://www.foryouweb.it",
    "evidence": "https://www.foryouweb.it/liste-contatti-privati-per-telemarketing/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-08"
   },
@@ -2266,7 +2334,8 @@
    "website": "https://www.firmenliste.net",
    "evidence": "https://www.firmenliste.net/datenschutz.php",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2285,7 +2354,8 @@
    "website": "https://www.b2b-datenbank.de",
    "evidence": "https://www.b2b-datenbank.de/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2304,7 +2374,8 @@
    "website": "https://www.vainu.com",
    "evidence": "https://vainu.com/legal-stuff/database-privacy-statement",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2324,7 +2395,8 @@
    "rights_url": "https://adressbar.de/datenschutz-anfrage/",
    "evidence": "https://adressbar.de/datenschutz-anfrage/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2336,7 +2408,8 @@
    "rights_url": "https://www.dnb.com/de-de/warum-dnb/datenschutz/ihre-rechte-als-betroffener/selbstauskunft-widerspruch/werbewiderspruch-fuer-privatpersonen-und-unternehmen.html",
    "evidence": "https://www.dnb.com/content/dam/web/int/de/misc/pdfs/DnB-DSGVO-Auskunftsdatenbestand-DE-2024_07_X3.pdf",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2355,7 +2428,8 @@
    "website": "https://www.firmen-radar.de",
    "evidence": "https://www.firmen-radar.de/datenschutz",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "business": true,
    "checked": "2026-12-11"
@@ -2526,7 +2600,8 @@
    "rights_url": "https://leadit-online.se/kontakta-oss/",
    "evidence": "https://leadit-online.se/adressregister-privatpersoner/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-09"
   },
@@ -2537,7 +2612,8 @@
    "rights_url": "https://www.geomatic.dk/cookie-og-persondatapolitik",
    "evidence": "https://www.geomatic.dk/cookie-og-persondatapolitik",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-09"
   },
@@ -2669,7 +2745,8 @@
    "rights_url": "https://www.adressandring.se/publicfiles/integritetspolicy.pdf",
    "evidence": "https://www.adressandring.se/info/addresspoint",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15"
   },
@@ -2680,7 +2757,8 @@
    "rights_url": "https://www.dnb.com/cs-cz/proc-dnb/privacy/form.html",
    "evidence": "https://www.dnb.com/content/dam/web/int/czechia/legal/vseobecne-informace-o-ochrane-osobnich-udaju.pdf",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15"
   },
@@ -2691,7 +2769,8 @@
    "rights_url": "https://infoserviceab.se/data-policy/",
    "evidence": "https://infoserviceab.se/print-och-tryckeri/adresserad-direktreklam/adr-till-privatpersoner/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15"
   },
@@ -2701,7 +2780,8 @@
    "rights_url": "https://adressfakta.se/registerutdrag/",
    "evidence": "https://adressfakta.se/integritetspolicy/",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15"
   },
@@ -2712,7 +2792,8 @@
    "rights_url": "https://itis.siol.net/Page_LegalNotices.aspx",
    "evidence": "https://itis.siol.net/Tis-na-DVDju_FAQ.aspx",
    "only": [
-    "eu"
+    "eu",
+    "spain"
    ],
    "checked": "2026-12-15"
   },

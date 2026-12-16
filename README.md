@@ -269,6 +269,7 @@ Pick where you live in setup. The tool uses that choice to select local brokers 
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
 | European Union, Norway, Iceland or Liechtenstein | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Spain | GDPR, Articles 17, 19 and 21, with [Ley Orgánica 3/2018](https://www.boe.es/eli/es/lo/2018/12/05/(1)) | Agencia Española de Protección de Datos (AEPD) |
 | United Kingdom | UK GDPR, Articles 17, 19 and 21 | Information Commission's Office (ICO) |
 | Brazil | LGPD, Article 18 | ANPD |
 | Australia | Privacy Act 1988, Australian Privacy Principles 7 and 11 | Office of the Australian Information Commissioner |

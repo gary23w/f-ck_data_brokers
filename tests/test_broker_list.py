@@ -113,12 +113,14 @@ class BrokerListTests(FdbCase):
             self.assertEqual(sorted(set(entry) - {'name', 'email', 'website', 'rights_url', 'evidence', 'checked', 'only', 'business', 'request_subject'}), [], entry['name'])
             self.assertRegex(entry['evidence'], r'^https://', entry['name'] + ' says where it was read')
             self.assertTrue(set(entry.get('only', [])) <= set(laws.PLACES), entry['name'])
+            if 'eu' in entry.get('only', []):
+                self.assertIn('spain', entry['only'], entry['name'] + ': a broker that holds people of the EU is written to from Spain too')
             if 'us_other' in entry.get('only', []):
                 self.assertLessEqual(set(laws.US_PLACES), set(entry['only']), entry['name'] + ': a broker for "another US state" is written to from every US place')
             self.assertIn(entry.get('business', True), (True,), entry['name'] + ': "business" is true or absent')
         found = registry.read_more()
         self.assertEqual(len(found), len(shipped))
-        local = {key for key, broker in found.items() if broker.get('only') == ['eu'] and broker['email'] and not broker.get('business')}  # work-contact sellers wait for "business on"
+        local = {key for key, broker in found.items() if broker.get('only') == ['eu', 'spain'] and broker['email'] and not broker.get('business')}  # work-contact sellers wait for "business on"
         self.assertTrue(local)
         self.person('california')
         roster.take(self.state, found)
@@ -193,7 +195,7 @@ class BrokerListTests(FdbCase):
                 ('AddressPoint AB', 'Dun & Bradstreet Czech', 'Dun & Bradstreet Slovakia', 'Infoservice i Kalmar', 'SUPEReROI', 'TSmedia'))}
         self.assertEqual(len(keys), 5)
         for key in keys:
-            self.assertEqual(listed[key]['only'], ['eu'])
+            self.assertEqual(listed[key]['only'], ['eu', 'spain'])  # and from Spain, which shares the GDPR
             self.assertEqual(bundled[key], listed[key])
         self.person('california')
         roster.take(self.state, {key: listed[key] for key in keys})

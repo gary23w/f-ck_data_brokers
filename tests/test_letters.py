@@ -307,6 +307,22 @@ class LetterTests(FdbCase):
         self.assertIn('National Privacy Commission', notice['body'])
         self.assertIn('privacy.gov.ph/filing-a-complaint', laws.REGULATOR['ph_dpa'][1])
 
+    def test_spain_shares_the_gdpr_and_complains_to_the_aepd(self):
+        self.assertEqual(laws.PLACES['spain'], ('Spain', 'es_gdpr'))
+        self.assertEqual(list(laws.PLACES)[-1], 'other', 'the catch-all stays last')
+        request = self.sent_request('spain')
+        for words in ('Article 17(1)', 'Article 21(1) and 21(2)', 'Ley Orgánica 3/2018', 'within one month', 'Article 19'):
+            self.assertIn(words, request['body'])
+            self.assertIn(words, templates.form_text(self.state['profile'], 'es_gdpr', request['ref']))
+        self.assertNotRegex(request['body'].lower(), r'attach|enclos|copy of my|identity document', 'the letter offers no identity document')
+        self.assertEqual(laws.DEADLINE_DAYS['es_gdpr'], 30)
+        self.assertNotIn('@', laws.REGULATOR['es_gdpr'][1], 'no email address in the complaint route: the leak check flags a real one')
+        replies.read_reply(self.state, request['ref'], 'Your request has been denied.')
+        tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
+        notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
+        self.assertIn('Agencia Española de Protección de Datos', notice['body'])
+        self.assertIn('aepd.es/derechos/reclamacion', laws.REGULATOR['es_gdpr'][1])
+
     def test_western_balkans_ukraine_and_moldova_requests(self):
         cases = [
             ('albania', 'Article 19(2)', 'Article 15(2)', 'idp.al'),
