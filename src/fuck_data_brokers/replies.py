@@ -272,7 +272,7 @@ def share(state):  # what you taught it, with nothing about you in it; post it a
 READ_LIMIT = 100000
 
 
-def classify(text, learned=()):
+def classify(text, learned=(), automatic=False):
     flat = re.sub(NOT_ASKED, ' ', re.sub(NOT_NEEDED, ' ', ' '.join(str(text).lower().split())))
     said = {}
 
@@ -283,7 +283,9 @@ def classify(text, learned=()):
     def built_in():
         for kind, pattern in REPLY_RULES:
             if words_for(kind) is not None and re.search(pattern, words_for(kind)):
-                return 'received' if kind == 'refused' and re.match(AUTOMATIC, flat) else kind  # an automatic reply refuses nothing
+                # An automatic reply refuses nothing: an out-of-office note by its subject, or a mail an autoresponder
+                # sent by its headers. What the mail says still counts (a demand, a move, a deletion, a receipt).
+                return 'received' if kind == 'refused' and (re.match(AUTOMATIC, flat) or automatic) else kind
         return 'unclear'
     # A rule someone taught is checked first, against the same words as the built-in rule for its meaning: a taught
     # "has been deleted" must not bring back what the safeguards above took out (issue 111). A taught rule that closes
@@ -445,7 +447,7 @@ def left_out(profile, theirs, original):
     return [a for a in given if a not in named]
 
 
-def read_reply(state, ref, text):
+def read_reply(state, ref, text, automatic=False):
     """Record a broker's reply and say what to do. Returns the answer to send, if there is one."""
     profile = person.need_profile(state)
     if not str(text).strip():
@@ -476,7 +478,7 @@ def read_reply(state, ref, text):
         tracker.mark_sent(state, [ref])
         noted = ' (It was still down as not sent. Their reply says it reached them, so it is recorded as sent now.)'
     theirs = without_our_words(text, our_letters(state, request))
-    broker, kind = state['brokers'][request['broker']], classify(theirs, state.get('learned', ()))
+    broker, kind = state['brokers'][request['broker']], classify(theirs, state.get('learned', ()), automatic)
     result = {'ref': ref, 'broker': broker['name'], 'kind': kind, 'meaning': MEANING[kind] + noted, 'answer': None}
     settled = SETTLED.get(request['state'])
     if request['state'] == 'suppressed' and request.get('via') == 'form':

@@ -146,6 +146,14 @@ def answers_letter(request, quoted):
     return any(clean in quoted for clean in (str(ident or '').strip().strip('<>').strip().lower() for ident in request.get('sent_ids') or ()) if clean)
 
 
+def automatic_reply(message):
+    """Whether the mail says in its headers that an automatic responder sent it: RFC 3834's auto-replied, or the common
+    X-Autoreply. A machine's label says nothing about what the mail asks for or refuses."""
+    if any(str(value).split(';', 1)[0].strip().lower() == 'auto-replied' for value in message.get_all('Auto-Submitted') or ()):
+        return True
+    return any(str(value).strip().lower() == 'yes' for value in message.get_all('X-Autoreply') or ())
+
+
 def fails_sender_checks(message):
     """Whether your mail provider found that a mail does not come from the domain it names. A provider writes what its
     checks found (SPF, DKIM, DMARC) at the top of each mail it takes in; only that top line is its own, a sender can add
@@ -204,6 +212,7 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
     full = (raw.decode('utf-8', 'replace') + ' '.join(str(piece.get_content()) for piece in message.walk() if piece.get_content_maintype() == 'text')).lower()  # decoded, so no line break splits an address
     bounce = how == 'bounce' or sender.split('@')[0] in DAEMONS or any(piece.get_content_type() == 'message/delivery-status' for piece in message.walk())
     quoted = quoted_ids(message)
+    automatic = automatic_reply(message)
     if ref is None:  # a bounce carries a copy of the letter's headers, and so its reference, in a part of its own
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '') or next((r for r, request in sent.items() if answers_letter(request, quoted)), '')
         if not ref and fallback:
@@ -259,7 +268,7 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
     # either is read, and any other address is listed for you to read.
     theirs = sender == (broker.get('email') or '').lower() or home not in SHARED_MAIL and addresses.plain_domain(sender) == home or platform(sender) and (ref in full or threaded)
     if bounce or addresses.plain_domain(sender) and theirs:
-        return replies.read_reply(state, ref, text)
+        return replies.read_reply(state, ref, text, automatic=automatic)
     return {'ref': ref, 'broker': broker['name'], 'kind': 'stranger', 'answer': None, 'meaning': 'A reply came from ' + (sender or 'an unknown address') + ', which is not the broker\'s own address, so I changed nothing. Read it yourself; if it is theirs, paste it with "reply".'}
 
 

@@ -467,6 +467,28 @@ class InboxTests(FdbCase):
             self.assertEqual(self.look(box), [(first['ref'], 'done')])
         self.assertEqual((first['state'], second['state']), ('done', 'sent'))
 
+    def test_an_autoresponder_header_only_holds_back_a_refusal(self):
+        self.person('california')
+        made = tracker.prepare(self.state, 5)
+        tracker.mark_sent(self.state, [r['ref'] for r in made])
+        first, second, third, fourth, fifth = made
+        domain = lambda r: self.state['brokers'][r['broker']]['email'].split('@')[1]
+        refusal = 'We are unable to verify your identity, so we have denied your request. This request is now closed.'
+        box = {
+            b'1': self.raw_mail('privacy@' + domain(first), 'Re: ' + first['subject'], refusal, '<auto-1@example.com>', headers={'Auto-Submitted': 'auto-replied'}),
+            b'2': self.raw_mail('privacy@' + domain(second), 'Re: ' + second['subject'], 'We cannot process your request.', '<auto-2@example.com>', headers={'X-Autoreply': 'yes'}),
+            b'3': self.raw_mail('privacy@' + domain(third), 'Re: ' + third['subject'], 'To continue, please send a copy of your passport.', '<auto-3@example.com>', headers={'Auto-Submitted': 'auto-replied'}),
+            b'4': self.raw_mail('privacy@' + domain(fourth), 'Re: ' + fourth['subject'], 'We cannot process your request.', '<auto-4@example.com>', headers={'Auto-Submitted': 'auto-generated'}),
+            b'5': self.raw_mail('privacy@' + domain(fifth), 'Re: ' + fifth['subject'], 'We cannot process your request.', '<auto-5@example.com>', headers={'Precedence': 'bulk'}),
+        }
+        Mailbox, _ = self.imap_server({'all': box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+        self.assertEqual([item['kind'] for item in found], ['received', 'received', 'wants_id', 'refused', 'refused'])
+        self.assertEqual([r['state'] for r in (first, second, third, fourth, fifth)], ['acknowledged', 'acknowledged', 'answered', 'answered', 'answered'])
+        self.assertEqual([item['answer'] for item in found], [None, None, found[2]['answer'], found[3]['answer'], found[4]['answer']])
+        self.assertTrue(all(item['answer'] for item in found[2:]), 'a real demand or refusal still gets its answer')
+
     def test_inbox_reads_multiple_headerless_messages_without_blocking_or_repeating(self):
         request = self.sent_request('california')
         ref, broker = request['ref'], self.state['brokers'][request['broker']]

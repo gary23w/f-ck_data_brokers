@@ -594,6 +594,17 @@ class ReplyTests(FdbCase):
         }.items():
             self.assertEqual(replies.classify(text), kind, text)
 
+    def test_an_autoresponder_header_only_holds_back_a_refusal(self):
+        refusal = 'We are unable to verify your identity, so we have denied your request. This request is now closed.'
+        self.assertEqual(replies.classify(refusal), 'refused')
+        self.assertEqual(replies.classify(refusal, automatic=True), 'received')
+        # A machine's label says nothing about what the mail asks for or says it did.
+        for text, kind in (('To continue, we need a copy of your government-issued photo ID. Please send a copy of your passport.', 'wants_id'),
+                           ('To process your request please provide your date of birth and full postal address.', 'wants_details'),
+                           ('Your information has been deleted from our systems.', 'done'),
+                           ('Greetings from the support team.', 'unclear')):
+            self.assertEqual(replies.classify(text, automatic=True), kind, text)
+
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')
         odd = 'Your file is now in the purge queue with our vendor.'
