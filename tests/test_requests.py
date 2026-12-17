@@ -444,9 +444,8 @@ class RequestTests(FdbCase):
 
     def test_shared_emails_shows_addresses_used_by_multiple_brokers(self):
         self.person('california')
-        # Replace the first few brokers with ones that share emails
         self.state['brokers']['shared-1'] = {'name': 'Shared Group Broker A', 'email': 'privacy@shared.example.com', 'website': ''}
-        self.state['brokers']['shared-2'] = {'name': 'Shared Group Broker B', 'email': 'privacy@shared.example.com', 'website': ''}
+        self.state['brokers']['shared-2'] = {'name': 'Shared Group Broker B', 'email': 'Privacy@shared.example.com', 'website': ''}
         self.state['brokers']['shared-3'] = {'name': 'Shared Group Broker C', 'email': 'also@shared.example.com', 'website': ''}
         self.state['brokers']['solo'] = {'name': 'Solo Broker', 'email': 'solo@example.com', 'website': ''}
 
@@ -462,8 +461,8 @@ class RequestTests(FdbCase):
         # listing includes shared note for each broker in the group
         listing = tracker.listing(self.state, text='Shared Group')
         notes = {row['company']: row['shared'] for row in listing['rows']}
-        self.assertEqual(notes['Shared Group Broker A'], 'Also receives your letters for: Shared Group Broker B')
-        self.assertEqual(notes['Shared Group Broker B'], 'Also receives your letters for: Shared Group Broker A')
+        self.assertEqual(notes['Shared Group Broker A'], 'Shares an email address with Shared Group Broker B')
+        self.assertEqual(notes['Shared Group Broker B'], 'Shares an email address with Shared Group Broker A')
         self.assertEqual(notes['Shared Group Broker C'], '')
 
         # status includes shared_addresses
@@ -475,3 +474,22 @@ class RequestTests(FdbCase):
         # Solo broker has no shared note
         solo_listing = tracker.listing(self.state, text='Solo')
         self.assertEqual(solo_listing['rows'][0]['shared'], '')
+
+        # Even a filtered, one-row list must not name the other broker when shared.
+        hidden = tracker.listing(self.state, text='Broker A', hide=True)
+        self.assertEqual(hidden['rows'][0]['shared'], '')
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            commands.do_list(self.state, hide=True)
+        self.assertIn('company 1', shown.getvalue())
+        self.assertNotIn('Shared Group', shown.getvalue())
+        self.assertNotIn('shared.example.com', shown.getvalue())
+
+        # A draft or a form for the same address is not another letter to that inbox.
+        for via in ('draft', 'form'):
+            self.state['brokers'][via] = {'name': 'Extra ' + via, 'email': 'privacy@shared.example.com', 'website': ''}
+        extra = tracker.prepare(self.state, 2, match='Extra')
+        form = next(r for r in extra if r['broker'] == 'form')
+        form['via'] = 'form'
+        tracker.mark_sent(self.state, [form['ref']])
+        self.assertEqual(tracker.shared_emails(self.state), shared)
+        self.assertTrue(all(not row['shared'] for row in tracker.listing(self.state, text='Extra')['rows']))

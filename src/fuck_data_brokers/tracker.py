@@ -439,35 +439,32 @@ def listing(state, text='', page=1, hide=False, size=50):
     pages = max(1, -(-len(chosen) // size))
     page = min(max(1, int(page or 1)), pages)
     shown = request_states(state)
-    shared = shared_emails(state)
+    shared = {} if hide else shared_emails(state)
     rows = []
     for r in chosen[(page - 1) * size:page * size]:
-        broker = state['brokers'].get(r['broker'])
-        email = (broker or {}).get('email', '').lower()
-        siblings = shared.get(email, [])
-        shared_note = ''
-        if len(siblings) > 1:
-            others = [name for name in siblings if name != (broker['name'] if broker else r['broker'])]
-            if others:
-                shared_note = 'Also receives your letters for: ' + ', '.join(others)
+        siblings = shared.get(request_address(state, r), [])
+        others = [name for name in siblings if name != company(r)]
         rows.append({'ref': r['ref'], 'sent': clock.day(r['sent_at']) if r.get('sent_at') else '', 'state': shown[r['ref']],
-             'theirs': ('on record' if r.get('their_ref') else '') if hide else r.get('their_ref', ''),
-             'company': 'company ' + str(numbered[r['broker']]) if hide else company(r),
-             'shared': shared_note})
+                     'theirs': ('on record' if r.get('their_ref') else '') if hide else r.get('their_ref', ''),
+                     'company': 'company ' + str(numbered[r['broker']]) if hide else company(r),
+                     'shared': 'Shares an email address with ' + ', '.join(others) if others else ''})
     return {'requests': len(chosen), 'page': page, 'pages': pages, 'rows': rows}
 
 
+def request_address(state, request):
+    """The current broker address for a letter that went out, excluding drafts and forms."""
+    if not request.get('sent_at') or request.get('via') == 'form' or request['state'] in ('draft', 'form'):
+        return ''
+    return (state['brokers'].get(request['broker'], {}).get('email') or '').lower()
+
+
 def shared_emails(state):
-    """Find broker email addresses that receive letters for more than one request.
-    Returns {email: [broker names]} for emails used by multiple brokers with open/sent requests."""
+    """Group brokers with sent letters by the address they currently list."""
     by_email = {}
     for request in state['requests'].values():
-        if request['state'] in ('draft', 'form'):
-            continue
-        broker = state['brokers'].get(request['broker'])
-        email = (broker or {}).get('email', '').lower()
+        email = request_address(state, request)
         if email:
-            by_email.setdefault(email, set()).add(broker['name'] if broker else request['broker'])
+            by_email.setdefault(email, set()).add(state['brokers'][request['broker']]['name'])
     return {email: sorted(names) for email, names in by_email.items() if len(names) > 1}
 
 

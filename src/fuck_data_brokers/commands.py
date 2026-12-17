@@ -537,7 +537,7 @@ def do_list(state, text='', page=1, hide=False, theirs=None):
     shown = tracker.listing(state, text, page, hide)
     if not shown['rows']:
         return print('No requests' + (' to a company whose name contains "' + text + '"' if text else ' yet. Run "letters" to write the first ones') + '.')
-    head = {'ref': 'reference', 'sent': 'sent', 'state': 'where it stands', 'theirs': 'their number', 'company': 'company', 'shared': 'shared address'}
+    head = {'ref': 'reference', 'sent': 'sent', 'state': 'where it stands', 'theirs': 'their number', 'company': 'company', 'shared': ''}
     rows = [head] + [dict(row, sent=row['sent'] or 'not sent') for row in shown['rows']]
     width = {key: max(len(row[key]) for row in rows) for key in ('ref', 'sent', 'state', 'theirs')}
     print(''.join('  ' + '  '.join(row[key].ljust(width[key]) for key in width) + '  ' + row['company'] + ('  ' + row['shared'] if row['shared'] else '') + '\n' for row in rows)
