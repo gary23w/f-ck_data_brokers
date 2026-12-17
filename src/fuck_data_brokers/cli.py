@@ -41,7 +41,7 @@ COMMANDS = [
 
 
 # What `COMMAND --help` adds below the options. Issue 174: a mail rule can file replies away from INBOX.
-EPILOGS = {'inbox': 'Over IMAP it reads INBOX. To read other folders too, set FDB_IMAP_FOLDERS to their names, comma separated, '
+EPILOGS = {'inbox': 'Over IMAP it reads INBOX and the folder your server marks as junk (spam). To read other folders instead, set FDB_IMAP_FOLDERS to their names, comma separated, '
                     'for example INBOX,Brokers. A name your mailbox does not have is reported. Microsoft Graph and Gmail sign-in read the Inbox only.'}
 
 

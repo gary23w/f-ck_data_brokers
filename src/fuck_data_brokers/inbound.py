@@ -70,7 +70,23 @@ SISTER_DOMAINS = ({'gmail.com', 'googlemail.com'}, {'icloud.com', 'me.com', 'mac
 DAEMONS = ('mailer-daemon', 'postmaster')
 # Privacy-request platforms that write for many brokers from their own domain (Superset's notices name the broker only in
 # the display name). Mail from one counts only when it quotes the request's reference, which only that broker was sent.
-PLATFORMS = ('trustsuperset.com', 'zendesk.com', 'atlassian.net', 'servicetitan.com')
+# OneTrust, Forgetmenaut (fmnotify.com), DataGrail and datasubject.com often quote no reference, only the broker's name
+# ("On behalf of X", "A message from X"): such a notice is listed for you to read and changes nothing.
+PLATFORMS = ('trustsuperset.com', 'zendesk.com', 'atlassian.net', 'servicetitan.com', 'onetrust.com', 'fmnotify.com', 'datagrail.io', 'datasubject.com')
+SUFFIXES = re.compile(r'\b(?:the|llc|l\.?l\.?c|inc|incorporated|ltd|limited|corp|corporation|co|company|plc|group|gmbh|s\.?a)\b\.?')
+
+
+def core_name(name):
+    return ' '.join(re.findall(r'[a-z0-9]+', SUFFIXES.sub(' ', str(name or '').lower())))
+
+
+def named_request(state, sent, text):
+    """The open request whose broker a platform's notice names, when it names exactly one broker (several entries of
+    one broker in the list share its mail domain). A name of under five letters is too likely to be a word."""
+    words = ' ' + core_name(text) + ' '
+    found = [(addresses.email_domain(state['brokers'][r['broker']].get('email')), ref) for ref, r in sent.items() if r['state'] not in CLOSED
+             and len(core_name(state['brokers'][r['broker']].get('name'))) >= 5 and ' ' + core_name(state['brokers'][r['broker']].get('name')) + ' ' in words]
+    return found[0][1] if len({domain for domain, _ in found}) == 1 else ''
 
 
 def platform(sender):
@@ -176,6 +192,12 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
     if ident in seen or yours(profile, mine, sender):
         return None
     seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
+    named = '' if ref or how != 'platform' else named_request(state, sent, str(message['From']) + '\n' + str(message['Subject']) + '\n' + body[:3000])
+    if named:
+        return {'ref': named, 'broker': state['brokers'][sent[named]['broker']]['name'], 'kind': 'unconfirmed', 'reads_as': replies.classify(body),
+                'subject': addresses.printable(message['Subject'])[:200], 'answer': None,
+                'meaning': 'A notice from ' + sender + ', a privacy-request platform, names this broker but not your request, so I changed nothing. '
+                           'Read it yourself; if it answers your request, paste it with "reply".'}
     if not ref:
         return None
     broker = state['brokers'][sent[ref]['broker']]
@@ -223,6 +245,21 @@ def mail_folders():
     """The folders to read, from FDB_IMAP_FOLDERS (comma separated), INBOX when it is not set. A mail rule can file
     the brokers' replies into a folder of their own, where a look at INBOX alone never finds them."""
     return [name.strip() for name in os.environ.get('FDB_IMAP_FOLDERS', 'INBOX').split(',') if name.strip()]
+
+
+def junk_folders(box):
+    """The folders the server flags as junk (RFC 6154 \\Junk: Gmail's [Gmail]/Spam, many others' Junk), as it names them.
+    Brokers' replies land there, notices from privacy-request platforms most of all. Read when FDB_IMAP_FOLDERS is not set."""
+    try:
+        status, lines = box.list()
+    except Exception:  # a server without LIST, or one that refuses it, still has its INBOX read
+        return []
+    found = []
+    for line in lines if status == 'OK' else ():
+        match = re.match(rb'\(([^)]*)\) (?:"[^"]*"|NIL) (.+)$', line if isinstance(line, bytes) else b'')
+        if match and b'\\junk' in match.group(1).lower():
+            found.append(match.group(2).decode('ascii', 'replace'))
+    return found
 
 
 def imap_folder(name):
@@ -309,9 +346,12 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
         password = password or mailsettings.password(profile, 'IMAP', options)
         with reach(connect, host, options) as box:
             box.login(options['user'], password)
-            for folder in mail_folders():
+            folders = [(name, imap_folder(name)) for name in mail_folders()]
+            if 'FDB_IMAP_FOLDERS' not in os.environ:
+                folders += [(wire, wire) for wire in junk_folders(box)]  # already as IMAP takes it
+            for folder, wire in folders:
                 # A folder the server does not have answers NO and is passed over.
-                if box.select(imap_folder(folder), readonly=True)[0] != 'OK':
+                if box.select(wire, readonly=True)[0] != 'OK':
                     if missing is not None:  # a typo in FDB_IMAP_FOLDERS would otherwise read nothing without a word
                         missing.append(folder)
                     continue

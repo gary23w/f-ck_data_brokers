@@ -195,6 +195,62 @@ class InboxTests(FdbCase):
         self.assertEqual([item['kind'] for item in found], ['done'], 'the notice without the reference is not about this request')
         self.assertEqual(request['state'], 'done')
 
+    def test_a_platform_notice_that_names_the_broker_but_not_the_request_is_listed_and_changes_nothing(self):
+        # OneTrust and Forgetmenaut write "On behalf of X" / "A message from X" and quote no reference.
+        request = self.sent_request('california')
+        name = self.state['brokers'][request['broker']]['name']
+        box = {b'1': self.raw_mail('"On behalf of ' + name + '" <noreply@m.platform.example>', 'Your privacy request',
+                                   'A message from ' + name + ': we have no record of you.', '<n-1@example.com>')}
+        Mailbox, _ = self.imap_server({'none': box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        with mock.patch.object(inbound, 'PLATFORMS', ('platform.example',)):
+            found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+            self.assertEqual([(item['ref'], item['kind']) for item in found], [(request['ref'], 'unconfirmed')])
+            self.assertEqual(request['state'], 'sent')
+            self.assertEqual(inbound.named_request(self.state, {request['ref']: request}, 'A message from Someone Else Entirely'), '')
+
+    def test_the_junk_folder_is_read_unless_folders_are_named(self):
+        request = self.sent_request('california')
+        reply = self.raw_mail(self.state['brokers'][request['broker']]['email'], 'Re: ' + request['ref'], 'We have deleted your data.', '<j-1@example.com>')
+        folders, selected = {'INBOX': {}, '"[Gmail]/Spam"': {b'1': reply}}, []
+
+        class Mailbox:
+            def __init__(self, host, ssl_context=None):
+                self.open = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *problem):
+                return False
+
+            def login(self, user, password):
+                pass
+
+            def list(self):
+                return 'OK', [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"']
+
+            def select(self, folder, readonly=False):
+                selected.append(folder)
+                self.open = folders.get(folder)
+                return ('OK', [b'1']) if self.open is not None else ('NO', [b''])
+
+            def search(self, charset, *criteria):
+                return 'OK', [b' '.join(sorted(self.open))]
+
+            def fetch(self, number, what):
+                if what.startswith('(INTERNALDATE'):
+                    return imap_heads(self.open, number)
+                return 'OK', [(b'x', self.open[number]), b')']
+
+        with mock.patch.dict(os.environ, {'FDB_IMAP_HOST': 'imap.example.com'}):
+            os.environ.pop('FDB_IMAP_FOLDERS', None)
+            self.assertEqual([item['kind'] for item in inbound.inbox(self.state, 'app-password-for-test', Mailbox)], ['done'])
+            self.assertEqual(selected, ['INBOX', '"[Gmail]/Spam"'])
+            os.environ['FDB_IMAP_FOLDERS'] = 'INBOX'
+            inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+            self.assertEqual(selected[2:], ['INBOX'], 'named folders are read as named')
+
     def test_a_broker_whose_own_address_is_on_a_platform_still_shows_mail_without_the_reference(self):
         # FamilyTreeNow's address is on its own Zendesk subdomain: its domain is matched first, as before platforms were read.
         person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california')
