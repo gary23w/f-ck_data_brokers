@@ -441,3 +441,37 @@ class RequestTests(FdbCase):
         roster.take(self.state, {request['broker']: {'name': self.state['brokers'][request['broker']]['name'], 'email': '', 'website': 'https://broker1.example.com'}})
         self.assertEqual(self.state['mail'], [])
         self.assertEqual(records.unsent(self.state), [])
+
+    def test_shared_emails_shows_addresses_used_by_multiple_brokers(self):
+        self.person('california')
+        # Replace the first few brokers with ones that share emails
+        self.state['brokers']['shared-1'] = {'name': 'Shared Group Broker A', 'email': 'privacy@shared.example.com', 'website': ''}
+        self.state['brokers']['shared-2'] = {'name': 'Shared Group Broker B', 'email': 'privacy@shared.example.com', 'website': ''}
+        self.state['brokers']['shared-3'] = {'name': 'Shared Group Broker C', 'email': 'also@shared.example.com', 'website': ''}
+        self.state['brokers']['solo'] = {'name': 'Solo Broker', 'email': 'solo@example.com', 'website': ''}
+
+        made = {r['broker']: r for r in tracker.prepare(self.state, 20, match='Shared Group')}
+        tracker.mark_sent(self.state, [r['ref'] for r in made.values()])
+        solo = tracker.prepare(self.state, 20, match='Solo')[0]
+        tracker.mark_sent(self.state, [solo['ref']])
+
+        # shared_emails finds only the address with multiple brokers
+        shared = tracker.shared_emails(self.state)
+        self.assertEqual(shared, {'privacy@shared.example.com': ['Shared Group Broker A', 'Shared Group Broker B']})
+
+        # listing includes shared note for each broker in the group
+        listing = tracker.listing(self.state, text='Shared Group')
+        notes = {row['company']: row['shared'] for row in listing['rows']}
+        self.assertEqual(notes['Shared Group Broker A'], 'Also receives your letters for: Shared Group Broker B')
+        self.assertEqual(notes['Shared Group Broker B'], 'Also receives your letters for: Shared Group Broker A')
+        self.assertEqual(notes['Shared Group Broker C'], '')
+
+        # status includes shared_addresses
+        status = tracker.status(self.state)
+        self.assertIn('privacy@shared.example.com -> Shared Group Broker A, Shared Group Broker B', status['shared_addresses'])
+        self.assertNotIn('also@shared.example.com', ' '.join(status['shared_addresses']))
+        self.assertNotIn('solo@example.com', ' '.join(status['shared_addresses']))
+
+        # Solo broker has no shared note
+        solo_listing = tracker.listing(self.state, text='Solo')
+        self.assertEqual(solo_listing['rows'][0]['shared'], '')
