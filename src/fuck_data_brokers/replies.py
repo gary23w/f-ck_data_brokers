@@ -16,6 +16,8 @@ SUPPRESSION = (r'\b(?:your (?:personal )?(?:data|information|listing|record|prof
                r'|request types? (?:that )?we (?:have )?(?:processed|completed|fulfilled): (?:1[.)] )?do not (?:sell|share) my personal information(?= *(?:[.!;]|$))'
                r'|successfully opted[- ]out|(?:^|(?<=[.!;] ))(?:your )?opt[- ]?out (?:is |was )?(?:successful|completed?|success)(?=[.!;]|$))\b')
 
+EXTRA_DETAILS = r'(?:additional|more|further) (?:information|details|identifiers)\b'
+
 # What a broker's reply usually means. Checked in this order; the first match wins.
 REPLY_RULES = [
     ('bounced', r'\b(?:undeliverable|delivery (?:status notification|has failed|failed|incomplete)|could ?n[o\']t be delivered|undelivered mail returned|failed permanently|host or domain name not found|address (?:not found|couldn\'?t be found)|mailbox (?:unavailable|not found|is full)|user unknown|no such (?:user|recipient|address)|recipient address rejected|mailer-daemon)\b'),
@@ -24,10 +26,14 @@ REPLY_RULES = [
     ('click_link', r'\b(?:click|follow|open|use) (?:on )?(?:the|this) (?:following )?(?:link|button)\b|\bverification (?:link|code)\b|\b(?:verify|confirm) your e-?mail\b|\b(?:verify|confirm)\b[^.!?]{0,60}\b(?:link|button)\b'),
     ('wants_id', r'\b(?:government[- ]issued|photo id|driver\'?s licen[cs]e|passport|identity document|proof of identity|copy of (?:your )?id|notari[sz]ed|power of attorney)\b'),
     ('wants_details', r'\b(?:(?:would you mind|could you|please|kindly)(?: please)? (?:provid(?:e|ing)(?: us with)?|send(?:ing)?(?: us)?|confirm(?:ing)?) (?:the |your )?|we (?:will )?(?:need|require) your )[^.!?;]{0,70}\b(?:post ?code|postal address)\b'),
-    # A bare "additional information" is usually a pointer to a page or a denial, not a request: "for more information
-    # see our policy", or "we are not requesting any additional information". It counts only with a verb asking for it.
-    ('wants_details', r'\b(?:additional|more|further) (?:information|details|identifiers)\b(?=[^.!?;]{0,80}\b(?:provide|send|reply|respond|need|require|give|share)\b)'
-                      r'|\b(?:please|you|we(?: will|[\'’]ll)?|i) (?:provide|send|reply with|respond with|give|share|need|require)\b[^.!?;]{0,80}\b(?:additional|more|further) (?:information|details|identifiers)\b|\b(?:previous|prior|earlier) request for (?:additional|more|further) (?:information|details|identifiers)\b[^.!?;]{0,60}\b(?:not|never) answered\b|\b(?:insufficient|not (?:have )?(?:sufficient|enough)|(?:do|does) not have (?:sufficient|enough)) information\b|\bplease (?:provide|reply with|send)\b[^.!?]{0,80}\b(?:date of birth|address|phone|full name)\b'
+    # The direction matters: "we need" and "you provide" ask for details. "You need" and "we provide" offer them.
+    ('wants_details', r'(?:\b(?:we|i)(?: will|[\'’]ll)? (?:need|require|request)|\bwe are (?:requesting|asking for)'
+                      r'|(?:^|(?<=[.!?;:,] )|\b(?:please|kindly|you(?: must| need to| have to)?) )(?:provide|send|give|share|submit|reply with|respond with))'
+                      r' (?:us (?:with )?)?(?:a few |some |any |the following )?' + EXTRA_DETAILS
+                      + r'|\b' + EXTRA_DETAILS + r' (?:is|are) (?:needed|required|necessary)\b'
+                      + r'|\b(?:previous|prior|earlier) request for ' + EXTRA_DETAILS + r'[^.!?;]{0,60}\b(?:not|never) answered\b'),
+    ('wants_details', r'\b(?:insufficient|not (?:have )?(?:sufficient|enough)|(?:do|does) not have (?:sufficient|enough)) information\b'
+                      r'|\b(?:please (?:provide|reply with|send)|and reply with your)\b[^.!?]{0,80}\b(?:date of birth|address|phone|full name)\b'
                       r'|\bwe(?: will|[\'’]ll)? (?:need|require) (?:your|the|you to provide)\b[^.!?]{0,40}?\b(?:date of birth|address|phone|full name)\b'
                       r'|\b(?:need|have) to (?:gather|collect|obtain) (?:a few |some )?(?:extra|additional|more|further) details\b|\bplease (?:respond|reply) with the (?:following )?(?:information|details)\b'),
     # A scoped search or one still in progress cannot settle the whole request.

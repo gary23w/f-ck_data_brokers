@@ -337,6 +337,10 @@ class ReplyTests(FdbCase):
                   'No further action is required on your part.')
         self.assertEqual(replies.classify(plunge), 'suppressed')
         for text in ('If you have any further questions or require additional information, please do not hesitate to contact our team.',
+                     'If you require additional information, contact our support team.',
+                     'We provide additional information about our policy below.',
+                     'For more information, please send an email to our support team.',
+                     'If you need further details, reply to this message.',
                      'Visit our privacy policy on our website for more information.',
                      'For further information regarding our data collection, see our privacy policy.',
                      'We have received your request. For more information see https://aka.ms/exosmtperr'):
@@ -344,6 +348,10 @@ class ReplyTests(FdbCase):
         self.assertEqual(replies.classify('This mailbox is not monitored. Please submit your request through our privacy portal. '
                                           'For more information about exercising your rights, visit international-regions.'), 'use_form')
         for text in ('We need additional information to locate your record.',
+                     'We require some more details before proceeding.',
+                     'Please provide us with additional identifiers.',
+                     'Further information is required to locate your record.',
+                     'Send more information to verify your identity.',
                      'Please provide additional information.', 'Please send further details.'):
             self.assertEqual(replies.classify(text), 'wants_details', text)
 
