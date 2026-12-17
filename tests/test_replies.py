@@ -329,6 +329,24 @@ class ReplyTests(FdbCase):
                      'If you want us to delete it we need additional information to locate you.'):
             self.assertEqual(replies.classify(text), 'wants_details', text)
 
+    def test_a_pointer_to_information_is_not_a_demand_for_details(self):
+        # Issue #199: a bare "additional information" read footers, pointers and denials as a request for more details,
+        # hiding what the reply really said. It counts only when a verb asks for it.
+        plunge = ('Effective immediately, your information has been suppressed from further sale or sharing. We are not '
+                  'requesting any additional information, documentation, or verification from you at this time. '
+                  'No further action is required on your part.')
+        self.assertEqual(replies.classify(plunge), 'suppressed')
+        for text in ('If you have any further questions or require additional information, please do not hesitate to contact our team.',
+                     'Visit our privacy policy on our website for more information.',
+                     'For further information regarding our data collection, see our privacy policy.',
+                     'We have received your request. For more information see https://aka.ms/exosmtperr'):
+            self.assertNotEqual(replies.classify(text), 'wants_details', text)
+        self.assertEqual(replies.classify('This mailbox is not monitored. Please submit your request through our privacy portal. '
+                                          'For more information about exercising your rights, visit international-regions.'), 'use_form')
+        for text in ('We need additional information to locate your record.',
+                     'Please provide additional information.', 'Please send further details.'):
+            self.assertEqual(replies.classify(text), 'wants_details', text)
+
     def test_a_pointer_to_a_page_stops_where_a_demand_or_a_receipt_starts(self):
         # A receipt that names a form or a portal is still a receipt, and a demand that also points to a page still asks.
         for text, kind in {
