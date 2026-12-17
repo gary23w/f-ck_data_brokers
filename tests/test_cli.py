@@ -143,6 +143,13 @@ class CliTests(FdbCase):
         self.assertNotIn('DSR-10447', hidden)
         self.assertIn('on record', hidden)
         self.assertIn('company 1', hidden)
+        # The same list as a page in the outbox; hidden, it carries no company, number or note.
+        page = storage.outbox('status.html')
+        self.assertIn('status.html', run('--html'))
+        self.assertTrue(all(part in page.read_text() for part in (broker['name'], 'DSR-10447', ref, 'not sent')))
+        self.assertIn('status-shared.html', run('--html', '--hide'))
+        self.assertEqual([part for part in (broker['name'], 'DSR-10447', 'Their reference') if part in storage.outbox('status-shared.html').read_text()], [])
+        self.assertIn(broker['name'], page.read_text())
         self.assertIn('No requests to a company whose name contains', run('no company is called this'))
         self.assertIn('Noted: ' + ref + ' is CASE 4411 to them.', run('--theirs', ref, 'CASE 4411'))
         self.assertEqual(storage.load()['requests'][ref]['their_ref'], 'CASE 4411')

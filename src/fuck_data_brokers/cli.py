@@ -18,6 +18,7 @@ COMMANDS = [
     ('find', 'look through the broker list by name', [('text', dict(nargs='?', default=''))]),
     ('list', 'every request on one line, with the broker\'s own number for it', [('text', dict(nargs='?', default='', help='only companies whose name contains this text')), ('--page', dict(type=int, default=1)),
                                                                               ('--hide', dict(action='store_true', help='leave out the companies and their numbers, to share the list')),
+                                                                              ('--html', dict(action='store_true', help='write every request to status.html in the outbox, to read in a browser')),
                                                                               ('--theirs', dict(nargs=2, metavar=('REF', 'NUMBER'), help='note the broker\'s own number for a request by hand'))]),
     ('skip', 'never write to brokers whose name contains this text; with a req-... reference, leave out the broker of an unsent first letter, or set aside what waits to go for that request (REF:LABEL for one of several)', [('text', {}), ('--undo', dict(action='store_true', help='stop skipping them'))]),
     ('business', 'companies that sell work contacts: off unless you turn it on', [('switch', dict(nargs='?', default='', choices=['', 'on', 'off']))]),
@@ -92,7 +93,7 @@ def run_command(args):
     run = {
         'setup': lambda: commands.do_setup(state, args.mail, args.remember), 'brokers': lambda: commands.do_import(state), 'chase': lambda: commands.do_chase(state), 'status': lambda: prompts.show(tracker.status(state)), 'more': lambda: commands.do_more(state),
         'add': lambda: print('Added ' + roster.add_broker(state, args.name, args.email, args.website)),
-        'letters': lambda: commands.do_letters(state, args.limit, args.match, args.everything), 'apps': lambda: commands.do_apps(state, args.text, args.off, args.on), 'find': lambda: commands.do_find(state, args.text), 'list': lambda: commands.do_list(state, args.text, args.page, args.hide, args.theirs), 'skip': lambda: commands.do_skip(state, args.text, args.undo),
+        'letters': lambda: commands.do_letters(state, args.limit, args.match, args.everything), 'apps': lambda: commands.do_apps(state, args.text, args.off, args.on), 'find': lambda: commands.do_find(state, args.text), 'list': lambda: commands.do_list(state, args.text, args.page, args.hide, args.theirs, args.html), 'skip': lambda: commands.do_skip(state, args.text, args.undo),
         'business': lambda: commands.do_business(state, args.switch), 'noid': lambda: commands.do_noid(state, args.ref), 'checkform': lambda: commands.do_checkform(state, args.ref, args.url), 'send': lambda: commands.do_send(state, args.limit), 'forms': lambda: commands.do_forms(state, args.limit, args.match),
         'formproblem': lambda: commands.do_form_problem(state, args.ref, args.reason),
         'sent': lambda: print('Marked as sent: ' + (', '.join(tracker.record_sent(state, args.refs)) or 'nothing')), 'reply': lambda: commands.do_reply(state, args.ref, args.file), 'auto': lambda: commands.do_auto(state, args.limit, args.send, args.inbox), 'inbox': lambda: commands.do_inbox(state),

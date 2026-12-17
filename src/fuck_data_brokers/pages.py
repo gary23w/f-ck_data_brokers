@@ -10,7 +10,7 @@ def refresh_pages(state):
     """A page that was written once is written again whenever what it shows changes, so it never offers a letter
     that already went out, or one with details you have since changed."""
     if state.get('profile'):
-        for name, write in (('send.html', write_send_page), ('forms.html', write_forms_page)):
+        for name, write in (('send.html', write_send_page), ('forms.html', write_forms_page), ('status.html', write_status_page)):
             if (storage.home() / 'outbox' / name).exists():
                 write(state)
 
@@ -115,3 +115,34 @@ def write_forms_page(state):
                       'For a broken form or verification link, run <code>formproblem REF broken</code>. To decline other required personal details, run '
                       '<code>formproblem REF details</code>. Replace REF with the reference beside the broker. '
                       'When you are done, run <code>sent</code> with the references you submitted (in the menu: &quot;' + MENU_SEND + '&quot;, then yes).', cards)
+
+
+# Type to narrow the table to the rows that contain the words, in any column.
+FILTER_SCRIPT = ('<script>document.getElementById("q").addEventListener("input",function(){var w=this.value.toLowerCase();'
+                 'document.querySelectorAll("tbody tr").forEach(function(r){r.hidden=r.textContent.toLowerCase().indexOf(w)<0})});</script>')
+
+
+def write_status_page(state, hide=False):
+    """Every request on one page: what "list" shows, with the totals and the last thing that happened, to read in a
+    browser instead of a terminal. With hide it carries no company, number or note, so it can be shared."""
+    from . import tracker  # tracker imports this module
+    e, rows = html.escape, tracker.listing(state, hide=hide, size=len(state['requests']) or 1)['rows']
+    totals = {}
+    for row in rows:
+        totals[row['state']] = totals.get(row['state'], 0) + 1
+    last = lambda ref: '' if hide else ((state['requests'][ref].get('log') or [''])[-1])
+    body = ''.join('<tr><td>' + e(r['company']) + '</td><td>' + e(r['state']) + '</td><td>' + e(r['sent'] or 'not sent') + '</td><td>' + e(r['theirs'])
+                   + '</td><td><code>' + e(r['ref']) + '</code></td><td>' + e(last(r['ref'])) + '</td></tr>' for r in rows)
+    table = ('<p>' + ' · '.join(e(k) + ': ' + str(n) for k, n in sorted(totals.items(), key=lambda t: -t[1])) + '</p>'
+             '<p><input id="q" type="search" placeholder="Filter" aria-label="Filter the requests"></p>'
+             '<table><thead><tr><th>Company</th><th>Where it stands</th><th>Sent</th><th>Their number</th><th>Reference</th><th>Last note</th></tr></thead>'
+             '<tbody>' + body + '</tbody></table>'
+             '<style>body{max-width:none}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.3rem .5rem;border-bottom:1px solid #ccc}'
+             'th{position:sticky;top:0;background:#fff}</style>' + FILTER_SCRIPT)
+    # A page to share is its own file and never refreshed: refreshing it in place would put the companies back in.
+    path = storage.outbox('status-shared.html' if hide else 'status.html')
+    with storage.private_output(path) as page:
+        page.write((PAGE % ('Where your requests stand', len(rows), 'request' + 's' * (len(rows) != 1),
+                            'Companies, their numbers and notes are left out, to share it. Run <code>list --html --hide</code> again to bring it up to date.' if hide
+                            else 'It is brought up to date whenever the tool changes what it shows, or with <code>list --html</code>.', table)).encode('utf-8'))
+    return str(path)

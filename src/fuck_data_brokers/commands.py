@@ -529,8 +529,10 @@ def do_find(state, text):
           + str(found['matching']) + ' brokers match.' + (' Showing the first 50.' if found['matching'] > 50 else ''))
 
 
-def do_list(state, text='', page=1, hide=False, theirs=None):
+def do_list(state, text='', page=1, hide=False, theirs=None, html=False):
     """Every request on one line, with the broker's own number for it (issue 115)."""
+    if html:
+        return print('Written: ' + pages.write_status_page(state, hide))
     if theirs:
         request = tracker.set_their_ref(state, theirs[0], theirs[1])
         return print('Noted: ' + request['ref'] + ' is ' + request['their_ref'] + ' to them.')
