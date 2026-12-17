@@ -190,7 +190,7 @@ class HardeningTests(FdbCase):
         self.assertEqual(json.loads(self.mcp('fdb_write_letters')[1])['written'], 2)
         seen, server, no_wait = self.mail_server()
         with server, no_wait, mock.patch.dict(os.environ, {'FDB_SMTP_HOST': 'mail.example.com', 'FDB_SMTP_PASS': 'app-password-for-test'}):
-            sent = json.loads(self.mcp('fdb_send')[1])
+            sent = json.loads(self.mcp('fdb_send', accept_warning='yes')[1])
             self.assertEqual([message['To'] for message in seen['messages']], ['privacy@mine.example.com'])
             self.assertEqual(sent['not_sent'], ['Someone The Assistant Was Told About'])
             self.assertEqual(tracker.routine(self.state, 0, send=True)['sent'], [], 'nor by a scheduled run')

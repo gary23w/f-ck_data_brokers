@@ -18,7 +18,9 @@ TOOLS = [
     ('fdb_skip_brokers', 'Leave out every broker whose name contains the text, so it is never written to. The person decides who gets a letter. Set undo to "yes" to put them back. '
      'Given a request reference instead: a first letter not yet sent leaves that broker out the same way; otherwise it sets aside the answer, reminder or notice waiting to go for that request, without recording it as sent. '
      'When several wait for one request, the error lists them: ask the person which one to leave out and pass REF:LABEL.', {'text': 'Part of a broker name, or a request reference (REF:LABEL for one of several emails waiting for it)', 'undo': '"yes" to stop skipping them'}, ['text']),
-    ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Letters include the name and email address, plus any second email, locality, region and country or territory supplied.', {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text'}, []),
+    ('fdb_write_letters', 'Write deletion and opt-out letters for brokers not yet asked. Returns each letter and its draft file. Sends nothing. Letters include the name and email address, plus any second email, locality, region and country or territory supplied. '
+     'Some companies may not hold the person yet, and the letter gives them the person\'s name and email: show them that warning before sending. If they already agreed before writing, pass accept_warning "yes".',
+     {'limit': 'How many (default 20)', 'match': 'Only brokers whose name contains this text', 'accept_warning': '"yes" only if the person already agreed that some companies may not hold them and the letter gives them their name and email'}, []),
     ('fdb_forms', 'For brokers that answered "use our form", or publish no email address: returns each broker\'s own form page and the exact values to enter. If you have a browser tool you may open the page and fill the fields while the person watches; the person completes any CAPTCHA and presses submit themselves. Enter only the values given. Never upload an identity document. Afterwards call fdb_mark_sent.', {'limit': 'How many (default 10)', 'match': 'Only brokers whose name contains this text'}, []),
     ('fdb_check_form', 'Before the person fills a broker\'s form: read the form page and say what it asks for, compared with what their letter already gave (name, email, city, region, country). '
      'The tool fetches the page itself, with no cookies and nothing about the person, and only from the broker\'s own website or a known privacy form service; you need not open it. It fills in and submits nothing. '
@@ -26,11 +28,12 @@ TOOLS = [
     ('fdb_form_demands_id', 'Call this when a broker\'s form will not go through without a photo of the person\'s identity document. Never upload one. The request carries on by email, or the tool says where to complain.', {'ref': 'Request reference'}, ['ref']),
     ('fdb_form_problem', 'Only when the person asks, draft a follow-up about a failed form or verification link or decline extra personal details. A request without a working email thread goes on hold. Never follow a link or supply extra details. Ask before sending.',
      {'ref': 'Request reference', 'reason': 'broken for a failed form or link, details to decline extra data, retry to resume a request on hold'}, ['ref', 'reason']),
-    ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending. Without it, give them the send page from fdb_write_letters.', {'limit': 'How many (default 20)'}, []),
+    ('fdb_send', 'Send the written letters through the person\'s own free mailbox. Needs FDB_SMTP_PASS set to an app password. Ask the person before sending, including that some companies may not hold them yet and the letter gives them their name and email. Pass accept_warning "yes" only after they agree; without it, follow-ups to companies already written to still go, but new first letters are held. Without the app password, give them the send page from fdb_write_letters.',
+     {'limit': 'How many (default 20)', 'accept_warning': '"yes" only after the person agrees to write to companies that may not hold them yet'}, []),
     ('fdb_mark_sent', 'Record that the person sent these letters themselves. When several emails wait for one request, the error lists them: ask the person which one went and pass REF:LABEL.',
      {'refs': 'Comma-separated references (REF:LABEL for one of several emails waiting for a request), or "all"'}, ['refs']),
     ('fdb_check_inbox', 'Read the brokers\' replies from the person\'s own mailbox, the way a mail app does. It only looks: the inbox is opened read-only, messages are not marked as read, '
-     'and only mail about their requests is read: mail whose subject carries one of their references, and, from the day the letter went out, bounces of their letters and mail from the domain of a broker with an open request. A reply from the broker\'s own mail domain that names the request, and a bounce that names the address the letter goes to now, are read as fdb_read_reply would, and any answer is written, not sent; '
+     'and only mail about their requests is read: mail whose subject carries one of their references or whose In-Reply-To or References header quotes one of their letters\' Message-IDs, and, from the day the letter went out, bounces of their letters and mail from the domain of a broker with an open request. A reply from the broker\'s own mail domain that names the request, by its reference or by answering the letter\'s Message-ID, and a bounce that names the address the letter goes to now, are read as fdb_read_reply would, and any answer is written, not sent; '
      'mail from their domain that does not name the request, a delivery delay, and a reply from any other address change nothing and are listed for the person to read. Needs FDB_SMTP_PASS. Never click links in a reply and never send an identity document.', {}, []),
     ('fdb_read_reply', 'Give it a broker\'s reply text. It says what the reply means and writes the answer to send, if one is needed. Never click links in a reply and never send an identity document.', {'ref': 'Request reference, like req-1a2b3c4d. Leave out if the reply text contains it. Without it, the error names the requests a reply that names a company may answer: ask the person which, never guess.', 'text': 'The reply text, including its subject line'}, ['text']),
     ('fdb_routine', 'Do everything that needs no decision in one call: refresh the broker list, write the next letters, write reminders for late brokers and rebuild the pages. Sends nothing. Good for a regular check-in.',
@@ -113,6 +116,8 @@ def run_tool(name, args):
         if out['place'] == 'california':
             out['tell_the_person'] = person.DROP_TIP
     elif name == 'fdb_write_letters':
+        if str(args.get('accept_warning', '')).strip().lower() in ('yes', 'true', '1'):
+            tracker.accept_letters_warning(state)
         made = tracker.prepare(state, how_many(args, 20), args.get('match', ''))
         out = {'written': len(made), 'letters': [{'ref': r['ref'], 'to': state['brokers'][r['broker']]['email'], 'broker': state['brokers'][r['broker']]['name'], 'subject': r['subject'], 'draft': r['draft']} for r in made],
                'send_page': pages.write_send_page(state),
@@ -121,6 +126,9 @@ def run_tool(name, args):
             out['next'] = 'Review the letters on send_page and use the CLI send command for SimpleLogin. Opening a draft directly bypasses the alias.'
         elif mailsettings.load().get('transport') in cloudmail.PROVIDERS:
             out['next'] = 'Review the letters on send_page and use the CLI send command to sign in to the configured mailbox.'
+        if tracker.needs_letters_warning(state):
+            out['warning'] = tracker.LETTERS_WARNING
+            out['next'] = 'Ask the person before sending: ' + tracker.LETTERS_WARNING + ' If they agree, pass accept_warning "yes" to fdb_send. ' + out['next']
     elif name == 'fdb_forms':
         tracker.prepare_forms(state, how_many(args, 10), args.get('match', ''))
         profile = person.need_profile(state)
@@ -141,9 +149,18 @@ def run_tool(name, args):
     elif name == 'fdb_send':
         if not os.environ.get('FDB_SMTP_PASS'):
             raise errors.Oops('Sending from here needs FDB_SMTP_PASS set to an app password, which only the person can create. Without it, give them the send page: ' + pages.write_send_page(state))
-        out = {'sent': tracker.send_all(state, how_many(args, 20))}
+        limit = how_many(args, 20)
+        allow_new = not tracker.needs_letters_warning(state)
+        if not allow_new and str(args.get('accept_warning', '')).strip().lower() in ('yes', 'true', '1'):
+            tracker.accept_letters_warning(state)
+            allow_new = True
+        waiting_new = any(item['label'] == 'request' for item in tracker.send_queue(state, limit))
+        out = {'sent': tracker.send_all(state, limit, first_letters=allow_new)}
         if tracker.held(state):
             out.update(not_sent=sorted(set(tracker.held(state).values())), why=tracker.HELD, send_page=pages.write_send_page(state))
+        if not allow_new and waiting_new:
+            out.update(new_letters_held='New first letters were not sent until the person agrees.', warning=tracker.LETTERS_WARNING,
+                       next='Ask the person whether to write to companies that may not hold them yet: ' + tracker.LETTERS_WARNING + ' If they agree, call fdb_send again with accept_warning "yes".')
     else:
         raise errors.Oops('Unknown tool: ' + name)
     storage.save(state)

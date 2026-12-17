@@ -51,6 +51,7 @@ class CliTests(FdbCase):
     def test_a_console_that_cannot_print_a_broker_name_does_not_crash(self):
         person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'other')
         roster.add_broker(self.state, 'Caf\u00e9 Data \u2019Broker\u2019', 'privacy@broker.example.com')
+        tracker.accept_letters_warning(self.state)
         storage.save(self.state)
         plain = io.TextIOWrapper(io.BytesIO(), encoding='ascii')
         with mock.patch.object(sys, 'stdout', plain):
@@ -58,6 +59,7 @@ class CliTests(FdbCase):
 
     def test_the_new_choices_work_from_the_command_line_and_for_an_ai(self):
         self.person()
+        tracker.accept_letters_warning(self.state)
         storage.save(self.state)
         with contextlib.redirect_stdout(io.StringIO()) as shown:
             self.assertEqual(cli.main(['find', 'broker 7']), 0)
@@ -141,6 +143,13 @@ class CliTests(FdbCase):
         self.assertNotIn('DSR-10447', hidden)
         self.assertIn('on record', hidden)
         self.assertIn('company 1', hidden)
+        # The same list as a page in the outbox; hidden, it carries no company, number or note.
+        page = storage.outbox('status.html')
+        self.assertIn('status.html', run('--html'))
+        self.assertTrue(all(part in page.read_text() for part in (broker['name'], 'DSR-10447', ref, 'not sent')))
+        self.assertIn('status-shared.html', run('--html', '--hide'))
+        self.assertEqual([part for part in (broker['name'], 'DSR-10447', 'Their reference') if part in storage.outbox('status-shared.html').read_text()], [])
+        self.assertIn(broker['name'], page.read_text())
         self.assertIn('No requests to a company whose name contains', run('no company is called this'))
         self.assertIn('Noted: ' + ref + ' is CASE 4411 to them.', run('--theirs', ref, 'CASE 4411'))
         self.assertEqual(storage.load()['requests'][ref]['their_ref'], 'CASE 4411')

@@ -16,6 +16,8 @@ SUPPRESSION = (r'\b(?:your (?:personal )?(?:data|information|listing|record|prof
                r'|request types? (?:that )?we (?:have )?(?:processed|completed|fulfilled): (?:1[.)] )?do not (?:sell|share) my personal information(?= *(?:[.!;]|$))'
                r'|successfully opted[- ]out|(?:^|(?<=[.!;] ))(?:your )?opt[- ]?out (?:is |was )?(?:successful|completed?|success)(?=[.!;]|$))\b')
 
+EXTRA_DETAILS = r'(?:additional|more|further) (?:information|details|identifiers)\b'
+
 # What a broker's reply usually means. Checked in this order; the first match wins.
 REPLY_RULES = [
     ('bounced', r'\b(?:undeliverable|delivery (?:status notification|has failed|failed|incomplete)|could ?n[o\']t be delivered|undelivered mail returned|failed permanently|host or domain name not found|address (?:not found|couldn\'?t be found)|mailbox (?:unavailable|not found|is full)|user unknown|no such (?:user|recipient|address)|recipient address rejected|mailer-daemon)\b'),
@@ -24,7 +26,14 @@ REPLY_RULES = [
     ('click_link', r'\b(?:click|follow|open|use) (?:on )?(?:the|this) (?:following )?(?:link|button)\b|\bverification (?:link|code)\b|\b(?:verify|confirm) your e-?mail\b|\b(?:verify|confirm)\b[^.!?]{0,60}\b(?:link|button)\b'),
     ('wants_id', r'\b(?:government[- ]issued|photo id|driver\'?s licen[cs]e|passport|identity document|proof of identity|copy of (?:your )?id|notari[sz]ed|power of attorney)\b'),
     ('wants_details', r'\b(?:(?:would you mind|could you|please|kindly)(?: please)? (?:provid(?:e|ing)(?: us with)?|send(?:ing)?(?: us)?|confirm(?:ing)?) (?:the |your )?|we (?:will )?(?:need|require) your )[^.!?;]{0,70}\b(?:post ?code|postal address)\b'),
-    ('wants_details', r'\b(?:additional|more|further) (?:information|details|identifiers)\b|\b(?:insufficient|not (?:have )?(?:sufficient|enough)|(?:do|does) not have (?:sufficient|enough)) information\b|\bplease (?:provide|reply with|send)\b[^.!?]{0,80}\b(?:date of birth|address|phone|full name)\b'
+    # The direction matters: "we need" and "you provide" ask for details. "You need" and "we provide" offer them.
+    ('wants_details', r'(?:\b(?:we|i)(?: will|[\'’]ll)? (?:need|require|request)|\bwe are (?:requesting|asking for)'
+                      r'|(?:^|(?<=[.!?;:,] )|\b(?:please|kindly|you(?: must| need to| have to)?) )(?:provide|send|give|share|submit|reply with|respond with))'
+                      r' (?:us (?:with )?)?(?:a few |some |any |the following )?' + EXTRA_DETAILS
+                      + r'|\b' + EXTRA_DETAILS + r' (?:is|are) (?:needed|required|necessary)\b'
+                      + r'|\b(?:previous|prior|earlier) request for ' + EXTRA_DETAILS + r'[^.!?;]{0,60}\b(?:not|never) answered\b'),
+    ('wants_details', r'\b(?:insufficient|not (?:have )?(?:sufficient|enough)|(?:do|does) not have (?:sufficient|enough)) information\b'
+                      r'|\b(?:please (?:provide|reply with|send)|and reply with your)\b[^.!?]{0,80}\b(?:date of birth|address|phone|full name)\b'
                       r'|\bwe(?: will|[\'’]ll)? (?:need|require) (?:your|the|you to provide)\b[^.!?]{0,40}?\b(?:date of birth|address|phone|full name)\b'
                       r'|\b(?:need|have) to (?:gather|collect|obtain) (?:a few |some )?(?:extra|additional|more|further) details\b|\bplease (?:respond|reply) with the (?:following )?(?:information|details)\b'),
     # A scoped search or one still in progress cannot settle the whole request.
@@ -40,7 +49,14 @@ REPLY_RULES = [
                   # "... any personal data relating to you (in its database)", or "matching the identifiers you provided (email
                   # address)", and the sentence ends: not "for longer than needed", "other than ..." or "in our marketing database".
                   r'|\b(?:do|does) not (?:have|hold|store) any (?:personal )?(?:data|information|records?) (?:matching|associated with|relating to|concerning|about) (?:you|the (?:identifiers|details|information|name|e-?mail address(?:es)?) you (?:provided|gave|sent|supplied))'
-                  r'(?: (?:in|on|within) (?:our|its|their) (?:systems?|records|databases?|files))?(?: \([^().!?]{1,40}\))?(?= *(?:[.!?;]|$))'
+                  r'(?: (?:in|on|within) (?:our|its|their) (?:systems?|records|databases?|files)| under (?:these|those|the (?:provided|given)) (?:identifiers|details))?(?: \([^().!?]{1,40}\))?(?= *(?:[.!?;]|$))'
+                  # "We do not hold any of your data", and "the information mentioned in your message cannot be found in our database".
+                  # What cannot be found is what you gave them, and the sentence ends there: "information about your request cannot be
+                  # found" is about the letter, and "... in our database, so we cannot verify you" goes on to say something else.
+                  r'|\bwe do not (?:have|hold|store) any of your (?:personal )?(?:data|information|records?)(?: (?:in|on|within) our (?:systems?|records|databases?|files))?(?= *(?:[.!;]|$))'
+                  r'|\b(?:your e-?mail address(?:es)?|the (?:information|data|details|identifiers?) (?:that )?'
+                  r'(?:you (?:have )?(?:provided|gave|given|sent|supplied|mentioned)|(?:mentioned|provided|given|contained|included|listed) in your (?:message|e-?mail|letter|request)))'
+                  r' (?:can ?not|can[\'’]?t|could not|couldn[\'’]?t) be (?:found|located) (?:in|on|within) our (?:systems?|records|databases?|files)(?= *(?:[.!;]|$))'
                   r'|\b(?:do|does) not (?:have|hold|store) any (?:personal )?data(?: records?)? in this (?:regard|respect)\b(?![^.!?]*\byet\b)'
                   r'|\b(?:do|does) not (?:have|hold) (?:a|any) record of (?:the |this )?(?:consumer|individual|person|data subject)\b(?![\'’]|\s+requests?\b)'
                   r'|\b(?:we|i|our [\w-]+) did not identify any (?:personal )?(?:data|information|records?)\b(?!\s+yet\b)'
@@ -156,6 +172,12 @@ DENIED = (r'\b(?:have|has|had|was|were|is|are) not (?:yet )?(?:been )?(?:deleted
           r'|\bnothing (?:was|has been|will be) (?:deleted|removed|erased|suppressed)\b')
 # "We cannot confirm whether we hold information under another email": a search they say may have missed you closes nothing.
 HEDGED = r'\b(?:cannot|can ?not|can[\'’]?t|could ?n[o\'’]?t|unable to|not able to)\b (?:confirm|say|tell|determine|rule out|guarantee)\b (?:whether|if)\b'
+# An empty result from one system is provisional if a search continues anywhere in the reply.
+SEARCH_CONTINUES = (r'\b(?:we(?: are|[\'’]re)|our team is) (?:still )?(?:checking|searching|investigating|reviewing)\b'
+                    # An offer such as "send us more details and we will check further" is conditional.
+                    r'|(?:^|(?<=[.!?;] ))we(?: will|[\'’]ll| continue to) (?:also |continue to )?(?:check|search|investigate|review)\b'
+                    r'|\b(?:search|investigation|review) (?:continues|is (?:still )?(?:ongoing|in progress|underway))\b'
+                    r'|\b(?:request|case) (?:remains|is still) open\b')
 # "We have no record of receiving your request" is about the letter, not the person; "if no records are found, there is
 # nothing to delete" says what would happen. Neither says they hold nothing on you.
 NO_RECORD_OF_US = r'\bno (?:records?|trace) of (?:(?:your|the|a|an|any|this|our) )?(?:receiv|request|e-?mail|letter|message|correspondence|previous|prior|earlier)\w*\b[^.!?;]*|\bif\b[^,.!?;]*'
@@ -187,7 +209,7 @@ SET_ASIDE = {'done': NOT_SAID + '|' + NOT_YET + '|' + NOTHING_FOUND + '|' + PROM
 SET_ASIDE['suppressed'] = SET_ASIDE['done'] + r'|\bwhether\b[^.!?;]*'
 # What rules a reading out wherever it is said in the reply. Both close a request, and a wrong close costs far more than a
 # reply left for you to read, so either one gives way to a denial or a hedge anywhere in it.
-NOT_IF = {'done': DENIED + '|' + HEDGED, 'no_record': HEDGED,
+NOT_IF = {'done': DENIED + '|' + HEDGED, 'no_record': HEDGED + '|' + SEARCH_CONTINUES,
           'suppressed': DENIED + '|' + HEDGED + r'|' + STILL_OPEN_WORDS
                         + r'|\b(?:unsuccessful|failed|not (?:yet )?(?:been )?(?:blocked|opted out|successful))\b'
                         + r'|' + SUPPRESSION + r'(?: of [^.!?;]{0,120}?)? *(?:\?|(?:only )?(?:if|once|when|after|unless)\b)'}
@@ -272,7 +294,7 @@ def share(state):  # what you taught it, with nothing about you in it; post it a
 READ_LIMIT = 100000
 
 
-def classify(text, learned=()):
+def classify(text, learned=(), automatic=False):
     flat = re.sub(NOT_ASKED, ' ', re.sub(NOT_NEEDED, ' ', ' '.join(str(text).lower().split())))
     said = {}
 
@@ -283,7 +305,9 @@ def classify(text, learned=()):
     def built_in():
         for kind, pattern in REPLY_RULES:
             if words_for(kind) is not None and re.search(pattern, words_for(kind)):
-                return 'received' if kind == 'refused' and re.match(AUTOMATIC, flat) else kind  # an automatic reply refuses nothing
+                # An automatic reply refuses nothing: an out-of-office note by its subject, or a mail an autoresponder
+                # sent by its headers. What the mail says still counts (a demand, a move, a deletion, a receipt).
+                return 'received' if kind == 'refused' and (re.match(AUTOMATIC, flat) or automatic) else kind
         return 'unclear'
     # A rule someone taught is checked first, against the same words as the built-in rule for its meaning: a taught
     # "has been deleted" must not bring back what the safeguards above took out (issue 111). A taught rule that closes
@@ -405,6 +429,19 @@ SETTLED = {'done': 'it is deleted', 'no_record': 'they hold nothing on you'}  # 
 # a****n@example.com is confirmed". The others may still be held, so they get one follow-up naming only them.
 ALL_ADDRESSES = r'\b(?:the |all |each of the |every )?(?:other )?(?:e-?mail )?addresses (?:you (?:named|listed|gave|provided|sent)|in your (?:message|request|letter|email))|\ball (?:of )?(?:your|the) (?:e-?mail )?addresses\b|\beach (?:e-?mail )?address\b'
 
+# A quoted letter starts with who sent it: "On 5 Dec, <you@example.com> wrote:", "From: you@example.com Sent: ...", and Outlook
+# adds "You don't often get email from you@example.com". Their mail program wrote that line, not the broker, so the address in
+# it is no answer about that address.
+AN_ADDRESS = r'(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+'
+QUOTED_SENDER = (r'\b(?:from|von|de|da|van|fra|från) ?: *(?:mailto:|[^:]){0,160}?' + AN_ADDRESS + r'(?:mailto:|[^:]){0,160}?'
+                 r'\b(?:sent|date|to|gesendet|datum|envoyé|enviado|fecha|inviato|data|verzonden|sendt|skickat) ?:'
+                 r'|' + AN_ADDRESS + r'[>\])]* *(?:wrote|a écrit|ha scritto|escribió|schreef|skrev) ?:'
+                 r'|\b(?:schrieb|skrev|schreef) (?:mailto:|[^:]){0,120}?' + AN_ADDRESS + r'[>\])]* ?:'
+                 r'|\bdon[\'’]?t often get e-?mail from ' + AN_ADDRESS)
+# A mailing program's footer says where the mail went: "This email was sent to you@example.com". That is the address the
+# reply was delivered to, not one the broker says it covered (issue 199).
+SENT_TO = r'\bthis (?:e-?mail|message) (?:was|is|has been) (?:sent|intended|delivered) (?:only )?(?:to|for) ?[<\[(]?' + AN_ADDRESS
+
 
 def names_address(text, address):
     """Whether the reply names this address, written out or masked the way confirmation pages do (a****n@example.com)."""
@@ -421,7 +458,7 @@ def names_address(text, address):
 def left_out(profile, theirs, original):
     """The addresses a confirmation leaves out: those it does not name, when it names some of them and not all.
     A reply naming none of them, or saying it covers every address given, leaves none out."""
-    given = person.lookup_emails(profile)
+    given, theirs = person.lookup_emails(profile), re.sub(QUOTED_SENDER + '|' + SENT_TO, ' ', ' '.join(str(theirs).split()), flags=re.I)
     # Only names still on the profile and already in the sent letter may go back out.
     listed = {line.split(': ', 1)[1].lower() for line in original.splitlines()
               if line.strip().startswith(('Email address: ', 'Other email address: '))}
@@ -432,7 +469,7 @@ def left_out(profile, theirs, original):
     return [a for a in given if a not in named]
 
 
-def read_reply(state, ref, text):
+def read_reply(state, ref, text, automatic=False):
     """Record a broker's reply and say what to do. Returns the answer to send, if there is one."""
     profile = person.need_profile(state)
     if not str(text).strip():
@@ -463,7 +500,7 @@ def read_reply(state, ref, text):
         tracker.mark_sent(state, [ref])
         noted = ' (It was still down as not sent. Their reply says it reached them, so it is recorded as sent now.)'
     theirs = without_our_words(text, our_letters(state, request))
-    broker, kind = state['brokers'][request['broker']], classify(theirs, state.get('learned', ()))
+    broker, kind = state['brokers'][request['broker']], classify(theirs, state.get('learned', ()), automatic)
     result = {'ref': ref, 'broker': broker['name'], 'kind': kind, 'meaning': MEANING[kind] + noted, 'answer': None}
     settled = SETTLED.get(request['state'])
     if request['state'] == 'suppressed' and request.get('via') == 'form':

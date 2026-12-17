@@ -69,8 +69,25 @@ CLOSED = ('done', 'no_record', 'refused', 'bounced')
 SISTER_DOMAINS = ({'gmail.com', 'googlemail.com'}, {'icloud.com', 'me.com', 'mac.com'})
 DAEMONS = ('mailer-daemon', 'postmaster')
 # Privacy-request platforms that write for many brokers from their own domain (Superset's notices name the broker only in
-# the display name). Mail from one counts only when it quotes the request's reference, which only that broker was sent.
-PLATFORMS = ('trustsuperset.com', 'zendesk.com', 'atlassian.net', 'servicetitan.com')
+# the display name). Mail from one counts only when it quotes the request's reference or answers the ID its letter went
+# out with: both went to that broker only.
+# OneTrust, Forgetmenaut (fmnotify.com), DataGrail and datasubject.com often quote no reference, only the broker's name
+# ("On behalf of X", "A message from X"): such a notice is listed for you to read and changes nothing.
+PLATFORMS = ('trustsuperset.com', 'zendesk.com', 'atlassian.net', 'servicetitan.com', 'onetrust.com', 'fmnotify.com', 'datagrail.io', 'datasubject.com')
+SUFFIXES = re.compile(r'\b(?:the|llc|l\.?l\.?c|inc|incorporated|ltd|limited|corp|corporation|co|company|plc|group|gmbh|s\.?a)\b\.?')
+
+
+def core_name(name):
+    return ' '.join(re.findall(r'[a-z0-9]+', SUFFIXES.sub(' ', str(name or '').lower())))
+
+
+def named_request(state, sent, text):
+    """The open request whose broker a platform's notice names, when it names exactly one broker (several entries of
+    one broker in the list share its mail domain). A name of under five letters is too likely to be a word."""
+    words = ' ' + core_name(text) + ' '
+    found = [(addresses.email_domain(state['brokers'][r['broker']].get('email')), ref) for ref, r in sent.items() if r['state'] not in CLOSED
+             and len(core_name(state['brokers'][r['broker']].get('name'))) >= 5 and ' ' + core_name(state['brokers'][r['broker']].get('name')) + ' ' in words]
+    return found[0][1] if len({domain for domain, _ in found}) == 1 else ''
 
 
 def platform(sender):
@@ -110,6 +127,31 @@ def provider_domains(profile):
 def carries_sent_id(request, full):
     """Whether a mail quotes the ID one of the request's letters went out with."""
     return any(ident.strip('<> ').lower() in full for ident in request.get('sent_ids') or () if ident.strip('<> '))
+
+
+def thread_ids(value):
+    """The message IDs in In-Reply-To or References, lowercased and without the angle brackets."""
+    text = str(value or '')
+    parts = re.findall(r'<([^<>]+)>', text) or text.split()
+    return [clean for clean in (part.strip().strip('<>').strip().lower() for part in parts) if clean]
+
+
+def quoted_ids(message):
+    """The message IDs a mail answers, by its own In-Reply-To and References headers."""
+    return set(thread_ids(' '.join(str(value) for name in ('In-Reply-To', 'References') for value in message.get_all(name, ()))))
+
+
+def answers_letter(request, quoted):
+    """Whether those IDs include the one a letter of this request went out with."""
+    return any(clean in quoted for clean in (str(ident or '').strip().strip('<>').strip().lower() for ident in request.get('sent_ids') or ()) if clean)
+
+
+def automatic_reply(message):
+    """Whether the mail says in its headers that an automatic responder sent it: RFC 3834's auto-replied, or the common
+    X-Autoreply. A machine's label says nothing about what the mail asks for or refuses."""
+    if any(str(value).split(';', 1)[0].strip().lower() == 'auto-replied' for value in message.get_all('Auto-Submitted') or ()):
+        return True
+    return any(str(value).strip().lower() == 'yes' for value in message.get_all('X-Autoreply') or ())
 
 
 def fails_sender_checks(message):
@@ -169,13 +211,21 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
     ident = (message['Message-ID'] or '').strip() or ('sha256:' + hashlib.sha256(stable.encode('utf-8') if stable.strip('\0') else raw).hexdigest())
     full = (raw.decode('utf-8', 'replace') + ' '.join(str(piece.get_content()) for piece in message.walk() if piece.get_content_maintype() == 'text')).lower()  # decoded, so no line break splits an address
     bounce = how == 'bounce' or sender.split('@')[0] in DAEMONS or any(piece.get_content_type() == 'message/delivery-status' for piece in message.walk())
+    quoted = quoted_ids(message)
+    automatic = automatic_reply(message)
     if ref is None:  # a bounce carries a copy of the letter's headers, and so its reference, in a part of its own
-        ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '')
+        ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', full) if r in sent), '') or next((r for r, request in sent.items() if answers_letter(request, quoted)), '')
         if not ref and fallback:
             ref, how = fallback, 'domain'
     if ident in seen or yours(profile, mine, sender):
         return None
     seen.add(ident)  # downloaded once, read once: a bounce of other mail, or of an old address, is not fetched again
+    named = '' if ref or how != 'platform' else named_request(state, sent, str(message['From']) + '\n' + str(message['Subject']) + '\n' + body[:3000])
+    if named:
+        return {'ref': named, 'broker': state['brokers'][sent[named]['broker']]['name'], 'kind': 'unconfirmed', 'reads_as': replies.classify(body),
+                'subject': addresses.printable(message['Subject'])[:200], 'answer': None,
+                'meaning': 'A notice from ' + sender + ', a privacy-request platform, names this broker but not your request, so I changed nothing. '
+                           'Read it yourself; if it answers your request, paste it with "reply".'}
     if not ref:
         return None
     broker = state['brokers'][sent[ref]['broker']]
@@ -193,7 +243,10 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
                 'meaning': 'This says your letter bounced, but it came from ' + (sender or 'an unknown address') + ', which is neither your own mail provider nor the broker, '
                            'and it does not carry the ID your letter went out with. Anyone can put "mailer-daemon" in front of their own domain, so I changed nothing. '
                            'If your letter really did not arrive, paste this with "reply".'}
-    if how == 'domain' and ref not in full and not (bounce and carries_sent_id(sent[ref], full)):
+    # A mail names the request by its reference, or by answering the ID its letter went out with. That is read here, off
+    # the mail as downloaded, so it counts the same however the mail was picked out of the mailbox.
+    threaded = answers_letter(sent[ref], quoted)
+    if how == 'domain' and ref not in full and not threaded and not (bounce and carries_sent_id(sent[ref], full)):
         return {'ref': ref, 'broker': broker['name'], 'kind': 'unconfirmed', 'reads_as': replies.classify(text), 'subject': addresses.printable(message['Subject'])[:200], 'answer': None,
                 'meaning': 'Mail came from ' + sender + ', the broker\'s own domain, but it does not name your request, so I changed nothing: it could be about something else, such as an account you hold with them. Read it yourself; if it answers your request, paste it with "reply".'}
     if forged and not bounce:
@@ -210,9 +263,12 @@ def read_message(state, profile, sent, mine, seen, ref, how, raw, fallback=None)
                            'Read it yourself; if it answers your request, paste it with "reply".'}
     # From the broker's own domain, or, where that domain is one anyone can sign up at, from the broker's own address only.
     home = addresses.email_domain(broker.get('email'))
-    theirs = sender == (broker.get('email') or '').lower() or home not in SHARED_MAIL and addresses.plain_domain(sender) == home or platform(sender) and ref in full
+    # Answering the letter's ID counts exactly as quoting the reference does, and no more: both show the writer has seen the
+    # letter, not which company is writing, since a letter that is passed on takes its ID along. So a platform that does
+    # either is read, and any other address is listed for you to read.
+    theirs = sender == (broker.get('email') or '').lower() or home not in SHARED_MAIL and addresses.plain_domain(sender) == home or platform(sender) and (ref in full or threaded)
     if bounce or addresses.plain_domain(sender) and theirs:
-        return replies.read_reply(state, ref, text)
+        return replies.read_reply(state, ref, text, automatic=automatic)
     return {'ref': ref, 'broker': broker['name'], 'kind': 'stranger', 'answer': None, 'meaning': 'A reply came from ' + (sender or 'an unknown address') + ', which is not the broker\'s own address, so I changed nothing. Read it yourself; if it is theirs, paste it with "reply".'}
 
 
@@ -220,9 +276,25 @@ MISSING_FOLDERS = 'Not read, because your mailbox has no folder by this name (ch
 
 
 def mail_folders():
-    """The folders to read, from FDB_IMAP_FOLDERS (comma separated), INBOX when it is not set. A mail rule can file
-    the brokers' replies into a folder of their own, where a look at INBOX alone never finds them."""
+    """The folders to read, from FDB_IMAP_FOLDERS (comma separated), INBOX when it is not set (the junk folder is then
+    read after it, see junk_folders). A mail rule can file the brokers' replies into a folder of their own, where a look
+    at INBOX alone never finds them."""
     return [name.strip() for name in os.environ.get('FDB_IMAP_FOLDERS', 'INBOX').split(',') if name.strip()]
+
+
+def junk_folders(box):
+    """The folders the server flags as junk (RFC 6154 \\Junk: Gmail's [Gmail]/Spam, many others' Junk), as it names them.
+    Brokers' replies land there, notices from privacy-request platforms most of all. Read when FDB_IMAP_FOLDERS is not set."""
+    try:
+        status, lines = box.list()
+    except Exception:  # a server without LIST, or one that refuses it, still has its INBOX read
+        return []
+    found = []
+    for line in lines if status == 'OK' else ():
+        match = re.match(rb'\(([^)]*)\) (?:"[^"]*"|NIL) (.+)$', line if isinstance(line, bytes) else b'')
+        if match and b'\\junk' in match.group(1).lower():
+            found.append(match.group(2).decode('ascii', 'replace'))
+    return found
 
 
 def imap_folder(name):
@@ -250,30 +322,40 @@ def imap_folder(name):
 def inbox(state, password=None, connect=None, missing=None, interactive=False):
     """Read the brokers' replies straight from your own mailbox, the way a mail app does: this computer to your
     provider, nobody in between. It only looks, it changes nothing there, and it asks only for mail about your requests:
-    mail whose subject carries one of your references, bounces, whose copy of your letter carries one, and mail from the
-    domain of a broker with an open request, when no other open request shares that domain, since many brokers write
-    back without the reference, and mail from the few privacy-request platforms in PLATFORMS, which counts only when it
-    quotes one of your references; all of it from the day the letter went out. It asks the server once for the list and
-    once for the senders and subjects, and downloads only the messages it reads. A reply is acted on only when it comes from the broker's
-    own mail domain and names the request, or is a bounce that names the address the letter goes to now and says the
-    letter failed. Mail from the broker's domain that does not name the request, such as a receipt from a company you
-    are also a customer of, is listed for you to read and changes nothing."""
+    mail whose subject carries one of your references or whose In-Reply-To or References header quotes a letter's
+    Message-ID, bounces, whose copy of your letter carries one, and mail from the domain of a broker with an open
+    request, when no other open request shares that domain, since many brokers write back without the reference, and
+    mail from the few privacy-request platforms in PLATFORMS, which counts only when it quotes one of your references or
+    answers a letter's Message-ID; all of it from the day the letter went out. It asks the server once for the list and
+    once for the headers it matches on, and downloads only the messages it reads. A reply is acted on only when it comes
+    from the broker's own mail domain and names the request, by its reference or by answering the Message-ID its letter
+    went out with, or is a bounce that names the address the letter goes to now and says the letter failed. Mail from
+    the broker's domain that does not name the request, such as a receipt from a company you are also a customer of, and
+    mail from any other address that answers a letter's Message-ID, is listed for you to read and changes nothing."""
     profile, out, seen = person.need_profile(state), [], set(state.get('read', []))
     mine = {address.lower() for address in person.own_emails(profile)}
     sent = {ref: r for ref, r in state['requests'].items() if r['sent_at'] and r['state'] != 'draft'}
     domains = {}
+    by_message_id = {}
     for ref, request in sent.items():
         domain = addresses.email_domain(state['brokers'][request['broker']].get('email'))
         if domain and request['state'] not in CLOSED and domain not in SHARED_MAIL | {a.split('@')[-1] for a in mine}:
             domains.setdefault(domain, []).append(ref)
+        for ident in request.get('sent_ids') or ():
+            clean = str(ident or '').strip().strip('<>').strip().lower()
+            if clean:
+                by_message_id.setdefault(clean, ref)
 
-    def match_header(sender, subject, ident, arrived):
+    def match_header(sender, subject, ident, arrived, thread=''):
         sender = addresses.sender(sender)
         if (ident or '').strip() in seen or yours(profile, mine, sender):
             return None
         ref = next((r for r in re.findall(r'req-[0-9a-f]{8}', str(subject).lower()) if r in sent), None)
         if ref:
             return ref, 'subject', None
+        ref = next((by_message_id[key] for key in thread_ids(thread) if key in by_message_id), None)
+        if ref:
+            return ref, 'thread', None
         refs = [r for r in domains.get(addresses.plain_domain(sender), []) if not arrived or arrived >= sent[r]['sent_at'] - clock.DAY]
         if sender.split('@')[0] in DAEMONS:
             return None, 'bounce', refs[0] if len(refs) == 1 else None
@@ -299,8 +381,8 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
         if settings.get('transport') in cloudmail.PROVIDERS:
             if sent:
                 client = cloudmail.connect(settings, interactive)
-                for sender, subject, ident, arrived, download in client.messages(first - clock.DAY):
-                    pick = match_header(sender, subject, ident, arrived)
+                for sender, subject, ident, arrived, thread, download in client.messages(first - clock.DAY):
+                    pick = match_header(sender, subject, ident, arrived, thread)
                     if pick:
                         consume(pick, download())
             return out
@@ -309,10 +391,13 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
         password = password or mailsettings.password(profile, 'IMAP', options)
         with reach(connect, host, options) as box:
             box.login(options['user'], password)
-            for folder in mail_folders():
+            folders = [(name, imap_folder(name)) for name in mail_folders()]
+            if 'FDB_IMAP_FOLDERS' not in os.environ:
+                folders += [('', wire) for wire in junk_folders(box)]  # already as IMAP takes it; nobody typed its name
+            for folder, wire in folders:
                 # A folder the server does not have answers NO and is passed over.
-                if box.select(imap_folder(folder), readonly=True)[0] != 'OK':
-                    if missing is not None:  # a typo in FDB_IMAP_FOLDERS would otherwise read nothing without a word
+                if box.select(wire, readonly=True)[0] != 'OK':
+                    if missing is not None and folder:  # a typo in FDB_IMAP_FOLDERS would otherwise read nothing without a word
                         missing.append(folder)
                     continue
                 # One search for everything since the first letter went out, and three header lines of each; the matching is
@@ -322,12 +407,13 @@ def inbox(state, password=None, connect=None, missing=None, interactive=False):
                 numbers = (found_ids[0] or b'').split() if status == 'OK' and found_ids else []
                 wanted = []
                 for start in range(0, len(numbers), 500):
-                    for item in box.fetch(b','.join(numbers[start:start + 500]), '(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)])')[1]:
+                    for item in box.fetch(b','.join(numbers[start:start + 500]), '(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES)])')[1]:
                         if not isinstance(item, tuple):  # a server may slip another message's flag change in
                             continue
                         try:  # header lines no parser takes are passed over, and the rest still looked at
                             head, arrived = email.message_from_bytes(item[1], policy=email.policy.default), imaplib.Internaldate2tuple(item[0])
-                            pick = match_header(head['From'], head['Subject'], head['Message-ID'], time.mktime(arrived) if arrived else None)
+                            thread = ' '.join(str(value) for name in ('In-Reply-To', 'References') for value in head.get_all(name, ()))
+                            pick = match_header(head['From'], head['Subject'], head['Message-ID'], time.mktime(arrived) if arrived else None, thread)
                         except Exception:
                             continue
                         if pick:

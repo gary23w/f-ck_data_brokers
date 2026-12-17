@@ -69,6 +69,11 @@ def read_windows_prompt(prompt, secret):
             return answer.rstrip('\r\n')
 
 
+def can_ask():
+    """True when a person can answer at the terminal. A script or a pipe gets the saved answer instead."""
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
 def read_prompt(prompt, secret=False):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         # getpass hides what is typed at a terminal. Piped input shows nothing to hide, and on Windows getpass waits for

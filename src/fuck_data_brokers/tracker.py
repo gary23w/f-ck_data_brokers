@@ -6,9 +6,23 @@ import smtplib
 from . import addresses, clock, cloudmail, errors, formcheck, inbound, laws, mailsettings, outbound, pages, person, records, replies, roster, simplelogin, storage, templates
 
 
-def prepare(state, limit=20, match='', forms=False, everything=False):
+LETTERS_WARNING = 'Some of these companies may not have you yet. This letter gives them your name and email.'
+
+
+def needs_letters_warning(state):
+    """True until the person has answered the warning before the first batch of letters. Someone who sent a letter
+    before the warning existed has already made that choice, so they are not asked again."""
+    return not state.get('letters_warning_accepted') and not any(request.get('sent_at') for request in state.get('requests', {}).values())
+
+
+def accept_letters_warning(state):
+    state['letters_warning_accepted'] = True
+
+
+def prepare(state, limit=20, match='', forms=False, everything=False, confirm=None):
     """Write first letters for brokers that have an email address and no request yet. `match` keeps it to
-    brokers whose name contains that text. With `forms`, it is the brokers with no email address instead."""
+    brokers whose name contains that text. With `forms`, it is the brokers with no email address instead.
+    `confirm` is asked once, before the first letter is written, and returns whether to go ahead."""
     profile, law = person.need_profile(state), person.law_of(state)
     # A broker that said "done" or "nothing here" is asked again after AGAIN_DAYS: they buy the same data again. No law sets the number.
     asked = {r['broker'] for r in state['requests'].values() if forms or r['state'] not in ('done', 'no_record') or r['sent_at'] > clock.now() - AGAIN_DAYS * clock.DAY}
@@ -19,6 +33,8 @@ def prepare(state, limit=20, match='', forms=False, everything=False):
             break
         if key in asked or key in skipped or broker.get('same_as') or want not in broker['name'].lower() or not app_ok(state, key, want) or profile['place'] not in broker.get('only', laws.PLACES) or not business_ok(state, broker, want) or (broker.get('email') or not addresses.form_url(broker) if forms else not broker.get('email')):
             continue
+        if not made and confirm is not None and not confirm():
+            break
         ref = records.new_ref()
         mine = person.for_broker(profile, broker)
         subject, body = write_letter(mine, broker, key, law, ref, forms, everything)
@@ -138,19 +154,19 @@ def held(state):
     return {item['ref']: item['broker'] for item in records.unsent(state) if state['brokers'][state['requests'][item['ref']]['broker']].get('unseen')}
 
 
-def send_queue(state, limit):
+def send_queue(state, limit, first_letters=True):
     """Only mail the tool can send now. Follow-ups do not count against the first-letter limit."""
     blocked = held(state)
-    items = [item for item in records.unsent(state) if item['ref'] not in blocked]
-    return [i for i in items if i['label'] != 'request'] + [i for i in items if i['label'] == 'request'][:max(0, limit)]
+    items = [item for item in records.unsent(state) if item['ref'] not in blocked and (first_letters or item['label'] != 'request')]
+    return [i for i in items if i['label'] != 'request'] + ([i for i in items if i['label'] == 'request'][:max(0, limit)] if first_letters else [])
 
 
-def send_all(state, limit=20, password=None, interactive=False):
+def send_all(state, limit=20, password=None, interactive=False, first_letters=True):
     """Send what is waiting: follow-ups first, then first letters, up to the limit. Each one is recorded the moment
     the mail server accepts it and the record is saved, so stopping half way never sends anything twice.
     An address the server refuses is a bounce, as if they had written back, and never holds up the rest."""
     profile = person.need_profile(state)
-    items, done = send_queue(state, limit), []
+    items, done = send_queue(state, limit, first_letters=first_letters), []
     items = [dict(i, sender=person.for_broker(profile, state['brokers'][state['requests'][i['ref']]['broker']])['email']) for i in items]
 
     def accepted(item, bounced=False):
@@ -341,6 +357,8 @@ def routine(state, limit=20, send=False, read=False):
     except Exception as problem:  # the list you already have is still good
         done['notes'].append('The broker list was not refreshed: ' + (str(problem) or type(problem).__name__)[:120])
     done['letters_written'] = len(prepare(state, limit))
+    if done['letters_written'] and needs_letters_warning(state):
+        done['notes'].append(LETTERS_WARNING + ' Run "send" once to answer; a scheduled run goes by that answer.')
     prepare_forms(state, limit)
     if read:
         try:
@@ -358,11 +376,16 @@ def routine(state, limit=20, send=False, read=False):
     done['waiting_to_send'], done['send_page'], done['forms_page'] = len(records.unsent(state)), pages.write_send_page(state), pages.write_forms_page(state)
     if send:
         settings = mailsettings.load(state['profile'])
+        limit_now = max(limit, 20)
+        allow_new = not needs_letters_warning(state)
+        waiting_new = any(item['label'] == 'request' for item in send_queue(state, limit_now))
         if settings.get('transport') not in cloudmail.PROVIDERS and not os.environ.get('FDB_SMTP_PASS') and not settings.get('remember'):
             done['notes'].append('Nothing was sent: set FDB_SMTP_PASS to your app password to send on a schedule, or open the send page.')
         else:
-            done['sent'] = send_all(state, max(limit, 20))  # letters already waiting go out whatever today's limit for new ones
+            done['sent'] = send_all(state, limit_now, first_letters=allow_new)  # letters already waiting go out whatever today's limit for new ones
             done['waiting_to_send'] = len(records.unsent(state))
+            if not allow_new and waiting_new:
+                done['notes'].append('New letters were not sent: run "send" once and answer the warning about companies that may not hold you yet.')
     return done
 
 
@@ -392,12 +415,15 @@ def status(state):
     for words in request_states(state).values():
         counts[words] = counts.get(words, 0) + 1
     brokers = state['brokers']
+    shared = shared_emails(state)
+    shared_lines = [email + ' -> ' + ', '.join(names) for email, names in shared.items()]
     return {'you': (state['profile'] or {}).get('name', ''), 'brokers_known': len(brokers), 'brokers_with_email': sum(1 for b in brokers.values() if b.get('email')),
             'requests': len(state['requests']), 'by_state': dict(sorted(counts.items())),
             'overdue': sum(1 for r in state['requests'].values() if waiting_for_reply(r) and r['due_at'] and r['due_at'] < clock.now()),
             'work_contact_sellers': 'written to' if state.get('business') else 'not written to (run "business on" to change it)',
             'app_platforms': 'excluded; no app-* emails or forms (run "apps on" to change it)' if roster.apps_avoided(state) else 'only when named with --match (run "apps off" to exclude all app-*)',
             **({'read_yourself': state['to_read']} if state.get('to_read') else {}),
+            **({'shared_addresses': shared_lines} if shared_lines else {}),
             'note':'A sent letter is not a deletion. "Done" means the broker said so.'}
 
 
@@ -413,10 +439,33 @@ def listing(state, text='', page=1, hide=False, size=50):
     pages = max(1, -(-len(chosen) // size))
     page = min(max(1, int(page or 1)), pages)
     shown = request_states(state)
-    rows = [{'ref': r['ref'], 'sent': clock.day(r['sent_at']) if r.get('sent_at') else '', 'state': shown[r['ref']],
-             'theirs': ('on record' if r.get('their_ref') else '') if hide else r.get('their_ref', ''),
-             'company': 'company ' + str(numbered[r['broker']]) if hide else company(r)} for r in chosen[(page - 1) * size:page * size]]
+    shared = {} if hide else shared_emails(state)
+    rows = []
+    for r in chosen[(page - 1) * size:page * size]:
+        siblings = shared.get(request_address(state, r), [])
+        others = [name for name in siblings if name != company(r)]
+        rows.append({'ref': r['ref'], 'sent': clock.day(r['sent_at']) if r.get('sent_at') else '', 'state': shown[r['ref']],
+                     'theirs': ('on record' if r.get('their_ref') else '') if hide else r.get('their_ref', ''),
+                     'company': 'company ' + str(numbered[r['broker']]) if hide else company(r),
+                     'shared': 'Shares an email address with ' + ', '.join(others) if others else ''})
     return {'requests': len(chosen), 'page': page, 'pages': pages, 'rows': rows}
+
+
+def request_address(state, request):
+    """The current broker address for a letter that went out, excluding drafts and forms."""
+    if not request.get('sent_at') or request.get('via') == 'form' or request['state'] in ('draft', 'form'):
+        return ''
+    return (state['brokers'].get(request['broker'], {}).get('email') or '').lower()
+
+
+def shared_emails(state):
+    """Group brokers with sent letters by the address they currently list."""
+    by_email = {}
+    for request in state['requests'].values():
+        email = request_address(state, request)
+        if email:
+            by_email.setdefault(email, set()).add(state['brokers'][request['broker']]['name'])
+    return {email: sorted(names) for email, names in by_email.items() if len(names) > 1}
 
 
 def set_their_ref(state, ref, number):

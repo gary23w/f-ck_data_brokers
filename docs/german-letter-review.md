@@ -16,7 +16,7 @@ Hiermit widerspreche ich gemäß Art. 21 Abs. 2 DSGVO der Verwendung meiner Date
 
 Bitte stellen Sie auch die Veröffentlichung, den Verkauf und die Weitergabe meiner Daten ein. Mein Antrag umfasst alle Einträge, die mich betreffen. Bitte achten Sie darauf, keine Daten namensgleicher Personen zu ändern. Soweit für eine dauerhafte Sperre erforderlich, bewahren Sie bitte nur die dafür unbedingt notwendigen Angaben auf und verwenden Sie diese ausschließlich zu diesem Zweck.
 
-Bitte teilen Sie die Löschung gemäß Art. 19 DSGVO „allen Empfängern“ mit, denen Sie die Daten offengelegt haben, soweit dies möglich und mit vertretbarem Aufwand verbunden ist. Falls Sie meine Daten öffentlich gemacht haben und zur Löschung verpflichtet sind, ergreifen Sie bitte nach Art. 17 Abs. 2 „angemessene Maßnahmen“, um andere Verantwortliche über mein Verlangen zu informieren, auch Verweise, Kopien und Vervielfältigungen zu löschen.
+Bitte teilen Sie die Löschung gemäß Art. 19 DSGVO „allen Empfängern“ mit, denen Sie die Daten offengelegt haben, soweit dies möglich und mit vertretbarem Aufwand verbunden ist. Falls Sie meine Daten öffentlich gemacht haben und zur Löschung verpflichtet sind, ergreifen Sie bitte nach Art. 17 Abs. 2 „angemessene Maßnahmen“, um andere Verantwortliche darüber zu informieren, dass ich die Löschung aller Links zu diesen Daten sowie von Kopien oder Replikationen verlange.
 
 Bitte verwenden Sie diese Angaben ausschließlich zur Bearbeitung meines Antrags.
 

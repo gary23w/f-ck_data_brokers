@@ -39,6 +39,7 @@ class SendingTests(FdbCase):
         person.set_profile(self.state, 'Avery Exampleton', 'avery@gmail.com', '', '', '', 'california')
         roster.import_registry(self.state, REGISTRY)
         letters = [r['ref'] for r in tracker.prepare(self.state, 5)]
+        tracker.accept_letters_warning(self.state)
         storage.save(self.state)
         self.assertTrue(pages.MENU_SEND in Path(pages.write_send_page(self.state)).read_text(encoding='utf-8'), 'the page says how, for the menu too')
         seen, server, no_wait = self.mail_server()
@@ -89,6 +90,7 @@ class SendingTests(FdbCase):
         roster.import_registry(self.state, REGISTRY)
         for typed, host in (('mail.example.org', ('mail.example.org', 587)), ('', None)):
             tracker.prepare(self.state, 1)
+            tracker.accept_letters_warning(self.state)
             seen, server, no_wait = self.mail_server()
             asked, answers = [], iter([typed])  # typed at a terminal, where the password is asked without showing it
             with server, no_wait, mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()) as shown, \
@@ -113,6 +115,7 @@ class SendingTests(FdbCase):
             person.set_profile(self.state, 'Avery Exampleton', address, '', '', '', 'other')
             roster.import_registry(self.state, REGISTRY)
             tracker.prepare(self.state, 1)
+            tracker.accept_letters_warning(self.state)
             seen, server, no_wait = self.mail_server()
             asked, answers = [], iter([typed])
             with server, no_wait, mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()) as shown, \

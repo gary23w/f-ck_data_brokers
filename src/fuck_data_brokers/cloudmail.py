@@ -64,6 +64,9 @@ class Graph:
     @mailapi.message_list
     def messages(self, since):
         date = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(max(0, since)))
+        # The list is asked for the same few fields as before. Every header of a hundred messages a page is a far larger
+        # answer, and Microsoft documents asking for them on one message only; a reply found here by its sender or its
+        # subject is still checked for the letter's ID once it is downloaded.
         path = self.inbox + '?' + urlencode({'$select': 'id,subject,from,internetMessageId,receivedDateTime',
                                              '$filter': 'receivedDateTime ge ' + date, '$top': 100}, quote_via=quote)
         visited = set()
@@ -82,7 +85,7 @@ class Graph:
                     raise ValueError()
                 arrived = date.timestamp()
                 url = '/v1.0/me/messages/' + mailapi.message_id(item['id']) + '/$value'
-                yield (sender, item.get('subject'), item.get('internetMessageId'), arrived,
+                yield (sender, item.get('subject'), item.get('internetMessageId'), arrived, '',
                        lambda url=url: mailapi.request(self.host, url, self.headers, raw=True, limit=16 * 1024 * 1024))
             link = page.get('@odata.nextLink')
             if not link:

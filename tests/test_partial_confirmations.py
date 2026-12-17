@@ -65,6 +65,40 @@ class PartialConfirmationTests(FdbCase):
             self.assertIsNone(result['answer'], text)
         self.assertEqual(records.unsent(self.state), [])
 
+    def test_the_sender_line_of_a_quoted_letter_names_no_address(self):
+        # Their mail program writes your address above your quoted letter. Read as the broker's words, nearly every
+        # confirmation that quoted the letter got a follow-up about the other addresses.
+        for quote in ('On Sat, Dec 05, 2026 at 9:14 PM <{0}> wrote:', 'On 2026-12-06 12:02, {0} wrote:',
+                      '-----Original Message-----\nFrom: {0} <{0}>\nSent: Sunday, December 6, 2026 2:08 PM\nTo: privacy@broker.example',
+                      'From: [{0}]\nSent: 12/5/2026 2:07 PM', 'From: Avery <{0}<mailto:{0}>>\nDate: Sunday, December 6, 2026 at 12:01 PM',
+                      'Von: {0} <{0}>\nGesendet: Dienstag, 8. Dezember 2026 20:05', 'Am 09.12.2026 um 20:03 schrieb {0}:',
+                      'Le jeu. 10 déc. 2026 à 20:01, <{0}> a écrit :', 'Il 10/12/2026 20:01, {0} ha scritto:',
+                      'Da: {0} <{0}>\nInviato: giovedì 10 dicembre 2026 20:01', 'De: [{0}]\nEnviado: 9/12/2026, 20:01',
+                      'Från: {0} <{0}>\nSkickat: den 15 december 2026 20:00\n[You don\'t often get email from {0}. Learn why]'):
+            quoted = '\n\n' + quote.format(FIRST) + '\n'
+            self.request.update(state='sent', answers=[])
+            result = replies.read_reply(self.state, self.request['ref'], 'Your information has been deleted from our systems.' + quoted)
+            self.assertEqual((result['kind'], result['answer'], self.request['state']), ('done', None, 'done'), quote)
+            # An address the broker names itself still counts, whatever is quoted under it.
+            self.request.update(state='sent', answers=[])
+            result = replies.read_reply(self.state, self.request['ref'], FIRST_ONLY + quoted)
+            self.assertEqual(result['answer']['kind'], 'partial', quote)
+            records.clear_mail(self.state, lambda item: True, sent=False)
+
+    def test_a_footer_saying_where_the_mail_was_sent_names_no_address(self):
+        # Issue 199: a mailing program's footer repeats the address the reply was delivered to. Read as the broker's
+        # words, a plain confirmation got a follow-up about the other addresses.
+        for footer in ('This email was sent to {0}.', 'This message was sent to <{0}> by Example Broker, 1 Sample Street.',
+                       'This email was intended for {0}. Unsubscribe or manage your preferences.'):
+            self.request.update(state='sent', answers=[])
+            result = replies.read_reply(self.state, self.request['ref'], 'Your information has been deleted from our systems.\n\n' + footer.format(FIRST))
+            self.assertEqual((result['kind'], result['answer'], self.request['state']), ('done', None, 'done'), footer)
+            # An address the broker names itself still counts, whatever the footer says.
+            self.request.update(state='sent', answers=[])
+            result = replies.read_reply(self.state, self.request['ref'], FIRST_ONLY + '\n\n' + footer.format(FIRST))
+            self.assertEqual(result['answer']['kind'], 'partial', footer)
+            records.clear_mail(self.state, lambda item: True, sent=False)
+
     def test_one_address_given_is_never_partial(self):
         profile = dict(self.state['profile'], email2=FIRST)
         self.assertEqual(replies.left_out(profile, FIRST_ONLY, self.request["body"]), [])

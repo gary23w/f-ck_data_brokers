@@ -32,6 +32,7 @@ class SimpleLoginTests(FdbCase):
         self.addCleanup(env.stop)
 
     def test_review_instructions_keep_aliases_on(self):
+        tracker.accept_letters_warning(self.state)
         with contextlib.redirect_stdout(io.StringIO()) as shown:
             commands.do_letters(self.state, 1, match='')
         result = mcp_server.call_tool('fdb_write_letters', {'limit': 1})

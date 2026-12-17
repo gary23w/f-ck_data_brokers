@@ -186,7 +186,23 @@ def do_letters(state, limit=20, match=None, everything=False):
         roster.load_brokers(state)
     if match is None:
         match = prompts.ask('\nWrite to every broker, or only names containing a word? (Enter for every broker)')
-    made = tracker.prepare(state, limit, match, everything=everything)
+    declined = False
+
+    def confirm():
+        nonlocal declined
+        if not tracker.needs_letters_warning(state):
+            return True
+        print('\n' + tracker.LETTERS_WARNING)
+        if prompts.ask('Write to them anyway? (y/N)').strip().lower() in ('y', 'yes'):
+            tracker.accept_letters_warning(state)
+            return True
+        declined = True
+        return False
+
+    made = tracker.prepare(state, limit, match, everything=everything, confirm=confirm)
+    if declined:
+        print('\nNothing was written. Look the companies up with "find", skip any you do not want, then run "letters" again.')
+        return
     if everything and made:
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
     if not made:
@@ -251,10 +267,23 @@ def mail_password(profile, protocol):
 
 def do_send(state, limit=20):
     profile = person.need_profile(state)
-    if not tracker.send_queue(state, limit):
+    queue = tracker.send_queue(state, limit)
+    allow_new = not tracker.needs_letters_warning(state)
+    declined_new, held_new = False, False
+    if queue and not allow_new and any(item['label'] == 'request' for item in queue):
+        print('\n' + tracker.LETTERS_WARNING)
+        if prompts.can_ask():
+            allow_new = prompts.ask('Write to them anyway? (y/N)').strip().lower() in ('y', 'yes')
+            if allow_new:
+                tracker.accept_letters_warning(state)
+            else:
+                declined_new = True
+        else:
+            held_new = True
+    if not queue or (not allow_new and not any(item['label'] != 'request' for item in queue)):
         done = []
     elif mailsettings.load(profile).get('transport') in cloudmail.PROVIDERS:
-        done = tracker.send_all(state, limit, interactive=True)
+        done = tracker.send_all(state, limit, interactive=True, first_letters=allow_new)
     else:
         if not outbound.smtp_host(person.need_profile(state)):  # a provider it does not know (issue #44): ask, the way it asks for the password
             host = prompts.ask('Sending (SMTP) server (host or host:port) for ' + addresses.email_domain(state['profile']['email']) + ', from your provider\'s help pages (Enter if you do not know it)')
@@ -263,12 +292,20 @@ def do_send(state, limit=20):
                 os.environ['FDB_SMTP_HOST'] = host
         outbound.check_sign_in(state['profile'])
         password = mail_password(state['profile'], 'SMTP') if outbound.smtp_host(state['profile']) else None
-        done = tracker.send_all(state, limit, password)
+        done = tracker.send_all(state, limit, password, first_letters=allow_new)
     if done:
         print('Sent: ' + ', '.join(done) + '\nThe clock is running. They hate that.')
+    elif declined_new:
+        print('\nNothing was sent. Look the companies up with "find", skip any you do not want, then run "send" or "letters" again.')
+    elif held_new:
+        print('\nNew first letters were not sent: nobody was there to answer. Run "send" at a terminal once to answer; follow-ups are sent without it.')
     else:
         print('No email to send with this limit.' if limit <= 0 else 'No email is waiting for automatic sending.')
         forms_hint(state)
+    if declined_new and done:
+        print('\nNew letters were not sent. Run "send" again when you are ready to write to companies that may not hold you yet.')
+    if held_new and done:
+        print('\nNew first letters were not sent: nobody was there to answer. Run "send" at a terminal once to answer; follow-ups still went.')
     held = tracker.held(state)
     if held:
         print('\nNot sent: ' + ', '.join(sorted(set(held.values()))) + '. ' + tracker.HELD + '\n  ' + pages.write_send_page(state))
@@ -492,18 +529,20 @@ def do_find(state, text):
           + str(found['matching']) + ' brokers match.' + (' Showing the first 50.' if found['matching'] > 50 else ''))
 
 
-def do_list(state, text='', page=1, hide=False, theirs=None):
+def do_list(state, text='', page=1, hide=False, theirs=None, html=False):
     """Every request on one line, with the broker's own number for it (issue 115)."""
+    if html:
+        return print('Written: ' + pages.write_status_page(state, hide))
     if theirs:
         request = tracker.set_their_ref(state, theirs[0], theirs[1])
         return print('Noted: ' + request['ref'] + ' is ' + request['their_ref'] + ' to them.')
     shown = tracker.listing(state, text, page, hide)
     if not shown['rows']:
         return print('No requests' + (' to a company whose name contains "' + text + '"' if text else ' yet. Run "letters" to write the first ones') + '.')
-    head = {'ref': 'reference', 'sent': 'sent', 'state': 'where it stands', 'theirs': 'their number', 'company': 'company'}
+    head = {'ref': 'reference', 'sent': 'sent', 'state': 'where it stands', 'theirs': 'their number', 'company': 'company', 'shared': ''}
     rows = [head] + [dict(row, sent=row['sent'] or 'not sent') for row in shown['rows']]
     width = {key: max(len(row[key]) for row in rows) for key in ('ref', 'sent', 'state', 'theirs')}
-    print(''.join('  ' + '  '.join(row[key].ljust(width[key]) for key in width) + '  ' + row['company'] + '\n' for row in rows)
+    print(''.join('  ' + '  '.join(row[key].ljust(width[key]) for key in width) + '  ' + row['company'] + ('  ' + row['shared'] if row['shared'] else '') + '\n' for row in rows)
           + str(shown['requests']) + (' request.' if shown['requests'] == 1 else ' requests.') + (' Page ' + str(shown['page']) + ' of ' + str(shown['pages']) + '.' if shown['pages'] > 1 else '')
           + (' Next: list --page ' + str(shown['page'] + 1) + '.' if shown['page'] < shown['pages'] else '')
           + ('' if hide else ' Their number shows once a reply gives one; "list --theirs REF NUMBER" notes one by hand.'))

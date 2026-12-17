@@ -4861,6 +4861,16 @@
    "source": "reported, with evidence",
    "website": "https://1819.is"
   },
+  "more-192-com": {
+   "email": "feedback@192.com",
+   "name": "192.com Ltd",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://www.192.com/c01/new-request/",
+   "source": "reported, with evidence",
+   "website": "https://www.192.com"
+  },
   "more-acxiom": {
    "email": "ukconsumerservices@acxiom.com",
    "name": "Acxiom Limited",
@@ -5166,6 +5176,17 @@
    "source": "reported, with evidence",
    "website": "https://www.avanci.fr"
   },
+  "more-axesor-axesor-conocer-para-decidir-s-a-u": {
+   "email": "dpospain@experian.com",
+   "name": "Axesor (Axesor Conocer para Decidir, S.A.U.)",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.axesor.es/politica-seguridad-privacidad.aspx",
+   "source": "reported, with evidence",
+   "website": "https://www.axesor.es"
+  },
   "more-az-direct": {
    "email": "datenschutz@az-direct.com",
    "name": "AZ Direct GmbH",
@@ -5339,6 +5360,18 @@
    "source": "reported, with evidence",
    "website": "https://www.bpost.be"
   },
+  "more-brekiadata-s-l": {
+   "business": true,
+   "email": "info@brekiadata.com",
+   "name": "Brekiadata, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.brekiadata.com/privacidad/empresas-y-profesionales/",
+   "source": "reported, with evidence",
+   "website": "https://www.brekiadata.com"
+  },
   "more-byndle": {
    "email": "post@byndle.no",
    "name": "Byndle",
@@ -5395,6 +5428,18 @@
    "rights_url": "https://www.callersmart.com/data",
    "source": "reported, with evidence",
    "website": "https://www.callersmart.com"
+  },
+  "more-camerdata-s-a": {
+   "business": true,
+   "email": "informacion@camerdata.es",
+   "name": "Camerdata, S.A.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.camerdata.es/avisoLegal",
+   "source": "reported, with evidence",
+   "website": "https://www.camerdata.es"
   },
   "more-canada-pages": {
    "email": "info@canadapages.com",
@@ -5501,6 +5546,16 @@
    "source": "reported, with evidence",
    "website": "https://www.cleverbigdata.com"
   },
+  "more-click-laboratories-click-labs-group": {
+   "email": "compliance@clicklabsgroup.com",
+   "name": "Click Laboratories Limited (Click Labs Group)",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://clicklabsgroup.com/privacy-policy",
+   "source": "reported, with evidence",
+   "website": "https://clicklabsgroup.com"
+  },
   "more-clodura-ai": {
    "business": true,
    "email": "info@clodura.com",
@@ -5558,6 +5613,17 @@
    "rights_url": "https://contatus.net.br/remover-dados",
    "source": "reported, with evidence",
    "website": "https://contatus.net.br"
+  },
+  "more-coregistros-s-l-u": {
+   "email": "dpo@coregistros.com",
+   "name": "Coregistros, S.L.U.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.coregistros.com/politica-de-privacidad/",
+   "source": "reported, with evidence",
+   "website": "https://www.coregistros.com"
   },
   "more-corpdata": {
    "business": true,
@@ -5619,6 +5685,16 @@
    "source": "reported, with evidence",
    "website": "https://www.courtrec.com"
   },
+  "more-creative-flow": {
+   "email": "compliance@creative-flow.co.uk",
+   "name": "Creative Flow Ltd",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://www.creative-flow.co.uk/privacy-policy/",
+   "source": "reported, with evidence",
+   "website": "https://www.creative-flow.co.uk"
+  },
   "more-creditsafe-uk-trace": {
    "email": "help@creditsafeuk.com",
    "name": "Creditsafe (UK Trace)",
@@ -5657,6 +5733,16 @@
    "rights_url": "https://criminalregistry.org/remove.php",
    "source": "reported, with evidence",
    "website": "https://criminalregistry.org"
+  },
+  "more-d2-media-grp-uk-getyaoffers": {
+   "email": "compliance@d2mediagroup.co.uk",
+   "name": "D2 Media Grp Uk Ltd (GetYaOffers)",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://getyaoffers.co.uk/privacy-policy.html",
+   "source": "reported, with evidence",
+   "website": "https://getyaoffers.co.uk"
   },
   "more-data-bubble-consultancy": {
    "email": "info@databubble.co.uk",
@@ -5729,6 +5815,16 @@
    "source": "reported, with evidence",
    "website": "https://dataondemand.co.uk"
   },
+  "more-data-partnership-tdp-agency": {
+   "email": "compliance@tdp.agency",
+   "name": "The Data Partnership Ltd (TDP Agency)",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://tdp.agency/compliance/",
+   "source": "reported, with evidence",
+   "website": "https://tdp.agency"
+  },
   "more-data-solutions-australia-pty": {
    "email": "privacy@dsadata.com.au",
    "name": "Data Solutions Australia Pty Limited",
@@ -5768,6 +5864,16 @@
    "source": "reported, with evidence",
    "website": "https://datagma.com"
   },
+  "more-datatrac": {
+   "email": "compliance@datatrac.co.uk",
+   "name": "Datatrac Limited",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://www.datatrac.co.uk/privacy-policy",
+   "source": "reported, with evidence",
+   "website": "https://www.datatrac.co.uk"
+  },
   "more-dateas": {
    "email": "",
    "name": "Dateas",
@@ -5788,6 +5894,16 @@
    "rights_url": "https://dbsdata.co.uk/remove-my-details/",
    "source": "reported, with evidence",
    "website": "https://dbsdata.co.uk"
+  },
+  "more-dds-marketing-direct-data-squad": {
+   "email": "compliance@directdatasquad.com",
+   "name": "DDS Marketing Ltd (Direct Data Squad)",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://directdatasquad.com/opt-out-page/",
+   "source": "reported, with evidence",
+   "website": "https://directdatasquad.com"
   },
   "more-deutsche-post-direkt": {
    "email": "datenschutz@postdirekt.de",
@@ -5820,6 +5936,16 @@
    "rights_url": "https://www.dlhsa.co.za/opt-out.html",
    "source": "reported, with evidence",
    "website": "https://www.dlhsa.co.za"
+  },
+  "more-dm-data": {
+   "email": "compliance@dmdata.co.uk",
+   "name": "DM Data Ltd",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://www.dmdata.co.uk/consumer/",
+   "source": "reported, with evidence",
+   "website": "https://www.dmdata.co.uk"
   },
   "more-dmsales": {
    "email": "iod@dmsales.com",
@@ -5967,6 +6093,17 @@
    "rights_url": "",
    "source": "reported, with evidence",
    "website": "https://www.indirizzi.it"
+  },
+  "more-emailmovers": {
+   "business": true,
+   "email": "compliance@emailmovers.com",
+   "name": "Emailmovers Limited",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://emailmovers.com/privacy/",
+   "source": "reported, with evidence",
+   "website": "https://emailmovers.com"
   },
   "more-epsilon-international-uk-abacus": {
    "email": "nomail@epsilon.com",
@@ -6172,6 +6309,16 @@
    "source": "reported, with evidence",
    "website": "https://www.geomatic.dk"
   },
+  "more-getya-marketing-management-fzco-datamembership": {
+   "email": "support@datamembership.com",
+   "name": "GetYa Marketing Management FZCO (DataMembership)",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://datamembership.com/privacy.php",
+   "source": "reported, with evidence",
+   "website": "https://datamembership.com"
+  },
   "more-gladiknow": {
    "email": "",
    "name": "GladIKnow",
@@ -6212,6 +6359,17 @@
    "source": "reported, with evidence",
    "website": "https://www.global-group.de"
   },
+  "more-globo-digital-s-l": {
+   "email": "info@globodigitalagency.com",
+   "name": "Globo Digital, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://globodigitalagency.com/politica-de-privacidad/",
+   "source": "reported, with evidence",
+   "website": "https://globodigitalagency.com"
+  },
   "more-habitatpresto": {
    "email": "dpo@habitatpresto.com",
    "name": "Habitatpresto",
@@ -6222,6 +6380,18 @@
    "rights_url": "",
    "source": "reported, with evidence",
    "website": "https://www.habitatpresto.com"
+  },
+  "more-iberinform-internacional-s-a-u": {
+   "business": true,
+   "email": "infoprotecciondatosiber@iberinform.es",
+   "name": "Iberinform Internacional, S.A.U.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.iberinform.es/gdpr",
+   "source": "reported, with evidence",
+   "website": "https://www.iberinform.es"
   },
   "more-id4me-pty": {
    "email": "",
@@ -6255,6 +6425,19 @@
    "rights_url": "",
    "source": "reported, with evidence",
    "website": "https://companyinfo.nl"
+  },
+  "more-infoempresa-europa-s-l": {
+   "business": true,
+   "email": "privacy@infoempresa.com",
+   "name": "Infoempresa Europa, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "request_subject": "Protección de Datos",
+   "rights_url": "https://www.infoempresa.com/es-es/es/privacidad",
+   "source": "reported, with evidence",
+   "website": "https://www.infoempresa.com"
   },
   "more-informa-d-b-s-a-u": {
    "email": "dpo@informa.es",
@@ -6408,6 +6591,17 @@
    "rights_url": "https://aide.laposte.fr/mesdonneespersonnelles",
    "source": "reported, with evidence",
    "website": "https://www.laposte.fr"
+  },
+  "more-latch-media": {
+   "email": "customer.services@latchmedia.co.uk",
+   "name": "Latch Media Ltd",
+   "only": [
+    "uk"
+   ],
+   "request_subject": "Information Request",
+   "rights_url": "https://latchmedia.co.uk/privacy",
+   "source": "reported, with evidence",
+   "website": "https://latchmedia.co.uk"
   },
   "more-lead-lists-jbcc-enterprises-pty": {
    "email": "suppressions@leadlists.com.au",
@@ -6581,6 +6775,28 @@
    "rights_url": "",
    "source": "reported, with evidence",
    "website": "https://www.mediaposte.fr"
+  },
+  "more-meydis-s-l": {
+   "email": "dpo@meydis.com",
+   "name": "Meydis, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.meydis.com/politica-privacidad",
+   "source": "reported, with evidence",
+   "website": "https://www.meydis.com"
+  },
+  "more-miqado-baysync-solutions-s-l": {
+   "email": "dpo@miqado.com",
+   "name": "Miqado (Baysync Solutions S.L.)",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.miqado.com/es/aviso-legal/",
+   "source": "reported, with evidence",
+   "website": "https://www.miqado.com"
   },
   "more-mkd-groupe": {
    "email": "dpo@mkdgroupe.com",
@@ -7066,6 +7282,17 @@
    "source": "reported, with evidence",
    "website": "https://www.propertyrecs.com"
   },
+  "more-publiactivos-comunicaci-n-y-marketing-s-l": {
+   "email": "derechosrgpd@publiactivos.com",
+   "name": "Publiactivos Comunicación y Marketing, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://publiactivos.com/politica-de-privacidad",
+   "source": "reported, with evidence",
+   "website": "https://publiactivos.com"
+  },
   "more-publicrecords-info": {
    "email": "support@publicrecords.info",
    "name": "PublicRecords.info",
@@ -7330,6 +7557,17 @@
    "source": "reported, with evidence",
    "website": "https://www.serasa.com.br/"
   },
+  "more-sfera-media-group-sfera-editores-espa-a-s-l-u": {
+   "email": "info@sfera.es",
+   "name": "Sfera Media Group (Sfera Editores España, S.L.U.)",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://sfera.es/aviso-legal/",
+   "source": "reported, with evidence",
+   "website": "https://sfera.es"
+  },
   "more-simunix-ukphonebook-com": {
    "email": "dpo@simunix.com",
    "name": "Simunix Limited (ukphonebook.com)",
@@ -7349,6 +7587,17 @@
    "rights_url": "https://smrtr.com.au/opt-out-form/",
    "source": "reported, with evidence",
    "website": "https://www.smrtr.com.au"
+  },
+  "more-smspubli-commify-iberia-s-l": {
+   "email": "proteccion.datos@smspubli.com",
+   "name": "SMSpubli (Commify Iberia S.L.)",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://www.smspubli.com/politica-privacidad/",
+   "source": "reported, with evidence",
+   "website": "https://www.smspubli.com"
   },
   "more-soluciones-nodo-norte-s-l": {
    "email": "info@comprarbasesdedatos.com",
@@ -7557,6 +7806,16 @@
    "source": "reported, with evidence",
    "website": "https://www.vainu.com"
   },
+  "more-veriform": {
+   "email": "info@veriform.co.uk",
+   "name": "Veriform Ltd",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://veriform.co.uk/privacy-policy.php",
+   "source": "reported, with evidence",
+   "website": "https://veriform.co.uk"
+  },
   "more-wave": {
    "email": "privacy@thewave.digital",
    "name": "The Wave",
@@ -7567,6 +7826,16 @@
    "rights_url": "",
    "source": "reported, with evidence",
    "website": "https://www.thewave.digital"
+  },
+  "more-we-breathe-media": {
+   "email": "compliance@webreathemedia.com",
+   "name": "We Breathe Media Limited",
+   "only": [
+    "uk"
+   ],
+   "rights_url": "https://webreathemedia.com/privacy-policy",
+   "source": "reported, with evidence",
+   "website": "https://webreathemedia.com"
   },
   "more-webrivage-bonjour-data": {
    "email": "dpo@webrivage.com",
@@ -7630,6 +7899,17 @@
    "source": "reported, with evidence",
    "website": "https://www.yasni.de"
   },
+  "more-z99m-digital-consulting-s-l": {
+   "email": "privacidad@z99m.com",
+   "name": "Z99M Digital Consulting, S.L.",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "rights_url": "https://z99m.com/politica-de-privacidad/",
+   "source": "reported, with evidence",
+   "website": "https://z99m.com"
+  },
   "more-zecible-note-bleue-sas": {
    "email": "confidentialite@notebleue.com",
    "name": "Zecible (NOTE BLEUE SAS)",
@@ -7647,6 +7927,20 @@
    "rights_url": "https://privacy.zeotap.com/optout/authentication",
    "source": "reported, with evidence",
    "website": "https://zeotap.com"
+  },
+  "more-zinkdirect-s-l": {
+   "email": "masinfo@zinkdirect.com",
+   "name": "Zinkdirect, S.L.",
+   "only": [
+    "argentina",
+    "chile",
+    "eu",
+    "mexico",
+    "spain"
+   ],
+   "rights_url": "https://zinkdirect.com/politica-de-privacidad/",
+   "source": "reported, with evidence",
+   "website": "https://zinkdirect.com"
   },
   "more-zlookup": {
    "email": "",

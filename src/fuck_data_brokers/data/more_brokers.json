@@ -2861,6 +2861,327 @@
     "australia"
    ],
    "checked": "2026-12-16"
+  },
+  {
+   "name": "Publiactivos Comunicación y Marketing, S.L.",
+   "email": "derechosRGPD@publiactivos.com",
+   "website": "https://publiactivos.com",
+   "rights_url": "https://publiactivos.com/politica-de-privacidad",
+   "evidence": "https://publiactivos.com/bases",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Coregistros, S.L.U.",
+   "email": "dpo@coregistros.com",
+   "website": "https://www.coregistros.com",
+   "rights_url": "https://www.coregistros.com/politica-de-privacidad/",
+   "evidence": "https://www.coregistros.com/comprar-base-de-datos/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Miqado (Baysync Solutions S.L.)",
+   "email": "dpo@miqado.com",
+   "website": "https://www.miqado.com",
+   "rights_url": "https://www.miqado.com/es/aviso-legal/",
+   "evidence": "https://www.miqado.com/es/alquiler-bases-de-datos/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Meydis, S.L.",
+   "email": "dpo@meydis.com",
+   "website": "https://www.meydis.com",
+   "rights_url": "https://www.meydis.com/politica-privacidad",
+   "evidence": "https://www.meydis.com/marketing-directo/alquiler-bases-de-datos/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "SMSpubli (Commify Iberia S.L.)",
+   "email": "proteccion.datos@smspubli.com",
+   "website": "https://www.smspubli.com",
+   "rights_url": "https://www.smspubli.com/politica-privacidad/",
+   "evidence": "https://www.smspubli.com/base-de-datos-sms/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Zinkdirect, S.L.",
+   "email": "masinfo@zinkdirect.com",
+   "website": "https://zinkdirect.com",
+   "rights_url": "https://zinkdirect.com/politica-de-privacidad/",
+   "evidence": "https://zinkdirect.com/bases-datos-particulares/",
+   "only": [
+    "argentina",
+    "chile",
+    "eu",
+    "mexico",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Z99M Digital Consulting, S.L.",
+   "email": "privacidad@z99m.com",
+   "website": "https://z99m.com",
+   "rights_url": "https://z99m.com/politica-de-privacidad/",
+   "evidence": "https://z99m.com/bases-de-datos-de-particulares/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Globo Digital, S.L.",
+   "email": "info@globodigitalagency.com",
+   "website": "https://globodigitalagency.com",
+   "rights_url": "https://globodigitalagency.com/politica-de-privacidad/",
+   "evidence": "https://globodigitalagency.com/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Sfera Media Group (Sfera Editores España, S.L.U.)",
+   "email": "info@sfera.es",
+   "website": "https://sfera.es",
+   "rights_url": "https://sfera.es/aviso-legal/",
+   "evidence": "https://sfera.es/medios-de-communicacion/base-de-datos/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Axesor (Axesor Conocer para Decidir, S.A.U.)",
+   "email": "dpospain@experian.com",
+   "website": "https://www.axesor.es",
+   "rights_url": "https://www.axesor.es/politica-seguridad-privacidad.aspx",
+   "evidence": "https://www.axesor.es/bases-datos-marketing/multicanal-particulares",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Camerdata, S.A.",
+   "email": "informacion@camerdata.es",
+   "website": "https://www.camerdata.es",
+   "rights_url": "https://www.camerdata.es/avisoLegal",
+   "evidence": "https://www.camerdata.es/avisoLegal",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16",
+   "business": true
+  },
+  {
+   "name": "Iberinform Internacional, S.A.U.",
+   "email": "infoprotecciondatosiber@iberinform.es",
+   "website": "https://www.iberinform.es",
+   "rights_url": "https://www.iberinform.es/gdpr",
+   "evidence": "https://www.iberinform.es/gdpr",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16",
+   "business": true
+  },
+  {
+   "name": "Brekiadata, S.L.",
+   "email": "info@brekiadata.com",
+   "website": "https://www.brekiadata.com",
+   "rights_url": "https://www.brekiadata.com/privacidad/empresas-y-profesionales/",
+   "evidence": "https://www.brekiadata.com/",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16",
+   "business": true
+  },
+  {
+   "name": "Infoempresa Europa, S.L.",
+   "email": "privacy@infoempresa.com",
+   "website": "https://www.infoempresa.com",
+   "rights_url": "https://www.infoempresa.com/es-es/es/privacidad",
+   "evidence": "https://www.infoempresa.com/es-es/es/privacidad",
+   "request_subject": "Protección de Datos",
+   "only": [
+    "eu",
+    "spain"
+   ],
+   "checked": "2026-12-16",
+   "business": true
+  },
+  {
+   "name": "192.com Ltd",
+   "email": "feedback@192.com",
+   "website": "https://www.192.com",
+   "rights_url": "https://www.192.com/c01/new-request/",
+   "evidence": "https://www.192.com/info/privacy-policy/",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Click Laboratories Limited (Click Labs Group)",
+   "email": "compliance@clicklabsgroup.com",
+   "website": "https://clicklabsgroup.com",
+   "rights_url": "https://clicklabsgroup.com/privacy-policy",
+   "evidence": "https://clicklabsgroup.com/privacy-policy",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Creative Flow Ltd",
+   "email": "compliance@creative-flow.co.uk",
+   "website": "https://www.creative-flow.co.uk",
+   "rights_url": "https://www.creative-flow.co.uk/privacy-policy/",
+   "evidence": "https://www.creative-flow.co.uk/privacy-policy/",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "D2 Media Grp Uk Ltd (GetYaOffers)",
+   "email": "compliance@d2mediagroup.co.uk",
+   "website": "https://getyaoffers.co.uk",
+   "rights_url": "https://getyaoffers.co.uk/privacy-policy.html",
+   "evidence": "https://getyaoffers.co.uk/privacy-policy.html",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Datatrac Limited",
+   "email": "compliance@datatrac.co.uk",
+   "website": "https://www.datatrac.co.uk",
+   "rights_url": "https://www.datatrac.co.uk/privacy-policy",
+   "evidence": "https://www.datatrac.co.uk/privacy-policy",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "DDS Marketing Ltd (Direct Data Squad)",
+   "email": "compliance@directdatasquad.com",
+   "website": "https://directdatasquad.com",
+   "rights_url": "https://directdatasquad.com/opt-out-page/",
+   "evidence": "https://directdatasquad.com/wp-content/uploads/2026/07/DDSMDDS-DATA-PROTECTION-PRIVACY-POLICY-JAN-2021.pdf",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "DM Data Ltd",
+   "email": "compliance@dmdata.co.uk",
+   "website": "https://www.dmdata.co.uk",
+   "rights_url": "https://www.dmdata.co.uk/consumer/",
+   "evidence": "https://www.dmdata.co.uk/policies/dm-data-privacy-policy.pdf",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Emailmovers Limited",
+   "email": "compliance@emailmovers.com",
+   "website": "https://emailmovers.com",
+   "rights_url": "https://emailmovers.com/privacy/",
+   "evidence": "https://emailmovers.com/",
+   "only": [
+    "uk"
+   ],
+   "business": true,
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "GetYa Marketing Management FZCO (DataMembership)",
+   "email": "support@datamembership.com",
+   "website": "https://datamembership.com",
+   "rights_url": "https://datamembership.com/privacy.php",
+   "evidence": "https://datamembership.com/privacy.php",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Latch Media Ltd",
+   "email": "customer.services@latchmedia.co.uk",
+   "website": "https://latchmedia.co.uk",
+   "rights_url": "https://latchmedia.co.uk/privacy",
+   "evidence": "https://latchmedia.co.uk/privacy",
+   "request_subject": "Information Request",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "The Data Partnership Ltd (TDP Agency)",
+   "email": "compliance@tdp.agency",
+   "website": "https://tdp.agency",
+   "rights_url": "https://tdp.agency/compliance/",
+   "evidence": "https://tdp.agency/privacy-policy/",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "Veriform Ltd",
+   "email": "info@veriform.co.uk",
+   "website": "https://veriform.co.uk",
+   "rights_url": "https://veriform.co.uk/privacy-policy.php",
+   "evidence": "https://veriform.co.uk/privacy-policy.php",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
+  },
+  {
+   "name": "We Breathe Media Limited",
+   "email": "compliance@webreathemedia.com",
+   "website": "https://webreathemedia.com",
+   "rights_url": "https://webreathemedia.com/privacy-policy",
+   "evidence": "https://webreathemedia.com/privacy-policy",
+   "only": [
+    "uk"
+   ],
+   "checked": "2026-12-16"
   }
  ],
  "looked_at": {
@@ -3141,7 +3462,6 @@
   "Adsmurai": "Read 2026-12-02. An advertising agency; its privacy policy says it does not sell personal information.",
   "Beedigital (Páginas Amarillas/Blancas)": "Read 2026-12-02. It publishes the details of traders and professionals in their business capacity; nothing read shows data about private people.",
   "Correos": "Read 2026-12-02. A postal operator; its privacy policy says data is not, as a rule, passed to others.",
-  "Iberinform Internacional": "Credit and commercial reports, which this tool does not cover.",
   "Kreedix OÜ (Inforegister.ee)": "Read 2026-12-02. Company and credit information; its policy says it does not collect data describing people's private lives. Credit and commercial reports, which this tool does not cover.",
   "MDirector (ISPD)": "Read 2026-12-02. An email and SMS marketing platform; its policy says nothing about selling data, and the phone database it was reported for sits on a sister brand without saying whose numbers they are.",
   "Publisuites (Prensa Ibérica)": "Read 2026-12-02. Its privacy policy says it does not pass data to third parties unless the law requires it.",
@@ -3149,7 +3469,6 @@
   "Eniro Group (Eniro.se, Krak.dk, Gule Sider)": "Read 2026-12-02. Its Swedish site publishes under a publishing certificate (utgivningsbevis), which it says frees it from deleting under the GDPR.",
   "Artemis Credit Bureau Ltd": "Credit reporting, which this tool does not cover.",
   "CypInfo (Cyprus Business Directory)": "Read 2026-12-02. A business directory; its privacy policy says it does not sell personal data.",
-  "192.com Ltd": "Checked 2026-12-02. Its pages turned the reader away, so nothing could be confirmed.",
   "Solocal (PagesJaunes)": "Read 2026-12-02. A phone directory; its page says the subscriber's telephone operator alone records and manages the listing choices.",
   "Ratsit AB": "Checked 2026-12-02. Its pages turned the reader away, so nothing could be confirmed.",
   "Hitta.se": "Read 2026-12-02. It publishes under a publishing certificate (utgivningsbevis), like the other Swedish people-search sites left out.",
@@ -3607,7 +3926,15 @@
   "Sveriges Fastighetsregister (Fastighetsregistret i Gävle AB)": "Read 2026-12-15. https://www.sverigesfastighetsregister.se/produkter/villaagare/ sells homeowner lists made from other sources and says it keeps no register of its own. No separate removal route for the people on the lists was confirmed.",
   "Svensk Adressändring AB": "Read 2026-12-15. Its sister company AddressPoint AB is listed. Section 7.2 of https://www.adressandring.se/publicfiles/integritetspolicy.pdf names AddressPoint as the controller for sharing movers' details with partners even when the mover did not request it. Section 20 gives both companies the same privacy contact.",
   "Vrisko.gr (Newsphone Hellas)": "Read 2026-12-15. https://www.vrisko.gr/en/TermsAndConditions/ describes listings for businesses and professionals and asks for a signed request to remove a listing. The operator also answers directory enquiries through 11880. No sale of private subscriber lists was confirmed.",
-  "11888.gr (OTE)": "Read 2026-12-15. https://www.11888.gr/white-pages/ lets people look up private subscribers by name. The rights instructions at https://www.11888.gr/terms_of_use/privacy_faq/ ask for a copy of an identity document and the line number. No listing removal route using the letter alone was confirmed."
+  "11888.gr (OTE)": "Read 2026-12-15. https://www.11888.gr/white-pages/ lets people look up private subscribers by name. The rights instructions at https://www.11888.gr/terms_of_use/privacy_faq/ ask for a copy of an identity document and the line number. No listing removal route using the letter alone was confirmed.",
+  "Kapta ListBroking S.L.": "Read 2026-12-16. It rents lists of private people for direct marketing, but its privacy policy takes rights requests only by post to its Madrid office, and its pages give no email address or request form.",
+  "DMS Europe Ltd": "Read 2026-12-16. It sends its clients' SMS and email campaigns to its own opt-in audiences (1.2 million contacts in Spain); its privacy policy says it does not sell, rent or hand over contact files to its clients.",
+  "Internetfiles / Telefiles": "Read 2026-12-16. It sells phone lists of people in Spain, but its pages name no company: the privacy page names no controller, and the only contacts are a personal webmail address and a mobile number.",
+  "Acierto.com (Asesor Consumer Services, S.L.)": "Its site answered our reader with a bot check, so its pages were not read. Issue #169 describes a comparison site that passes people who ask it for quotes to insurers and other partners: lead generation, not a list sold to others.",
+  "Todotest (Autoinet Interactivo, S.L.)": "Read 2026-12-16. A driving-test practice site that sells advertisers display, email and WhatsApp campaigns aimed at its own users; its privacy policy passes data to third parties only when a user ticks a consent box. Lead generation, not a list sold to others.",
+  "LeadGo (Vidika Martech Agency, S.L.U.)": "Read 2026-12-16. Software that tracks the leads its partners sell to brands; its privacy policy covers only its own site's contacts and partners and says it passes no data to third parties.",
+  "TapTap Digital, S.L.": "Read 2026-12-16. Its own pages describe audiences built from data aggregated by area, not by individual, and its privacy notices cover only website and platform users. The data-broker description in #169 comes from a press article.",
+  "inAtlas (Intelligent Atlas, S.L.)": "Read 2026-12-16. It sells company, cadastral and property data and area-level socioeconomic profiles; nothing read shows named consumer data being sold, and its privacy policy covers only users, clients and suppliers."
  },
  "dead": {
   "americantresurytaxsolutions@gmail.com": "Checked 2026-11-29. Gmail answers 550 5.1.1: the account does not exist. Texas lists it for American Treasury Tax Solutions; see \"found\".",
@@ -3628,6 +3955,23 @@
   "tgonzalez@maxmind.com": "Checked 2026-12-01. It is one employee's own work mailbox, not read for privacy requests. MaxMind wrote that day asking that requests stop going there and go to privacy@maxmind.com, which opens a ticket for its privacy team. Its privacy policy gives privacy@maxmind.com for privacy questions, rights requests and appeals."
  },
  "found": {
+  "ca-1123": {
+   "name": "Endgame Labs, Inc.",
+   "email": "privacy@endgame.io",
+   "rights_url": "https://www.endgame.io/privacy",
+   "request_subject": "Forget me",
+   "preferred": true,
+   "checked": "2026-12-17",
+   "why": "Endgame's current privacy policy gives this email and subject for deletion requests. The California registry lists an older address and policy page."
+  },
+  "ca-1319": {
+   "name": "Teads Holding Co",
+   "email": "ob-privacy@teads.com",
+   "rights_url": "https://www.outbrain.com/privacy/",
+   "preferred": true,
+   "checked": "2026-12-17",
+   "why": "Outbrain's current User Privacy Policy names Teads Holding Co. and gives this address for privacy rights requests concerning legacy Outbrain technology, distinct from Teads Inc.'s privacy route."
+  },
   "ca-1461": {
    "name": "33 Mile Radius LLC",
    "email": "legalcounsel@ignitevisibility.com",
@@ -3755,6 +4099,14 @@
    "rights_url": "https://www.amerilist.com/data-privacy-rights-request/",
    "checked": "2026-12-16",
    "why": "Texas lists the general mailbox (see \"dead\"). AmeriList's privacy policy (last updated December 2026) names this address as its privacy contact and for requests by email, beside its Data Privacy Request Form."
+  },
+  "ca-1396": {
+   "name": "The People Searchers LLC",
+   "email": "support@peoplesearcher.com",
+   "rights_url": "https://www.peoplesearcher.com/api/helper/optOutLight/search?type=removal",
+   "preferred": true,
+   "checked": "2026-12-16",
+   "why": "California lists the opt-out page as http://peopesearcher.cm; (a misspelled name and a .cm domain). The company's privacy policy sends people to \"Remove My Information\", this page, to take a record off the site, and its Contact Us page gives support@peoplesearcher.com."
   }
  },
  "same": {

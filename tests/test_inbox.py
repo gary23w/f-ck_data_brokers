@@ -195,6 +195,72 @@ class InboxTests(FdbCase):
         self.assertEqual([item['kind'] for item in found], ['done'], 'the notice without the reference is not about this request')
         self.assertEqual(request['state'], 'done')
 
+    def test_a_platform_notice_that_names_the_broker_but_not_the_request_is_listed_and_changes_nothing(self):
+        # OneTrust and Forgetmenaut write "On behalf of X" / "A message from X" and quote no reference.
+        request = self.sent_request('california')
+        name = self.state['brokers'][request['broker']]['name']
+        box = {b'1': self.raw_mail('"On behalf of ' + name + '" <noreply@m.platform.example>', 'Your privacy request',
+                                   'A message from ' + name + ': we have no record of you.', '<n-1@example.com>')}
+        Mailbox, _ = self.imap_server({'none': box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        with mock.patch.object(inbound, 'PLATFORMS', ('platform.example',)):
+            found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+            self.assertEqual([(item['ref'], item['kind']) for item in found], [(request['ref'], 'unconfirmed')])
+            self.assertEqual(request['state'], 'sent')
+            self.assertEqual(inbound.named_request(self.state, {request['ref']: request}, 'A message from Someone Else Entirely'), '')
+
+    def test_the_junk_folder_is_read_unless_folders_are_named(self):
+        request = self.sent_request('california')
+        reply = self.raw_mail(self.state['brokers'][request['broker']]['email'], 'Re: ' + request['ref'], 'We have deleted your data.', '<j-1@example.com>')
+        folders, selected = {'INBOX': {}, '"[Gmail]/Spam"': {b'1': reply}}, []
+
+        class Mailbox:
+            def __init__(self, host, ssl_context=None):
+                self.open = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *problem):
+                return False
+
+            def login(self, user, password):
+                pass
+
+            def list(self):
+                return 'OK', [b'(\\HasNoChildren) "/" "INBOX"', b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"']
+
+            def select(self, folder, readonly=False):
+                selected.append(folder)
+                self.open = folders.get(folder)
+                return ('OK', [b'1']) if self.open is not None else ('NO', [b''])
+
+            def search(self, charset, *criteria):
+                return 'OK', [b' '.join(sorted(self.open))]
+
+            def fetch(self, number, what):
+                if what.startswith('(INTERNALDATE'):
+                    return imap_heads(self.open, number)
+                return 'OK', [(b'x', self.open[number]), b')']
+
+        with mock.patch.dict(os.environ, {'FDB_IMAP_HOST': 'imap.example.com'}):
+            os.environ.pop('FDB_IMAP_FOLDERS', None)
+            self.assertEqual([item['kind'] for item in inbound.inbox(self.state, 'app-password-for-test', Mailbox)], ['done'])
+            self.assertEqual(selected, ['INBOX', '"[Gmail]/Spam"'])
+            os.environ['FDB_IMAP_FOLDERS'] = 'INBOX'
+            inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+            self.assertEqual(selected[2:], ['INBOX'], 'named folders are read as named')
+            # A junk folder the server lists and then will not open is passed over: nobody typed its name, so it is
+            # not reported as a mistake in FDB_IMAP_FOLDERS.
+            os.environ.pop('FDB_IMAP_FOLDERS', None)
+            del folders['"[Gmail]/Spam"']
+            missing = []
+            self.assertEqual(inbound.inbox(self.state, 'app-password-for-test', Mailbox, missing=missing), [])
+            self.assertEqual((selected[3:], missing), (['INBOX', '"[Gmail]/Spam"'], []))
+            os.environ['FDB_IMAP_FOLDERS'] = 'INBOX,Typo'
+            inbound.inbox(self.state, 'app-password-for-test', Mailbox, missing=missing)
+            self.assertEqual(missing, ['Typo'], 'a name the person typed still is')
+
     def test_a_broker_whose_own_address_is_on_a_platform_still_shows_mail_without_the_reference(self):
         # FamilyTreeNow's address is on its own Zendesk subdomain: its domain is matched first, as before platforms were read.
         person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california')
@@ -232,7 +298,7 @@ class InboxTests(FdbCase):
         self.assertIn('somewhere-else.example', found[1]['meaning'])
         # It only looks: the folder is opened read-only, messages are peeked at, and only its own references are searched for.
         self.assertIn(('select', 'INBOX', True), calls)
-        self.assertEqual({call[1] for call in calls if call[0] == 'fetch'}, {'(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)])', '(BODY.PEEK[])'})
+        self.assertEqual({call[1] for call in calls if call[0] == 'fetch'}, {'(INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID IN-REPLY-TO REFERENCES)])', '(BODY.PEEK[])'})
         since = inbound.imap_day(request['sent_at'])
         self.assertEqual([call[1:] for call in calls if call[0] == 'search'], [('SINCE', since)], 'one search a look, for mail since the first letter; the matching is done here')
         self.assertNotIn(b'my own letter', b''.join(str(call).encode() for call in calls))
@@ -335,6 +401,93 @@ class InboxTests(FdbCase):
         self.assertEqual(len(fetched) - before, 1, 'nor downloaded twice, not even a bounce of an old address: only the header list is asked for again')
         self.assertNotIn(made['b-4']['state'], ('bounced', 'form'), 'the old bounce left the corrected letter alone')
         self.assertEqual(inbound.imap_day(clock.DAY), '01-Jan-1970', 'a server dates mail in its own timezone, so the search starts a day early')
+
+    def two_letters(self):
+        """Two letters out, each with the ID it went out with on record."""
+        self.person('california')
+        made = tracker.prepare(self.state, 2)
+        tracker.mark_sent(self.state, [request['ref'] for request in made])
+        for request, ident in zip(made, ('<letter-one@example.org>', '<letter-two@example.org>')):
+            request['sent_ids'] = [ident]
+        return made
+
+    def look(self, box):
+        Mailbox, _ = self.imap_server({'all': box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        return [(item['ref'], item['kind']) for item in inbound.inbox(self.state, 'app-password-for-test', Mailbox)]
+
+    def test_a_reply_from_the_broker_that_answers_the_letters_id_is_read(self):
+        # Neither reply quotes the reference: a help desk that writes its own subject still answers the letter's ID.
+        first, second = self.two_letters()
+        homes = [self.state['brokers'][request['broker']]['email'].split('@')[1] for request in (first, second)]
+        box = {
+            b'1': self.raw_mail('Helpdesk <canned@' + homes[0] + '>', 'Your privacy request', 'Your information has been deleted.', '<reply-one@example.com>',
+                                headers={'In-Reply-To': first['sent_ids'][0]}),
+            b'2': self.raw_mail('noreply@' + homes[1], 'Ticket 4411', 'Your information has been deleted.', '<reply-two@example.com>',
+                                headers={'References': '<older@elsewhere.example.net> ' + second['sent_ids'][0]}),
+            b'3': self.raw_mail('helper@stranger.example.net', 'Your privacy request', 'Your information has been deleted.', '<other-thread@example.com>',
+                                headers={'In-Reply-To': '<not-our-letter@example.net>'}),
+        }
+        self.assertEqual(self.look(box), [(first['ref'], 'done'), (second['ref'], 'done')], 'mail that answers some other letter is not looked at')
+        self.assertEqual((first['state'], second['state']), ('done', 'done'))
+
+    def test_requests_at_one_mail_domain_are_told_apart_by_the_letters_id(self):
+        # Several companies answer from one privacy desk. Without the reference, the sender's domain cannot say which request it is.
+        first, second = self.two_letters()
+        self.state['brokers'][first['broker']]['email'] = 'privacy@desk.example.net'
+        self.state['brokers'][second['broker']]['email'] = 'optout@desk.example.net'
+        box = {b'1': self.raw_mail('noreply@desk.example.net', 'Your privacy request', 'Your information has been deleted.', '<desk-1@example.com>',
+                                   headers={'In-Reply-To': second['sent_ids'][0]})}
+        self.assertEqual(self.look(box), [(second['ref'], 'done')])
+        self.assertEqual((first['state'], second['state']), ('sent', 'done'))
+
+    def test_answering_the_letters_id_from_another_address_is_listed_and_changes_nothing(self):
+        # Whoever a letter was passed on to has its ID. That finds the mail; it does not make the writer the broker.
+        first, second = self.two_letters()
+        other = self.state['brokers'][second['broker']]['email']
+        answers = {'In-Reply-To': first['sent_ids'][0]}
+        box = {
+            b'1': self.raw_mail('helper@stranger.example.net', 'Your privacy request', 'Your information has been deleted.', '<s-1@example.com>', headers=answers),
+            # Quoting the reference as well changes nothing either way.
+            b'2': self.raw_mail('helper@stranger.example.net', 'Re: ' + first['subject'], 'Your information has been deleted.', '<s-2@example.com>', headers=answers),
+            # Another company on the list, answering a letter that was forwarded to it, does not close the first one's request.
+            b'3': self.raw_mail(other, 'Your privacy request', 'We have no record of you.', '<s-3@example.com>', headers=answers),
+        }
+        self.assertEqual(self.look(box), [(first['ref'], 'stranger')] * 3)
+        self.assertEqual((first['state'], second['state']), ('sent', 'sent'))
+
+    def test_a_platform_that_answers_the_letters_id_counts_as_one_that_quotes_the_reference(self):
+        first, second = self.two_letters()
+        box = {b'1': self.raw_mail('Privacy desk <noreply@m.platform.example>', 'Your request has been completed', 'Your data has been deleted.', '<p-9@example.com>',
+                                   headers={'In-Reply-To': first['sent_ids'][0]}),
+               # The same notice answering nothing of ours is still not about any request.
+               b'2': self.raw_mail('Privacy desk <noreply@m.platform.example>', 'Your request has been completed', 'Your data has been deleted.', '<p-10@example.com>',
+                                   headers={'In-Reply-To': '<not-our-letter@example.net>'})}
+        with mock.patch.object(inbound, 'PLATFORMS', ('platform.example',)):
+            self.assertEqual(self.look(box), [(first['ref'], 'done')])
+        self.assertEqual((first['state'], second['state']), ('done', 'sent'))
+
+    def test_an_autoresponder_header_only_holds_back_a_refusal(self):
+        self.person('california')
+        made = tracker.prepare(self.state, 5)
+        tracker.mark_sent(self.state, [r['ref'] for r in made])
+        first, second, third, fourth, fifth = made
+        domain = lambda r: self.state['brokers'][r['broker']]['email'].split('@')[1]
+        refusal = 'We are unable to verify your identity, so we have denied your request. This request is now closed.'
+        box = {
+            b'1': self.raw_mail('privacy@' + domain(first), 'Re: ' + first['subject'], refusal, '<auto-1@example.com>', headers={'Auto-Submitted': 'auto-replied'}),
+            b'2': self.raw_mail('privacy@' + domain(second), 'Re: ' + second['subject'], 'We cannot process your request.', '<auto-2@example.com>', headers={'X-Autoreply': 'yes'}),
+            b'3': self.raw_mail('privacy@' + domain(third), 'Re: ' + third['subject'], 'To continue, please send a copy of your passport.', '<auto-3@example.com>', headers={'Auto-Submitted': 'auto-replied'}),
+            b'4': self.raw_mail('privacy@' + domain(fourth), 'Re: ' + fourth['subject'], 'We cannot process your request.', '<auto-4@example.com>', headers={'Auto-Submitted': 'auto-generated'}),
+            b'5': self.raw_mail('privacy@' + domain(fifth), 'Re: ' + fifth['subject'], 'We cannot process your request.', '<auto-5@example.com>', headers={'Precedence': 'bulk'}),
+        }
+        Mailbox, _ = self.imap_server({'all': box})
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        found = inbound.inbox(self.state, 'app-password-for-test', Mailbox)
+        self.assertEqual([item['kind'] for item in found], ['received', 'received', 'wants_id', 'refused', 'refused'])
+        self.assertEqual([r['state'] for r in (first, second, third, fourth, fifth)], ['acknowledged', 'acknowledged', 'answered', 'answered', 'answered'])
+        self.assertEqual([item['answer'] for item in found], [None, None, found[2]['answer'], found[3]['answer'], found[4]['answer']])
+        self.assertTrue(all(item['answer'] for item in found[2:]), 'a real demand or refusal still gets its answer')
 
     def test_inbox_reads_multiple_headerless_messages_without_blocking_or_repeating(self):
         request = self.sent_request('california')

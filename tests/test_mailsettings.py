@@ -42,6 +42,7 @@ class MailSettingsTests(FdbCase):
             self.assertTrue(keys)
             state = storage.load()
             tracker.prepare(state, 1)
+            tracker.accept_letters_warning(state)
             seen, server, no_wait = self.mail_server()
             with server, no_wait, mock.patch.object(prompts, 'read_prompt', side_effect=AssertionError):
                 commands.do_send(state)
@@ -120,6 +121,7 @@ class MailSettingsTests(FdbCase):
 
     def test_sending_server_accepts_a_port_without_saving_it(self):
         tracker.prepare(self.state, 1)
+        tracker.accept_letters_warning(self.state)
         seen, server, no_wait = self.mail_server()
         with server, no_wait, mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()), \
                 mock.patch.object(prompts, 'read_prompt', side_effect=['127.0.0.1:1025', self.mail_password]):
@@ -163,6 +165,7 @@ class MailSettingsTests(FdbCase):
             mailsettings.configure(self.profile, 'bridge', True)
         self.assertFalse(mailsettings.load(self.profile))
         settings = {'email': self.profile['email'], 'transport': 'smtp', 'SMTP': {'server': 'smtp.example.com'}}
+        tracker.accept_letters_warning(self.state)
         seen, server, no_wait = self.mail_server()
         with mock.patch.object(vault, 'access', return_value=json.dumps({'SMTP': self.mail_password})), server, no_wait, \
                 mock.patch('fuck_data_brokers.roster.load_brokers', return_value={'new': 0}):

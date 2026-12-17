@@ -329,6 +329,32 @@ class ReplyTests(FdbCase):
                      'If you want us to delete it we need additional information to locate you.'):
             self.assertEqual(replies.classify(text), 'wants_details', text)
 
+    def test_a_pointer_to_information_is_not_a_demand_for_details(self):
+        # Issue #199: a bare "additional information" read footers, pointers and denials as a request for more details,
+        # hiding what the reply really said. It counts only when a verb asks for it.
+        plunge = ('Effective immediately, your information has been suppressed from further sale or sharing. We are not '
+                  'requesting any additional information, documentation, or verification from you at this time. '
+                  'No further action is required on your part.')
+        self.assertEqual(replies.classify(plunge), 'suppressed')
+        for text in ('If you have any further questions or require additional information, please do not hesitate to contact our team.',
+                     'If you require additional information, contact our support team.',
+                     'We provide additional information about our policy below.',
+                     'For more information, please send an email to our support team.',
+                     'If you need further details, reply to this message.',
+                     'Visit our privacy policy on our website for more information.',
+                     'For further information regarding our data collection, see our privacy policy.',
+                     'We have received your request. For more information see https://aka.ms/exosmtperr'):
+            self.assertNotEqual(replies.classify(text), 'wants_details', text)
+        self.assertEqual(replies.classify('This mailbox is not monitored. Please submit your request through our privacy portal. '
+                                          'For more information about exercising your rights, visit international-regions.'), 'use_form')
+        for text in ('We need additional information to locate your record.',
+                     'We require some more details before proceeding.',
+                     'Please provide us with additional identifiers.',
+                     'Further information is required to locate your record.',
+                     'Send more information to verify your identity.',
+                     'Please provide additional information.', 'Please send further details.'):
+            self.assertEqual(replies.classify(text), 'wants_details', text)
+
     def test_a_pointer_to_a_page_stops_where_a_demand_or_a_receipt_starts(self):
         # A receipt that names a form or a portal is still a receipt, and a demand that also points to a page still asks.
         for text, kind in {
@@ -530,6 +556,40 @@ class ReplyTests(FdbCase):
         }.items():
             self.assertEqual(replies.classify(text), kind, text)
 
+    def test_what_you_gave_them_is_not_in_their_database(self):
+        # Five brokers sent the first one word for word, and each was read as a receipt and left open.
+        for text in ('Dear Sender, Thank you for your email. We would like to inform you that the information mentioned in your message cannot be found in our database. '
+                     'There is no need to provide such information when submitting a request, unless we specifically ask you to do so.',
+                     'Thank you for your request. The details you provided could not be found in our systems.',
+                     'We have received your request. Your email address can\'t be located in our records.',
+                     'Thank you for your request. Based on this search, we do not hold any personal data relating to you under these identifiers. It will be deleted afterwards.',
+                     'Your request has been honored. We have checked our systems and we do not hold any of your data. Additionally, we have added your IDs to an exclusion list.'):
+            self.assertEqual(replies.classify(text), 'no_record', text)
+        # About the letter, a condition, part of what they hold, or a sentence that goes on: none of these says nothing is held.
+        for text in ('We have received your email. Information about your request cannot be found in our database.',
+                     'Thank you for your email. Your request details cannot be found in our systems.',
+                     'We have received your request. If your email address cannot be found in our database, we will let you know.',
+                     'We have received your request. Your email address cannot be found in our database yet.',
+                     'We have received your request. Your name cannot be found in our database of newsletter readers, and we are checking the others.',
+                     'We have received your request. We do not hold any of your data beyond the retention period.',
+                     'We have received your request. We do not hold any of your data in our marketing database.',
+                     'We have received your request. We do not hold any personal data relating to you under these terms.'):
+            self.assertEqual(replies.classify(text), 'received', text)
+        self.assertEqual(replies.classify('Your email address cannot be found in our database. Please provide your full name and phone number.'), 'wants_details')
+        self.assertEqual(replies.classify('We cannot confirm whether other records exist. The information you provided cannot be found in our database.'), 'unclear')
+
+    def test_generic_or_provisional_search_results_leave_the_request_open(self):
+        for text in ('Information cannot be found in our database.',
+                     'Your name cannot be found in our database. We are checking other records.',
+                     'The request details you provided cannot be found in our systems.',
+                     'Your email address cannot be found in our database. We are checking other records.',
+                     'Our search is ongoing. The details you provided cannot be found in our records.',
+                     'The information mentioned in your message cannot be found in our database. We will check our archives.',
+                     'We do not hold any of your data. We are still searching other systems.'):
+            self.assertNotEqual(replies.classify(text), 'no_record', text)
+        self.assertEqual(replies.classify('Your email address cannot be found in our database. Your request remains open.'), 'received')
+        self.assertEqual(replies.classify('We are checking other records. Please provide additional information.'), 'wants_details')
+
     def test_have_not_found_says_nothing_is_held_unless_the_search_goes_on(self):
         # Issue 137: "have not found" is read as "did not find" was, but only when what was looked for follows the verb
         # and the sentence does not say the search continues. Read last, so a receipt, a demand or a hedge still wins.
@@ -593,6 +653,17 @@ class ReplyTests(FdbCase):
             'We have your message and are handling it.': 'received',
         }.items():
             self.assertEqual(replies.classify(text), kind, text)
+
+    def test_an_autoresponder_header_only_holds_back_a_refusal(self):
+        refusal = 'We are unable to verify your identity, so we have denied your request. This request is now closed.'
+        self.assertEqual(replies.classify(refusal), 'refused')
+        self.assertEqual(replies.classify(refusal, automatic=True), 'received')
+        # A machine's label says nothing about what the mail asks for or says it did.
+        for text, kind in (('To continue, we need a copy of your government-issued photo ID. Please send a copy of your passport.', 'wants_id'),
+                           ('To process your request please provide your date of birth and full postal address.', 'wants_details'),
+                           ('Your information has been deleted from our systems.', 'done'),
+                           ('Greetings from the support team.', 'unclear')):
+            self.assertEqual(replies.classify(text, automatic=True), kind, text)
 
     def test_a_reply_it_cannot_read_is_taught_once_and_read_from_then_on(self):
         request = self.sent_request('california')

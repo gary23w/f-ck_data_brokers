@@ -45,6 +45,7 @@ class BrokerListTests(FdbCase):
 
     def test_letters_get_the_broker_list_first_when_there_is_none(self):
         person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', 'CA', 'USA', 'california')
+        tracker.accept_letters_warning(self.state)
         with mock.patch.object(roster, 'load_brokers', side_effect=lambda state: roster.import_registry(state, REGISTRY)) as load, contextlib.redirect_stdout(io.StringIO()) as out:
             commands.do_letters(self.state, 3, '')
         load.assert_called_once_with(self.state)
@@ -165,6 +166,60 @@ class BrokerListTests(FdbCase):
         self.assertEqual(found['more-thryv-australia-pty-thryv-data-formerly-sensis-data-solutions']['rights_url'], 'https://www.thryv.com/privacy/')
         looked_at = json.loads(registry.MORE_LIST.read_text(encoding='utf-8'))['looked_at']
         self.assertFalse([name for name in looked_at if name.startswith('Thryv Australia')], 'checked, then added: not both')
+
+    def test_spain_includes_eu_brokers_without_expanding_other_eu_requests(self):
+        for place, expected in (('spain', {'both', 'local'}), ('eu', {'both'})):
+            with self.subTest(place=place):
+                state = storage.load()
+                person.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', '', '', place)
+                state['brokers'] = {
+                    'both': {'name': 'Shared', 'email': 'shared@example.com', 'only': ['eu', 'spain']},
+                    'local': {'name': 'Local', 'email': 'local@example.com', 'only': ['spain']},
+                }
+                self.assertEqual({r['broker'] for r in tracker.prepare(state)}, expected)
+
+    def test_spanish_sellers_from_issue_169(self):
+        registry.MORE_LIST = self.more
+        bundled = json.loads(registry.BUNDLED_LIST.read_text(encoding='utf-8'))['brokers']
+        found = registry.read_more()
+        people = (('more-publiactivos-comunicaci-n-y-marketing-s-l', 'publiactivos.com'), ('more-coregistros-s-l-u', 'coregistros.com'),
+                  ('more-miqado-baysync-solutions-s-l', 'miqado.com'), ('more-meydis-s-l', 'meydis.com'),
+                  ('more-smspubli-commify-iberia-s-l', 'smspubli.com'), ('more-z99m-digital-consulting-s-l', 'z99m.com'),
+                  ('more-globo-digital-s-l', 'globodigitalagency.com'), ('more-sfera-media-group-sfera-editores-espa-a-s-l-u', 'sfera.es'),
+                  ('more-axesor-axesor-conocer-para-decidir-s-a-u', 'experian.com'))  # Axesor's privacy policy names the Experian Spain DPO
+        at_work = (('more-camerdata-s-a', 'camerdata.es'), ('more-iberinform-internacional-s-a-u', 'iberinform.es'),
+                   ('more-brekiadata-s-l', 'brekiadata.com'), ('more-infoempresa-europa-s-l', 'infoempresa.com'))  # sole traders and executives
+        for (key, domain), business in [(pair, False) for pair in people] + [(pair, True) for pair in at_work]:
+            self.assertEqual(found[key], bundled[key], key)
+            self.assertEqual((found[key]['email'].partition('@')[2], found[key]['only'], found[key].get('business', False)), (domain, ['eu', 'spain'], business), key)
+        self.assertEqual(found['more-zinkdirect-s-l'], bundled['more-zinkdirect-s-l'])
+        self.assertEqual(found['more-zinkdirect-s-l']['only'], ['argentina', 'chile', 'eu', 'mexico', 'spain'], 'its lists cover Spain and the Latin American countries it names')
+        self.assertEqual(found['more-infoempresa-europa-s-l']['request_subject'], 'Protección de Datos')
+        looked_at = json.loads(registry.MORE_LIST.read_text(encoding='utf-8'))['looked_at']
+        self.assertNotIn('Iberinform Internacional', looked_at, 'checked, then added: not both')
+        for name in ('Kapta ListBroking S.L.', 'DMS Europe Ltd', 'Internetfiles / Telefiles', 'Acierto.com (Asesor Consumer Services, S.L.)',
+                     'Todotest (Autoinet Interactivo, S.L.)', 'LeadGo (Vidika Martech Agency, S.L.U.)', 'TapTap Digital, S.L.', 'inAtlas (Intelligent Atlas, S.L.)'):
+            self.assertIn(name, looked_at)
+
+    def test_thirteen_uk_sellers_from_issue_195(self):
+        registry.MORE_LIST = self.more
+        bundled = json.loads(registry.BUNDLED_LIST.read_text(encoding='utf-8'))['brokers']
+        found = registry.read_more()
+        sellers = (('more-192-com', '192.com'), ('more-click-laboratories-click-labs-group', 'clicklabsgroup.com'),
+                   ('more-creative-flow', 'creative-flow.co.uk'), ('more-d2-media-grp-uk-getyaoffers', 'd2mediagroup.co.uk'),
+                   ('more-datatrac', 'datatrac.co.uk'), ('more-dds-marketing-direct-data-squad', 'directdatasquad.com'),
+                   ('more-dm-data', 'dmdata.co.uk'), ('more-emailmovers', 'emailmovers.com'),
+                   ('more-getya-marketing-management-fzco-datamembership', 'datamembership.com'), ('more-latch-media', 'latchmedia.co.uk'),
+                   ('more-data-partnership-tdp-agency', 'tdp.agency'),  # its compliance page; the privacy page's link points elsewhere
+                   ('more-veriform', 'veriform.co.uk'), ('more-we-breathe-media', 'webreathemedia.com'))
+        for key, domain in sellers:
+            self.assertEqual(found[key], bundled[key], key)
+            business = key == 'more-emailmovers'  # it sells work email addresses
+            self.assertEqual((found[key]['email'].partition('@')[2], found[key]['only'], found[key].get('business', False)), (domain, ['uk'], business), key)
+        self.assertEqual(found['more-192-com']['rights_url'], 'https://www.192.com/c01/new-request/')
+        self.assertEqual(found['more-latch-media']['request_subject'], 'Information Request')
+        looked_at = json.loads(registry.MORE_LIST.read_text(encoding='utf-8'))['looked_at']
+        self.assertNotIn('192.com Ltd', looked_at, 'checked, then added: not both')
 
     def test_publicrecords_takes_email_and_keeps_its_listing_removal_form(self):
         registry.MORE_LIST = self.more
@@ -329,15 +384,23 @@ class BrokerListTests(FdbCase):
             self.assertIn(raw[key]['same_as'], brokers)
         for key in ('ca-1350', 'tx-20250120', 'ca-1234', 'or-data-00313', 'tx-20250174'):
             self.assertNotIn(key, brokers)
-        for key in ('ca-1173', 'ca-1421', 'ca-1746', 'tx-20240025'):  # tx-20240025: AmeriList, issue 173
+        for key in ('ca-1123', 'ca-1173', 'ca-1319', 'ca-1421', 'ca-1746', 'tx-20240025'):  # tx-20240025: AmeriList, issue 173
             self.assertEqual(brokers[key]['email'], registry.corrections()['found'][key]['email'])
             self.assertNotEqual(brokers[key]['email'], raw[key]['email'])
+        self.assertEqual(brokers['ca-1123']['request_subject'], 'Forget me')
+        self.assertEqual(brokers['ca-1319']['rights_url'], 'https://www.outbrain.com/privacy/')
+        self.assertNotEqual(brokers['ca-1319']['email'], brokers['ca-1318']['email'], 'legacy Outbrain uses a different privacy route from Teads ads')
         self.person('california')
         roster.take(self.state, {'ca-1746': raw['ca-1746']})
         draft, = tracker.prepare(self.state, match='DealMachine')
         roster.take(self.state, {'ca-1746': brokers['ca-1746']})
         self.assertEqual(draft['subject'], 'Privacy Rights Request [' + draft['ref'] + ']')
         self.assertEqual(self.state['brokers']['ca-1746']['email'], brokers['ca-1746']['email'])
+        roster.take(self.state, {'ca-1123': raw['ca-1123']})
+        endgame, = tracker.prepare(self.state, match='Endgame')
+        roster.take(self.state, {'ca-1123': brokers['ca-1123']})
+        self.assertEqual(endgame['subject'], 'Forget me [' + endgame['ref'] + ']')
+        self.assertIn('To: ' + brokers['ca-1123']['email'], Path(endgame['draft']).read_text(encoding='utf-8'))
 
     def test_a_refresh_can_drop_a_brokers_special_subject(self):
         registry.MORE_LIST = self.more

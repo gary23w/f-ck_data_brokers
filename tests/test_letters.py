@@ -321,7 +321,8 @@ class LetterTests(FdbCase):
         tracker.mark_sent(self.state, [request['ref']])  # the answer went out; they refused again
         notice = replies.read_reply(self.state, request['ref'], 'Your request has been denied.')['answer']
         self.assertIn('Agencia Española de Protección de Datos', notice['body'])
-        self.assertIn('aepd.es/derechos/reclamacion', laws.REGULATOR['es_gdpr'][1])
+        self.assertIn('sedeaepd.gob.es/sede-electronica/home', laws.REGULATOR['es_gdpr'][1])
+        self.assertIn('aepd.es/preguntas-frecuentes/', laws.REGULATOR['es_gdpr'][1])
 
     def test_western_balkans_ukraine_and_moldova_requests(self):
         cases = [
