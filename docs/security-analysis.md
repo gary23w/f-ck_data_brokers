@@ -146,7 +146,7 @@ the link on the forms page as not encrypted.
 When `FDB_HOME` names a folder that already exists, `storage.home` does not
 change its mode, by design. The state file has mode 0600 and the `outbox` and
 `personas` folders have mode 0700, so the exposure covers only `state.lock`
-and to files that the tool writes with the default umask directly in that
+and files that the tool writes with the default umask directly in that
 folder.
 
 ### 7. Information: a pasted reply has no sender check
