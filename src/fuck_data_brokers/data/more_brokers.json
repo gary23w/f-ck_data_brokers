@@ -4107,6 +4107,14 @@
    "preferred": true,
    "checked": "2026-12-16",
    "why": "California lists the opt-out page as http://peopesearcher.cm; (a misspelled name and a .cm domain). The company's privacy policy sends people to \"Remove My Information\", this page, to take a record off the site, and its Contact Us page gives support@peoplesearcher.com."
+  },
+  "ca-1450": {
+   "name": "Milestone Marketing Solutions",
+   "email": "privacy@milestonemarketingsolutions.com",
+   "rights_url": "https://www.milestonemarketingsolutions.com/privacy-policy",
+   "preferred": true,
+   "checked": "2026-12-18",
+   "why": "Milestone's current privacy policy (last updated 2026-03-26) and California privacy notice give this address for privacy rights requests. The user who reported the contact linked MedPro Systems' policy by mistake; the address is on Milestone's own page, where Cloudflare email protection hides it from plain text. The registries list accounting@ and mmsprivacy@ instead."
   }
  },
  "same": {

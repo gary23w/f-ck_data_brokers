@@ -384,9 +384,11 @@ class BrokerListTests(FdbCase):
             self.assertIn(raw[key]['same_as'], brokers)
         for key in ('ca-1350', 'tx-20250120', 'ca-1234', 'or-data-00313', 'tx-20250174'):
             self.assertNotIn(key, brokers)
-        for key in ('ca-1123', 'ca-1173', 'ca-1319', 'ca-1421', 'ca-1746', 'tx-20240025'):  # tx-20240025: AmeriList, issue 173
+        for key in ('ca-1123', 'ca-1173', 'ca-1319', 'ca-1421', 'ca-1450', 'ca-1746', 'tx-20240025'):  # tx-20240025: AmeriList, issue 173; ca-1450: Milestone, issue 213
             self.assertEqual(brokers[key]['email'], registry.corrections()['found'][key]['email'])
             self.assertNotEqual(brokers[key]['email'], raw[key]['email'])
+        self.assertTrue(brokers['ca-1450']['email'].startswith('privacy@'))
+        self.assertEqual(brokers['ca-1450']['rights_url'], 'https://www.milestonemarketingsolutions.com/privacy-policy')
         self.assertEqual(brokers['ca-1123']['request_subject'], 'Forget me')
         self.assertEqual(brokers['ca-1319']['rights_url'], 'https://www.outbrain.com/privacy/')
         self.assertNotEqual(brokers['ca-1319']['email'], brokers['ca-1318']['email'], 'legacy Outbrain uses a different privacy route from Teads ads')
