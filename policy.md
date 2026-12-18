@@ -76,7 +76,7 @@ The software runs on your computer, under your control. Every letter is written 
 
 You alone are responsible for:
 
-- the details you enter, and for making sure they are true;
+- the details you enter, and making sure they are true;
 - every message sent, form filled in and request made with the project, by you or by anything acting for you;
 - what happens because of them;
 - following the laws that apply to you and to the people and companies you contact;
