@@ -92,6 +92,38 @@ pip install fuck-data-brokers
 
 Then type `fuck-data-brokers` wherever this page says `python fuck_data_brokers.py`. Update with `pip install -U fuck-data-brokers`.
 
+## Desktop app (macOS)
+
+There is a window-based front end for the same tool. It runs the same commands as the menu — all of them except `mcp`, which is a server for AI tools and needs a terminal. The command-line tool still runs on the system Python with no extra packages. The window needs Tk 9: the system Python's Tk 8.5 cannot draw labels or text boxes on current versions of macOS.
+
+Set up the GUI's Python once (Homebrew Python 3.13 plus PyInstaller, which is needed **only at build time**):
+
+```
+brew install python-tk@3.13
+/opt/homebrew/opt/python@3.13/bin/python3.13 -m venv .venv
+.venv/bin/python -m pip install pyinstaller
+```
+
+Run it from a checkout:
+
+```
+PYTHONPATH=src .venv/bin/python scripts/gui_launcher.py
+```
+
+Or build a standalone app:
+
+```
+bash scripts/build_app.sh
+```
+
+The build produces `dist/Fuck Data Brokers.app` with Tk bundled inside it. It is not signed or notarized, so macOS may ask you to allow it the first time you open it.
+
+The left sidebar shows all 25 actions as rounded cards, grouped under Get started, Manage requests, More tools, and **Lists & advanced** (listing, finding, skipping, adding, checking forms, teaching, sharing, the one-shot routine, and rebuilding the broker list). Type in the search box to filter them. The sidebar has a real scrollbar you can drag as well as mouse-wheel scrolling, so every action is reachable in a short window. The window keeps a light, native look even when macOS is in dark mode.
+
+Results appear on the right in a readable proportional font. Turn on **Monospace** when you want columns to line up. The rebuild-list action writes the new list to a file you choose; a built app cannot replace its own bundled list, so rebuild the app to refresh it. Dialogs ask for anything a command would ask in the terminal.
+
+Before a release, work through [the GUI smoke checklist](docs/gui-smoke-checklist.md) with a throwaway profile — the automated tests cover command wiring, not a live window.
+
 ## Sending the letters, for free
 
 You do not need to pay for an email service. Pick whichever is easier.
