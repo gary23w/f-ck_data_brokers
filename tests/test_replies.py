@@ -405,6 +405,24 @@ class ReplyTests(FdbCase):
                      'For future requests, privacy requests must be submitted through our portal.'):
             self.assertEqual(replies.classify('We have received your request. ' + note), 'received', note)
 
+    def test_a_confirmation_link_and_an_identity_form_are_action_needed(self):
+        # Issue 199: both replies say to act now, and read as a receipt they left the request to expire.
+        reminder = ('We have not yet received your confirmation. Please confirm within the next 4 days: '
+                    'https://example.com/confirm If we can\'t verify your request, we will still stop selling or sharing '
+                    'the personal information in our records that matches this email address.')
+        self.assertEqual(replies.classify(reminder), 'click_link')
+        self.assertEqual(replies.classify('Please verify your address using this link: https://example.com/verify'), 'click_link')
+        form = ('To protect your information, we need to verify your identity before processing your request. You can '
+                'verify your identity by filling out the form located at https://example.com/request-for-removal-form/. '
+                'We will respond pursuant to applicable law.')
+        self.assertEqual(replies.classify(form), 'use_form')
+        self.assertEqual(replies.classify('You can verify your identity at our privacy portal.'), 'use_form')
+        # A confirmation asked for by reply is no link, a refusal still refuses, and an ID demand still comes first.
+        self.assertNotEqual(replies.classify('Please confirm your request by replying to this email.'), 'click_link')
+        self.assertEqual(replies.classify('We were unable to verify your identity through our portal.'), 'refused')
+        self.assertEqual(replies.classify('To verify your identity, please send a copy of your government-issued ID.'), 'wants_id')
+        self.assertNotEqual(replies.classify('We have verified your identity and processed your request.'), 'use_form')
+
     def test_a_pointer_to_a_page_stops_where_a_demand_or_a_receipt_starts(self):
         # A receipt that names a form or a portal is still a receipt, and a demand that also points to a page still asks.
         for text, kind in {

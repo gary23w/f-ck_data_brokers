@@ -77,6 +77,9 @@ REPLY_RULES = [
     ('done', r'\b(?:has|have) (?:now |since |already )?been (?:deleted|removed|erased)\b|\b(?:we have|we\'ve) (?:now |since |already )?(?:deleted|removed|erased)\b|\bwe (?:deleted|removed|erased)\b|\b(?:was|were) (?:deleted|removed|erased)\b|\bsuccessfully (?:deleted|removed)\b|\byour (?:personal )?(?:information|data|records?) (?:has|have) been (?:successfully )?expunged\b'),
     ('use_form', r'\bto submit (?:a |your )?(?:data )?(?:deletion|privacy|removal) request,? (?:please )?click (?:on )?the following link\b'),
     ('click_link', r'\b(?:click|follow|open|use) (?:on )?(?:the|this) (?:following )?(?:link|button)\b|\bverification (?:link|code)\b|\b(?:verify|confirm) your e-?mail\b|\b(?:verify|confirm)\b[^.!?]{0,60}\b(?:link|button)\b'),
+    # Issue 199: a reminder that the broker still needs a confirmation, with where to give it: "Please confirm within
+    # the next 4 days: https://...". Read as a receipt, the request was left to expire.
+    ('click_link', r'\bplease (?:confirm|verify)\b[^.!?]{0,80}(?:https?://|\blink\b|\bbutton\b)'),
     ('wants_id', r'\b(?:government[- ]issued|photo id|driver\'?s licen[cs]e|passport|identity document|proof of identity|copy of (?:your )?id|notari[sz]ed|power of attorney)\b'),
     ('wants_details', r'\b(?:(?:would you mind|could you|please|kindly)(?: please)? (?:provid(?:e|ing)(?: us with)?|send(?:ing)?(?: us)?|confirm(?:ing)?) (?:the |your )?|we (?:will )?(?:need|require) your )[^.!?;]{0,70}\b(?:post ?code|postal address)\b'),
     # The direction matters: "we need" and "you provide" ask for details. "You need" and "we provide" offer them.
@@ -200,6 +203,11 @@ REPLY_RULES = [
                 r'|\bour (?:formal |final )?refusal\b(?! to (?:sell|share|rent|trade|disclose))'
                 r'|\brefusal of (?:your|the|this) (?:[\w-]+ ){0,2}?(?:requests?|submissions?|applications?)\b'),
     ('suppressed', SUPPRESSION),
+    # Issue 199: "we need to verify your identity before processing your request ... filling out the form located at
+    # ...". The receipt that follows ("we will respond pursuant to applicable law") used to win. Read after a refusal,
+    # so "we were unable to verify your identity through our portal" still refuses, and after a demand, so an ID
+    # request beside it still comes first.
+    ('use_form', r'\b(?:verify|confirm) your identity\b[^.!?]{0,160}\b(?:form|portal)\b'),
     ('received', r'^(?:just )?confirming that we got your (?:privacy |deletion )?request\b'
                  r'|\byour (?:privacy |deletion )?requests? will be reviewed and processed separately\b'),
     ('received', r'\b(?:received|receipt of|acknowledge|thank you for (?:contacting|your)|ticket|case (?:number|id)|(?:will|\'ll) (?:respond|review|process|get back|delete|remove|erase)|will be (?:deleted|removed|erased|suppressed|processed|completed)|(?:aim|try|strive) to (?:respond|reply|get back)|request has been (?:successfully )?(?:submitted|logged|created))\b'
