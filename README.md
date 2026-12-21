@@ -8,6 +8,8 @@
 
 [![Join the Agent Garrett Discord](https://img.shields.io/badge/Discord-Join%20Agent%20Garrett-5865F2?logo=discord&logoColor=white)](https://agent.garrettstimpson.ca/discord)
 
+Are you a data broker? [Read this](https://garrettstimpson.ca/posts/2026/12/18/dear-data-brokers/)
+
 > **Free and open source, for anyone to use. By using it you accept the [policy](policy.md):** you send the letters and you are responsible for them. The people who make this tool are not responsible for how anyone uses it.
 
 I remove people's data from data brokers. It is one of my main part-time jobs, and it has been a wild ride.
@@ -34,7 +36,7 @@ This tool is free and always will be. It is also work: nearly 900 companies, the
 
 [Agent Garrett](https://agent.garrettstimpson.ca/remove) is the service I built to do all of it for you. Set it and forget it (you can do it for free with this tool if you cannot afford the subscription!).
 
-**Persistence is guaranteed.** Agent Garrett does not get bored, does not get tired and does not take "use our form" for an answer. A broker can stall a person. It cannot outlast a machine that never stops asking, and that is how removal happens: not with one letter, but with the one that never stops coming.
+**Persistence is the point.** Agent Garrett does not get bored and does not get tired. It sends every request, reads and answers what brokers write back, follows up when one goes quiet, and checks again every month.
 
 ## Who these people are
 
@@ -69,7 +71,7 @@ python fuck_data_brokers.py
 
 You get a menu. Go down the list:
 
-1. **Set up or edit your details.** Enter your name and email and choose the jurisdiction for your request. You can also provide a second email, a city, town or village, a county or other region, and a country or territory.
+1. **Set up or edit your details.** Enter your name and email and choose the jurisdiction for your request. You can also provide [other emails brokers may know](#can-i-use-hide-my-email-for-broker-replies), a city, town or village, a county or other region, and a country or territory.
 2. **Get the list of data brokers.**
 3. **Write the deletion letters.** It writes 20 at a time.
 4. **Send them.** See below.
@@ -79,6 +81,10 @@ You get a menu. Go down the list:
 In menu option 2, choose a geographic region to list its brokers, or select all brokers. Entries without recorded regional coverage have their own option.
 
 Every menu item is also a command, if you prefer: `python fuck_data_brokers.py --help`.
+
+`list` shows every request on one line: its reference, when it went, where it stands, the company, and the company's own number for it once a reply gives one. A follow-up or a complaint that quotes their number shows the request reached them. To share the list, `list --hide` leaves out the companies and their numbers.
+
+`list` also shows which companies you’ve written to share an email address. When a company names its subsidiaries in a filing or privacy notice, we can show those connections too. Run `status` for the source and date of each group. Each company gets its own letter and answers separately. `list --hide` leaves out these connections.
 
 **Or install it** with pip, lists included:
 
@@ -94,9 +100,41 @@ You do not need to pay for an email service. Pick whichever is easier.
 
 **The send page (no setup at all).** After writing letters, the tool gives you a page called `send.html`. Open it in your browser. Each letter has a button that opens it in your email, already addressed and written. Press send. Next. If the button does not open your email, the page also has copy buttons for the address, the subject and the letter. When you are done, run `python fuck_data_brokers.py sent all` so the clock starts.
 
-**Let the tool send them.** Run `python fuck_data_brokers.py send`. It sends through your own mailbox and knows the settings for Gmail, Outlook, Yahoo and iCloud. It asks for an *app password*, which you create in your email account's security settings after turning on two-step sign-in. The password is used once and never saved.
+**Let the tool send them.** Run `python fuck_data_brokers.py send`. It knows the servers for Gmail, Yahoo and iCloud. For other providers, enter the sending server when asked. You can include a port, for example `127.0.0.1:1025`. Use your provider’s *app password*. By default the tool forgets it when it exits.
 
-A separate free address just for this is a good idea. Their replies stay out of your real inbox.
+### Proton Mail Bridge and custom servers
+
+Run `python fuck_data_brokers.py setup --mail bridge` to save the servers and usernames shown in Bridge. The defaults are SMTP at `127.0.0.1:1025` and IMAP at `127.0.0.1:1143`, both using STARTTLS. Match the ports and connection modes in [Bridge settings](https://proton.me/support/comprehensive-guide-to-bridge-settings). Use the password Bridge generates. If certificate verification fails, export Bridge’s TLS certificate and choose its PEM file inside your home directory in setup. For a certificate stored elsewhere, set `FDB_MAIL_CA_FILE`. Keep the private key separate. The tool checks the server’s name and certificate before login.
+
+For other providers use `setup --mail smtp`. Choose `ssl` for TLS from the first byte or `starttls` to upgrade before login. Server settings go in `mail.json` beside your records. To let scheduled runs sign in, add `--remember` to either setup command. Passwords go to Windows Credential Manager, macOS Keychain or Linux Secret Service (requires `/usr/bin/secret-tool`). If the password manager is unavailable, use environment variables. Run `setup --mail clear` to remove saved settings and credentials.
+
+Environment variables take precedence. Both `FDB_SMTP_` and `FDB_IMAP_` accept `HOST`, `PORT`, `SECURITY`, `USER` and `PASS` as suffixes. For example, use `FDB_IMAP_HOST=127.0.0.1`, `FDB_IMAP_PORT=1143`, and `FDB_IMAP_SECURITY=starttls`. IMAP otherwise defaults to TLS on 993 and can reuse the SMTP login. `FDB_MAIL_CA_FILE` adds a trusted certificate for these two connections. Saved passwords are tied to the configured server settings.
+
+A separate mailbox can keep replies out of your main inbox. [Using Hide My Email or another alias?](#can-i-use-hide-my-email-for-broker-replies)
+
+### Microsoft 365 or Outlook with Microsoft Graph
+
+Run `python fuck_data_brokers.py setup --mail graph` with the client ID of your own [public client app registration](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-registration). Enable public client flows. Use delegated `User.Read`, `Mail.Send` and `Mail.Read` permissions. Enter your tenant ID or use `common` for a registration that accepts your account type.
+
+Run `send` or `inbox` and follow the [Microsoft device sign-in](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code) prompt. The primary signed-in mailbox must match your first address in setup. Use `setup --mail graph --remember` to request offline access and keep a refresh token in your system password manager. For unattended runs you can also supply a current `FDB_GRAPH_ACCESS_TOKEN`. No mailbox password is needed.
+
+API inbox checks cover the Inbox folder and use read-only operations. The same sender and request checks apply as with IMAP. A provider accepting a message starts the reminder clock. It does not prove delivery. If the connection fails during submission, check Sent before retrying. OAuth is available from the CLI only.
+
+### Gmail with Google sign-in
+
+Enable the Gmail API in your own Google Cloud project and create a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). Set `FDB_GMAIL_CLIENT_SECRET` from that client and enter its client ID when you run `python fuck_data_brokers.py setup --mail gmail`. Open the printed sign-in URL in a browser on the same computer. The tool requests Gmail send and read-only permissions and checks that you signed in to your first setup address.
+
+Without `--remember`, sign-in happens during `send` or `inbox`. Add `--remember` to the setup command to store a refresh token for scheduled runs. Keep the desktop client secret available in the environment for token refresh. A current `FDB_GMAIL_ACCESS_TOKEN` also works for unattended runs.
+
+### Send through SimpleLogin
+
+Use the mailbox that owns the alias as your first email in setup. Mark it reply-only and give the addresses brokers know if you want to keep that mailbox out of the letter. Otherwise the letter still lists it for lookup.
+
+1. Set `FDB_SIMPLELOGIN_API_KEY` to your [SimpleLogin API key](https://app.simplelogin.io/dashboard/api_key). Keep it out of command arguments and chat.
+2. Run `python fuck_data_brokers.py setup --simplelogin auto` to create one random alias per broker when sending. To reuse a particular alias, replace `auto` with its numeric ID. Use an enabled alias that forwards only to your configured mailbox. In automatic mode make it your default SimpleLogin mailbox.
+3. Run `send` or `auto --send`. SimpleLogin creates or reuses the broker contact and relays your message through its [reverse alias](https://simplelogin.io/docs/getting-started/send-email/). This requires a plan with sending enabled. A failed lookup leaves the letter queued. Forwarded replies with an unfamiliar sender need manual review with `reply`.
+
+Draft files still address the broker directly. Use the CLI to send through SimpleLogin. To resume direct sending, run `setup --simplelogin off`. Local alias IDs are retained for reuse. No aliases are deleted.
 
 ## Put it on a schedule
 
@@ -106,7 +144,9 @@ One command does everything that needs no decision from you:
 python fuck_data_brokers.py auto
 ```
 
-It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, using the app password in the `FDB_SMTP_PASS` environment variable.
+It refreshes the broker list, writes the next 20 letters, writes reminders for brokers that are late, and rebuilds your send page. Run it as often as you like; it never writes to the same broker twice. Add `--send` and it also sends, using a saved mail credential or the app password in the `FDB_SMTP_PASS` environment variable.
+
+The first time you write or send letters yourself, the tool says plainly that some companies may not hold you yet and that the letter gives them your name and email, then asks once whether to go ahead. It remembers a yes. A scheduled `auto --send` never waits for that answer: it follows what you saved, and holds new first letters until you have answered.
 
 Run it once a week and the whole list is covered in a few months without you thinking about it. On Linux or macOS, add a line to your crontab. On Windows, create a weekly task in Task Scheduler that runs the same command.
 
@@ -114,7 +154,9 @@ Run it once a week and the whole list is covered in a few months without you thi
 0 9 * * 1  python3 /path/to/fuck_data_brokers.py auto
 ```
 
-It can read the replies too. `python fuck_data_brokers.py inbox`, or `auto --inbox`, signs in to your mailbox with the same app password, only looks, and acts only on mail from the broker's own domain that names your request. No app password? Paste each reply into `reply`.
+It can read the replies too. `python fuck_data_brokers.py inbox`, or `auto --inbox`, signs in to your mailbox with the same app password, only looks, and acts only on mail from the broker's own domain that names your request. No app password? Paste each reply into `reply`. It reads your spam folder too, because brokers' replies land there. If a mail rule files their replies into a folder, set `FDB_IMAP_FOLDERS` to the folders to read, for example `INBOX,Brokers,Junk` (IMAP only).
+
+A broker that reports a successful opt-out may still hold your information. The request list shows **opted out, deletion unconfirmed** separately. That finishes an opt-out form like [OpenPeopleSearch’s](https://openpeoplesearch.com/Consumer). An email request for deletion still gets a reminder if the broker never confirms deletion.
 
 ## When a broker says "use our form"
 
@@ -122,7 +164,33 @@ Some will not act on an email. They want you on their web form, behind a CAPTCHA
 
 Run `python fuck_data_brokers.py forms`. You get a page with a link to each broker's own form and copy buttons for exactly what to paste. You fill it in, you do the CAPTCHA, you press submit. Then tell the tool: `python fuck_data_brokers.py sent req-1a2b3c4d`.
 
-Before you open one, `python fuck_data_brokers.py checkform req-1a2b3c4d` reads the form and tells you what it would take from you: what is required, what you can leave empty, and whether it insists on anything your letter never gave them, like a phone number, street address, birthday or ID. It reads the page only from the broker's own website or a known privacy form service (OneTrust, Google Forms and the like), with no cookies and nothing about you, and fills in nothing. When a reply says "use our form" and links to it, that link is the one kept.
+When `list` says **form sheet written, not submitted**, run `forms --limit 0` to see the forms already waiting. `send` only sends email. `sent all` leaves forms alone, so record each submitted form by its reference.
+
+Before you open one, run `python fuck_data_brokers.py checkform req-1a2b3c4d` to see which fields the page marks as required. It reads the broker's site or a known privacy form service without cookies or personal details. It never fills in or submits the form.
+
+**An unmarked field may still be required.** JavaScript, later steps and server checks can ask for more. Confirm that the page takes privacy requests before entering anything. A free trial or newsletter signup will not file your request. If the tool cannot identify a form, look for the broker's published privacy request link.
+
+If your network requires an HTTPS proxy for a site, the tool skips that form check. It cannot verify which address the proxy would contact. You can still open the form yourself.
+
+### What if the form or verification link fails?
+
+Use the reference from `list`. If the form fails or a verification link has expired, ask for a working link or another way to finish by email.
+
+```
+python fuck_data_brokers.py formproblem req-1a2b3c4d broken
+```
+
+Leave optional fields blank. If a form requires your street address, phone number or other personal details you want to keep private, decline them.
+
+```
+python fuck_data_brokers.py formproblem req-1a2b3c4d details
+```
+
+`checkform` only reads the page. `formproblem` takes the form off the waiting list and drafts one follow-up to the broker using the original reference. Review it on the send page. It goes out with `send` or a scheduled `auto --send`. Use `skip REF` to cancel the draft and restore the previous status.
+
+If you have no working email thread, the request goes on hold. Nothing is sent or marked submitted. Check the broker’s own privacy page for another way to reach them. When you are ready to try again, run `formproblem REF retry`.
+
+### What if the form requires ID?
 
 If a form demands a photo of your ID, close the tab. They sell personal data. They are not getting more of it from you.
 
@@ -182,18 +250,38 @@ A broker that refuses twice gets a final notice with seven days to act. After th
 
 ## Where it works
 
-The letter quotes the law of the place you live. You pick it once, in setup.
+Pick where you live in setup. The tool uses that choice to select local brokers and the wording of your request. Places marked **privacy policy** let you reach those brokers with a general request while local rights and complaint routes are still being checked.
 
 | You live in | The letter quotes | Who takes complaints |
 |---|---|---|
 | California | California Consumer Privacy Act | California Privacy Protection Agency |
+| New Jersey | New Jersey Data Privacy Act | New Jersey Division of Consumer Affairs |
+| Virginia | Virginia Consumer Data Protection Act | Virginia Attorney General |
+| Minnesota | Minnesota Consumer Data Privacy Act | Minnesota Attorney General |
+| Nebraska | Nebraska Data Privacy Act | Nebraska Attorney General |
+| New Hampshire | RSA 507-H, Expectation of Privacy | New Hampshire Attorney General |
+| Oregon | Oregon Consumer Privacy Act | Oregon Department of Justice |
+| Delaware | Delaware Personal Data Privacy Act | Delaware Department of Justice |
+| Montana | Montana Consumer Data Privacy Act | Montana Office of Consumer Protection |
+| Iowa | Iowa Code chapter 715D | Iowa Attorney General |
+| Texas | Texas Business and Commerce Code chapter 541 | Texas Attorney General |
+| Utah | Utah Consumer Privacy Act | Utah Division of Consumer Protection |
+| Indiana | Indiana Code article 24-15, Consumer Data Protection | Indiana Attorney General |
+| Kentucky | KRS 367.3611 to 367.3629 | Kentucky Attorney General |
+| Maryland | Maryland Online Data Privacy Act | Maryland Attorney General's Consumer Protection Division |
+| Rhode Island | Rhode Island Data Transparency and Privacy Protection Act | Rhode Island Attorney General |
+| Colorado | Colorado Privacy Act | Colorado Attorney General |
+| Connecticut | Connecticut Data Privacy Act | Connecticut Attorney General |
+| Tennessee | Tennessee Information Protection Act | Tennessee Attorney General |
 | Another US state | Your state's privacy law | Your state attorney general |
 | Canada, outside Quebec | PIPEDA | Office of the Privacy Commissioner of Canada |
 | Quebec | Law 25 | Commission d'accès à l'information |
-| European Union, Norway, Iceland or Liechtenstein | GDPR, Articles 17 and 21 | Your national data protection authority |
-| United Kingdom | UK GDPR | Information Commissioner's Office |
+| European Union, Norway, Iceland or Liechtenstein | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Spain | GDPR, Articles 17, 19 and 21, with [Ley Orgánica 3/2018](https://www.boe.es/eli/es/lo/2018/12/05/3) | [Agencia Española de Protección de Datos (AEPD)](https://www.aepd.es/preguntas-frecuentes/13-reclamaciones-ante-aepd-y-ante-otros-organismos-competentes/FAQ-1303-puedo-interponer-una-reclamacion-respecto-al-ejercicio-de-los-derechos-de-proteccion-de-datos) |
+| United Kingdom | UK GDPR, Articles 17, 19 and 21 | Information Commission's Office (ICO) |
 | Brazil | LGPD, Article 18 | ANPD |
 | Australia | Privacy Act 1988, Australian Privacy Principles 7 and 11 | Office of the Australian Information Commissioner |
+| New Zealand | Privacy Act 2020, information privacy principles 3A, 6, 9, 10 and 11 | Office of the Privacy Commissioner |
 | Switzerland | Federal Act on Data Protection, Articles 25, 30 and 32 | Federal Data Protection and Information Commissioner |
 | Mexico | LFPDPPP, Articles 7 and 24 | Secretaría Anticorrupción y Buen Gobierno |
 | South Africa | POPIA, sections 11 and 24 | Information Regulator |
@@ -205,9 +293,58 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 | Peru | Law 29733 and its Regulation, Article 26.5 | Autoridad Nacional de Protección de Datos Personales |
 | Uruguay | Law 18,331, Articles 15 and 21 | Unidad Reguladora y de Control de Datos Personales |
 | Israel | Protection of Privacy Law, sections 13 and 17F | Privacy Protection Authority |
+| India | Your broker's privacy policy until 13 May 2027, then the DPDP Act where it applies | The company's grievance officer first, then the Data Protection Board of India for covered grievances from that date |
+| Türkiye | [Law No. 6698](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law), Articles 7, 11 and 13 | Personal Data Protection Board |
+
+### Türkiye: use your rights under the KVKK
+
+If the processing of your personal data falls within the scope of Türkiye's **Personal Data Protection Law No. 6698 (KVKK)**, you can use this tool to prepare a request to the relevant data controller.
+
+- **Article 7 — Erasure, destruction or anonymisation:** request that personal data be erased or destroyed when the conditions for processing no longer apply.
+- **Article 11 — Data subject rights:** request information about your data, learn whether it is processed, ask about third-party transfers, and request correction or erasure where the law allows.
+- **Article 13 — Application to the data controller:** submit your request to the controller first. The controller must respond as soon as possible and within 30 days at the latest.
+- **Complaint to the Board:** if the controller rejects your request, gives an inadequate response, or does not respond in time, you may be able to complain to the Personal Data Protection Board. The statutory deadlines apply: generally within 30 days after learning the controller's response, and in any event within 60 days after applying to the controller.
+
+The tool can draft the KVKK request and prepare a complaint letter for your review. **You must check the facts, confirm that KVKK applies to the controller, and submit the request or complaint yourself.** The tool does not file complaints with the Board or guarantee that a broker will erase your data.
+
+Official sources: [KVKK — Law No. 6698](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law) · [Personal Data Protection Authority](https://www.kvkk.gov.tr/)
+| South Korea | [Personal Information Protection Act](https://elaw.klri.re.kr/eng_mobile/viewer.do?hseq=62389&key=15&type=sogan), Articles 35, 36 and 37 | KISA Privacy Call Center |
+| Singapore | [Personal Data Protection Act 2012](https://sso.agc.gov.sg/Act/PDPA2012?WholeDoc=1), sections 16 and 25 | Personal Data Protection Commission |
+| Hong Kong | [Personal Data (Privacy) Ordinance](https://www.pcpd.org.hk/english/resources_centre/publications/files/GN_DM_e.pdf), sections 35G and 35L | Privacy Commissioner for Personal Data |
+| Taiwan | [Personal Data Protection Act](https://law.pdpc.gov.tw/EngLawContent.aspx?id=5&lan=E), Articles 3, 11, 13 and 20 | The authority responsible for the broker's industry |
+| Philippines | Data Privacy Act of 2012, section 16(e) | National Privacy Commission |
+| Albania | [Law No. 124/2024](https://www.idp.al/wp-content/uploads/2025/08/Eng-_Law-124_2024-_On-Personal-Data-Protection.pdf), Articles 15 and 19 | Commissioner for the Right to Information and Protection of Personal Data |
+| Bosnia and Herzegovina | [Law on Personal Data Protection](https://www.azlp.ba/Gradani/default.aspx?id=4702&langTag=bs-BA&pageIndex=1&template_id=149), Articles 19 and 23 | Personal Data Protection Agency |
+| Kosovo | [Law No. 06/L-082](https://gzk.rks-gov.net/ActDetail.aspx?ActID=18616&langid=2), Articles 16 and 21 | Information and Privacy Agency |
+| Montenegro | [Law on Personal Data Protection](https://www.azlp.me/storage/docs/zajednicka/zakoni/Zakon%20o%20zastiti%20podataka%20o%20licnosti%20-2024.pdf), Articles 15 and 44 until [19 March 2027](https://www.sluzbenilist.me/propisi/398066), then a policy request pending review | Agency for Personal Data Protection and Free Access to Information |
+| North Macedonia | [Law on Personal Data Protection](https://azlp.mk/kontrolori/chpp/), Article 96 | Personal Data Protection Agency |
+| Serbia | [Law on Personal Data Protection](https://poverenik.rs/zastita-podataka/kako-da-ostvarite-svoja-prava/?script=lat), Articles 30 and 37 | Commissioner for Information of Public Importance and Personal Data Protection |
+| Ukraine | [Law No. 2297-VI](https://www.ombudsman.gov.ua/uk/zahist-personalnih-danih-faq), Article 8 | Ukrainian Parliament Commissioner for Human Rights |
+| Moldova | [Law No. 195/2024](https://www.caa.md/sites/default/files/users-media/media-13/Cadrul%20Normativ/Legi%20%C8%99i%20HGRM/09%20RO.pdf), Articles 17 and 21 | National Centre for Personal Data Protection |
+| Costa Rica | [Law No. 8968](https://www.tse.go.cr/pdf/normativa/leydeprotecciondelapersona.pdf), Article 7 | PRODHAB |
+| El Salvador | [Decree No. 144](https://ace.gob.sv/documentos/decretos/decreto_144_proteccion_datos.pdf), Articles 10 and 12 | Agencia de Ciberseguridad del Estado |
+| Nicaragua | [Law No. 787](https://sajurin.enriquebolanos.org/docs/G-2012-03-29.pdf), Articles 25 and 26 | Dirección de Protección de Datos Personales under Article 48. Filing service unverified |
+| Panama | [Law No. 81 of 2019](https://antai.gob.pa/wp-content/uploads/2019/09/Ley-81-de-2019-Proteccion-de-Datos-Personales.pdf), Article 15 | ANTAI |
+| Dominican Republic | [Law No. 172-13](https://dgii.gov.do/transparencia/marcoLegal/Documents/Leyes/172-13.pdf), Article 71 | A court through a habeas data action |
+| Jamaica | [Data Protection Act, 2020](https://icta.gov.jm/wp-content/uploads/2025/10/The-Data-Protection-Act-2020-No.-7-July-10-2020.pdf), section 10 | Office of the Information Commissioner |
+| Barbados | [Data Protection Act, 2019-29](https://oag.gov.bb/attachments/Data%20Protection%20Act%2C%202019-29.pdf), section 17 | Data Protection Commissioner |
+| The Bahamas | [Data Protection (Privacy of Personal Information) Act](https://cdn.bahamas.gov.bs/tenant/tenantministryoffinance/documents/All%20Documents/DataProtectionAct2003-20240425052359.pdf), section 11 | Data Protection Commissioner |
+| Belize | The broker's own privacy policy | No route configured in this tool |
+| Guatemala | The broker's own privacy policy | No route configured in this tool |
+| Honduras | The broker's own privacy policy | No route configured in this tool |
+| Trinidad and Tobago | The broker's own privacy policy | No route configured in this tool |
+| Guyana | The broker's own privacy policy | No route configured in this tool |
+| Suriname | The broker's own privacy policy | No route configured in this tool |
+| Paraguay | Privacy policy until [Law 7593/2025](https://www.bacn.gov.py/leyes-paraguayas/12924/ley-n-7593-2025-de-proteccion-de-datos-personales-en-la-republica-del-paraguay) takes effect | National Data Protection Agency once the law applies |
 | Anywhere else | The broker's own privacy policy | No route configured in this tool |
 
-**In the EU, UK or Brazil?** The broker list comes from US registries, because the US is where brokers are made to register. Your law still reaches them: the GDPR covers a company outside the EU that offers services to people in the EU or tracks what they do there (Article 3(2)), and Brazil's law covers a company that processes the data of people in Brazil (Article 3). Add any broker from your own country with the `add` command.
+**In Paraguay?** [Dateas lists graduates in Paraguay](https://www.dateas.com/es/explore/titulacion-grado-posgrado-paraguay). Its [removal form](https://www.dateas.com/es/baja_datos) asks for the exact listing URL. Article 57 of [Law 7593/2025](https://www.bacn.gov.py/leyes-paraguayas/12924/ley-n-7593-2025-de-proteccion-de-datos-personales-en-la-republica-del-paraguay) sets a 24-month delay after [publication on 27 November 2025](https://www.vouga.com.py/wp-content/uploads/2025/11/PROTECCION-DE-DATOS-PERSONALES.pdf#page=7). From 27 November 2027, new requests invoke Articles 26, 30 and 31. If an answer is inadequate, Article 51 allows only fifteen business days from that answer to file a complaint. Keep a copy and proof that you sent the request.
+
+**In Guyana?** The tool uses the broker’s privacy policy. [Act 18 of 2023](https://officialegazette.gov.gy/publications/8c58dcd0-d965-40bc-98dc-d0d965f0bce7) requires a commencement order. We have yet to verify one.
+
+**In the EU, UK or Brazil?** The broker list comes from US registries, because the US is where brokers are made to register. Your law still reaches them: the GDPR covers a company outside the EU that offers services to people in the EU or tracks what they do there (Article 3(2)), the UK GDPR does the same for people in the UK (Article 3(2)), and Brazil's law covers a company that processes the data of people in Brazil (Article 3). Add any broker from your own country with the `add` command.
+
+**In India?** Choose India in setup. The tool asks for deletion and written confirmation now. From [13 May 2027](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151), new requests also invoke sections 11 and 12 of the [Digital Personal Data Protection Act](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf) for data you previously consented to have processed. Processing outside India must be linked to offering goods or services to people in India. Some public data and other processing are exempt. The [Rules](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf) allow up to 90 days to answer a grievance. The tool's 30-day reminder is just a reminder.
 
 **In Australia?** Australian law has no general right to have your data deleted yet. The letter uses what the law does give you: Australian Privacy Principle 7.6 lets you tell a company to stop sending you direct marketing, to stop using or disclosing your details to help others market to you, and to name where it got them; it must do so free and within a reasonable period, which the regulator generally treats as 30 days. The letter also withdraws your consent, and asks the broker to destroy or de-identify what it no longer needs, which APP 11.2 requires. Most businesses with turnover of $3 million or less are outside the Privacy Act, but not one that trades in personal information without consent (section 6D(4)). A company outside Australia is covered only if it carries on business in Australia (section 5B), and many brokers on the US registries do not; for those the letter is a request, not a demand. Add any Australian broker with the `add` command.
 
@@ -215,13 +352,25 @@ The letter quotes the law of the place you live. You pick it once, in setup.
 
 ## Questions people ask
 
+### Can I use Hide My Email for broker replies?
+
+Yes, if you can send from that address and receive replies there. A new alias can keep replies separate, but a broker searching for it may miss a record filed under an older address. If the broker already knows an alias, you can give that alias without adding your main inbox.
+
+1. In setup, enter the address you will send from and check for replies.
+2. Under **Other emails brokers may have**, enter only the addresses you want the broker to look up. You can separate them with commas.
+3. If the first address is new and only for these requests, answer **yes** when asked. This option appears after you enter another address.
+
+**The broker can see both the sender and the addresses in the letter.** With only one address, the tool uses it for matching too. Review a draft before you send it.
+
+[Apple’s Hide My Email](https://support.apple.com/en-ca/guide/iphone/iphf277f837e/ios) can forward replies. Check the **From** field when sending manually. For automatic sending, use a mailbox that lets the tool send from the address you chose over SMTP. Forwarding alone is not enough.
+
 ### Am I handing my details to brokers who never heard of me?
 
 Sometimes, yes. That is the honest trade-off, and you should make it with your eyes open.
 
 A deletion request has to say who you are, or the broker cannot find you. Some of the companies on the list will hold nothing on you until your letter arrives. Here is what the tool does about it:
 
-- **What a letter includes:** your name and email address, plus any second email and location details you supplied. You can leave the locality, region and country or territory blank. No street address, no birthday, no phone number, no ID.
+- **What a letter includes:** your name and email address, plus any other emails and location details you supplied. You can leave the locality, region and country or territory blank. No street address, no birthday, no phone number, no ID.
 - **Every letter tells the broker** not to use those details for anything except the request.
 - **You choose who gets a letter.** Look before you write, write to some, leave others out:
 
@@ -231,7 +380,14 @@ python fuck_data_brokers.py letters --match "people"
 python fuck_data_brokers.py skip "advertising"
 ```
 
-- **The law is on your side, up to a point.** In California, information a business collects to verify your request may be used only for that (Civil Code 1798.130(a)(7)). In the EU, the general rule that data is used only for the purpose it was given for applies here too (GDPR Article 5(1)(b)). Neither stops a dishonest company. Both give you something to complain about.
+- **Want to avoid all app and platform entries (`app-*`, such as X (Twitter), Discord, Spotify)?** Plain `letters`, `forms` and `auto` already leave them alone, and turning them off stops new letters and forms even with `--match` (requests already sent carry on):
+
+```
+python fuck_data_brokers.py apps off
+python fuck_data_brokers.py apps on
+```
+
+- **The law is on your side, up to a point.** In California, information a business collects to verify your request may be used only for that (Civil Code 1798.130(a)(7)). In the EU and UK, the general rule that data is used only for the purpose it was given for applies here too (GDPR and UK GDPR Article 5(1)(b)). Neither stops a dishonest company. Both give you something to complain about.
 
 If you want to be careful, start with the brokers most likely to have you, such as the people-search sites, and skip the rest.
 
@@ -247,17 +403,39 @@ Run `noid` with the request's reference and the tool keeps going:
 
 A broker that publishes no email address and whose only form demands ID has refused you by design. For those, the tool goes straight to step 3.
 
-One fair point for the brokers: a company with real doubts about who is asking may ask for something more to confirm it (in the EU, GDPR Article 12(6)). That is not the same as demanding a photo of your passport. In California, a business may not require a verified request at all for an opt-out of sale or sharing (11 CCR section 7026).
+One fair point for the brokers: a company with real doubts about who is asking may ask for something more to confirm it (in the EU and UK, GDPR and UK GDPR Article 12(6)). That is not the same as demanding a photo of your passport. In California, a business may not require a verified request at all for an opt-out of sale or sharing (11 CCR section 7026).
 
 ### Does it actually get me deleted?
 
 It gets the request made properly, answered, chased and escalated. You have to take the broker's word for whether it really deleted you, and the tool says so: it reports "they say deleted", not "deleted".
 
+For a public listing, save its URL privately and check the live page again after the broker's stated processing time. A search engine can keep showing an old snippet after the page disappears.
+
+For **UnMask**, [a user reported](https://github.com/gary23w/f-ck_data_brokers/issues/134) that the first request went unanswered and a follow-up with the listing URL worked. They were told to allow 48 hours after confirmation. If your listing is still up, check [UnMask's current privacy options](https://unmask.com/privacy-rights/) before following up. The tool uses the registered contact. It won't forward your details to an address supplied only in a public report.
+
 ## Where your data lives
 
 In one file, `state.json`, in a folder called `.fuck_data_brokers` in your home directory. Letters waiting to be sent are in `outbox` beside it. Nothing is uploaded anywhere. Delete the folder and it is gone.
 
-To keep it somewhere else, set the `FDB_HOME` environment variable to a folder. One folder per person lets one copy of the tool look after a whole household: run it with each person's folder in turn, or give each person their own entry in your AI's MCP settings with `"env": {"FDB_HOME": "/path/to/their/folder"}`. The letters are written in that person's own name, so send them from that person's own mailbox.
+Set **`FDB_HOME`** before running the tool to choose a different folder for your records, drafts and pages. For example, on Linux or macOS, run
+
+```sh
+export FDB_HOME="$HOME/.local/share/fdb"
+python fuck_data_brokers.py status
+```
+
+In PowerShell, run
+
+```powershell
+$env:FDB_HOME = Join-Path $env:LOCALAPPDATA "fdb"
+python fuck_data_brokers.py status
+```
+
+These settings last for the current shell. Put the setting in your shell profile to keep it, and set it separately for scheduled runs or an MCP server. If you already use the tool, stop any scheduled runs and move the **whole** existing folder to the new location first. An empty folder starts a fresh record and can lead to duplicate letters. Check `status` before you send again.
+
+Use a separate folder for each person. For MCP, give each person an entry with `"env": {"FDB_HOME": "/path/to/their/folder"}`. Send each person's letters from their own mailbox.
+
+Give `FDB_HOME` the full path of a private folder you own. Use the actual folder and leave out symbolic links, Windows junctions and `..` steps. On Linux and macOS, an existing folder you select must have group and other write permissions turned off. The tool leaves its permissions alone.
 
 ## The broker list
 
@@ -269,9 +447,15 @@ The list comes from official public registries, where companies have to register
 
 Together that is more than 700 companies. You do not have to live in any of those states to write to them. A company registered in more than one place is written to once.
 
+You can also [search Vermont’s registry](https://bizfilings.vermont.gov/databrokersearch/Search) by name or record number. The search requires human verification. The bundled list does not yet include a Vermont import. [Vermont’s spreadsheet requirement](https://legislature.vermont.gov/statutes/section/09/062/02446) takes effect on January 1, 2027.
+
 A job in this repository checks California's registry every hour. When a new broker registers there, it is on the list within the hour, and the commit says who it was. Oregon and Texas do not allow programs to fetch their lists, so those are downloaded by hand from the official pages and added with `update-list --from`.
 
 The tool also fetches California's live registry when you ask for the list. A copy of everything, `brokers.json`, ships with the tool.
+
+**Some brokers need a browser or device ID.** A letter with your name can give them personal details they cannot use to find your advertising record. Run `python fuck_data_brokers.py more` or choose **More you can do for free** to see their privacy pages. Open each link yourself in the browser or on the device you want to cover. An advertising opt-out and a deletion request can be separate choices.
+
+The [reviewed list](src/fuck_data_brokers/data/more_brokers.json) includes Alphonso, Connatix, Dstillery, Hivestack (Perion), Kinesso (UK), Magnite and PubMatic. Look for `identifier_step` under `left_out`. The tool skips letters and form sheets for these brokers and never asks you to enter an advertising ID.
 
 **Know a broker that is on no registry?** Open an issue with its name, its privacy page or privacy email, and a link showing that it sells or shares personal information. Reviewed reports go into `more_brokers.json`. Nothing gets on the list because a program guessed.
 
@@ -309,6 +493,8 @@ They use made-up people and brokers. Nothing is sent and nothing is downloaded.
 
 MIT. Take it, change it, share it. The broker list is a public record published by the State of California and is not covered by this license.
 
+From data brokers with love.
+
 ## Policy
 
 **By using this tool you accept the [policy](policy.md). Please read it.** In short:
@@ -320,24 +506,3 @@ MIT. Take it, change it, share it. The broker list is a public record published 
 - The people who make this tool are not responsible for how anyone uses it.
 
 The policy covers every version since the first release on 26 November 2026, and every version after it.
-
-## F*ck with Data Brokers
-
-Deleting is one half. The other half is feeding them garbage.
-
-Pick a persona, and a browser on your computer quietly reads that made-up person's favourite sites for a few minutes. The trackers on those pages file your connection under the wrong hobbies. Tonight you collect vintage tractors.
-
-```
-python fuck_data_brokers.py persona
-python fuck_data_brokers.py persona run tractor
-```
-
-- **Five personas come with it:** Weekend Angler, Sourdough Zealot, Backyard Astronomer, Vintage Tractor Collector, Devoted Birdwatcher.
-- **Make your own.** `persona template` prints one to fill in, `persona add myfile.json` takes it in. A persona is a name and a list of pages, nothing else. Good ones are welcome as pull requests.
-- **Let it pile up.** Once is a blip. Put `persona run tractor` on a schedule; `persona status` shows what you have worn.
-- **It needs** Chrome, Edge, Brave or Chromium. It uses a separate browser profile of its own, so your everyday browser, cookies and logins are never touched.
-- **It never** clicks, types, signs in or downloads, and it leaves alone any site whose robots file refuses automated visits.
-
-It is not a perfect answer. It cannot change a record a broker holds under your name, and nobody can measure how much it muddies the rest. Ads and prices on your connection may start to follow the persona, so pick a harmless one. The letters delete. This is noise.
-
-[![f-ck_data_brokers MCP server](https://glama.ai/mcp/servers/gary23w/f-ck_data_brokers/badges/score.svg)](https://glama.ai/mcp/servers/gary23w/f-ck_data_brokers)
