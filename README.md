@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/github/license/gary23w/f-ck_data_brokers)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/gary23w/f-ck_data_brokers)](https://github.com/gary23w/f-ck_data_brokers/commits/main)
 
-[Official website](https://databrokers.dev/)
+[Official website](https://databrokers.dev/) [Databrokers Myth Debunked](https://databrokers.dev/#myth)
 
 [![Join the Agent Garrett Discord](https://img.shields.io/badge/Discord-Join%20Agent%20Garrett-5865F2?logo=discord&logoColor=white)](https://agent.garrettstimpson.ca/discord)
 
