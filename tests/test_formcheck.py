@@ -223,6 +223,17 @@ class FormCheckTests(FdbCase):
             self.assertNotIn('Cookie', sent.headers)
             self.assertIn('fuck_data_brokers', sent.headers['User-agent'])
 
+    def test_an_address_with_other_letters_is_sent_encoded(self):
+        broker = self.form_broker()
+        for url, sent in [('https://broker1.example.com/form/—suite?q=Straße', 'https://broker1.example.com/form/%E2%80%94suite?q=Stra%C3%9Fe'),
+                          ('https://broker1.example.com/café/a%20b?x=1&y=%C3%9F#top', 'https://broker1.example.com/caf%C3%A9/a%20b?x=1&y=%C3%9F#top'),
+                          ('https://bücher.broker1.example.com/ß', 'https://xn--bcher-kva.broker1.example.com/%C3%9F'),
+                          ('https://broker1.example.com/a%20b?x=[1]', 'https://broker1.example.com/a%20b?x=[1]')]:
+            with mock.patch.object(urllib.request.OpenerDirector, 'open') as opened:
+                opened.return_value.__enter__.return_value.read.return_value = b'<form></form>'
+                formcheck.read_page(url, broker)
+                self.assertEqual(opened.call_args[0][0].full_url, sent)
+
     def test_every_hop_of_a_redirect_is_checked_before_it_is_asked_for(self):
         hop, asked = formcheck.StayOnTheirSite(self.form_broker()), urllib.request.Request('https://broker1.example.com/privacy')
         self.assertEqual(hop.redirect_request(asked, None, 302, 'Found', {}, 'https://privacyportal.onetrust.com/webform/a/b').full_url, 'https://privacyportal.onetrust.com/webform/a/b')

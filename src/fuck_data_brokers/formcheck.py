@@ -8,6 +8,7 @@ import ipaddress
 import json
 import re
 import socket
+import string
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -208,12 +209,22 @@ class StayOnTheirSite(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def ascii_url(url):
+    """The address as it is sent. A browser shows "—" or "ß" in an address but sends it percent-encoded, and a host
+    name as punycode; http.client only takes ASCII. What is already encoded stays as it is."""
+    if url.isascii():
+        return url
+    parts = urllib.parse.urlsplit(url)
+    host = parts.netloc if parts.netloc.isascii() else parts.netloc.encode('idna').decode('ascii')
+    return urllib.parse.quote(urllib.parse.urlunsplit(parts._replace(netloc=host)), safe=string.punctuation)
+
+
 def read_page(url, broker, vouched=''):
     """Fetch one form page, the way a browser asks for it, but with no cookies and nothing about you. A redirect is
     followed only while every hop stays on the broker's domain or the form services."""
     if not form_host_allowed(url, broker, vouched):
         raise errors.Oops('That page is not on ' + broker['name'] + '\'s own website or a privacy form service, so it is not read.')
-    asked = urllib.request.Request(url, headers={'User-Agent': 'fuck_data_brokers/' + VERSION + ' (reads what a privacy form asks for)', 'Accept': 'text/html,*/*'})
+    asked = urllib.request.Request(ascii_url(url), headers={'User-Agent': 'fuck_data_brokers/' + VERSION + ' (reads what a privacy form asks for)', 'Accept': 'text/html,*/*'})
     with urllib.request.build_opener(StayOnTheirSite(broker), PublicHTTPS).open(asked, timeout=30) as response:  # nosec B310
         return response.read(8 * 1024 * 1024).decode('utf-8', 'replace')
 
