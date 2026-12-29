@@ -60,3 +60,14 @@ class RepositoryTests(FdbCase):
             self.assertRegex(leak, shape)
         for placeholder in ('C:' + '\\' + 'Users' + '\\' + '<you>', 'C:' + '\\\\' + 'Users' + '\\\\' + '<you>'):
             self.assertNotRegex(placeholder, shapes[0])
+
+def test_more_arre_st_uses_us_support_portal_and_is_not_withheld():
+    from fuck_data_brokers import coverage
+
+    _, usable, _ = coverage.catalog()
+    entry = usable["more-arre-st"]
+    assert entry["rights_url"] == "https://ussupportllc.com/support/arrest"
+    assert "more-arre-st" not in coverage.markets()["withheld"]
+    assert "more-arre-st" in coverage.markets()["providers"]
+    assert "more-arre-st" in coverage.reviewed("US")
+    assert coverage.permitted({"law": "california"}, "more-arre-st", entry)

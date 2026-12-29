@@ -916,6 +916,18 @@
         }
       ]
     },
+    "more-arre-st": {
+      "name": "arre.st",
+      "sources": [
+        {
+          "markets": [
+            "US"
+          ],
+          "note": "US arrest record directory with US Support LLC removal ticket portal.",
+          "url": "https://ussupportllc.com/support/arrest"
+        }
+      ]
+    },
     "more-assertiva-tecnologia-da-informacao-ltda": {
       "name": "Assertiva Tecnologia da Informacao Ltda",
       "sources": [
@@ -4440,7 +4452,6 @@
   },
   "reviewed": "2026-12-22",
   "withheld": {
-    "more-arre-st": "The contact route lists narrow removal conditions. State coverage and a routine opt-out route could not both be verified.",
     "more-classmates-com": "The policy describes US users and state privacy rights. A current general removal destination could not be independently confirmed for those markets.",
     "more-clodura-ai": "Previously indexed contact directories now return 404. A global contact count does not identify current markets.",
     "more-fastbase": "Country counts were indexed, but the directories now redirect to a different product and the cited contact policy failed to load.",

@@ -12,32 +12,32 @@ Run `python fuck_data_brokers.py optout-all --preview` to see eligible names, em
 * Missing geographic restrictions never qualify a broker. An EEA-wide preview without a country requires evidence across all 30 countries. The US-wide list requires nationwide coverage. Choosing a state or country adds local entries. **Anywhere else** requires a recognised country or territory. It never means every broker.
 * The source table uses two-letter market codes, plus `US-XX` for a US state or DC and `CA-QC` for Quebec. `CA` means Canada. US nationwide entries apply to states. DC needs its own listing. Market codes, registration IDs and provider names can repeat when the evidence differs.
 
-The review includes **925 distinct service records** across all locations, including 908 available outside the original four markets. A provider can have several routes. The counts below overlap and should not be added together.
+The review includes **926 distinct service records** across all locations, including 909 available outside the original four markets. A provider can have several routes. The counts below overlap and should not be added together.
 
 ## Setup locations
 
 | Location | Emails | Forms | Browser or phone |
 | --- | ---: | ---: | ---: |
-| California | 614 | 28 | 0 |
-| Colorado | 9 | 15 | 0 |
-| Connecticut | 9 | 14 | 0 |
-| Delaware | 7 | 13 | 0 |
-| Indiana | 8 | 16 | 0 |
-| Iowa | 8 | 15 | 0 |
-| Kentucky | 8 | 14 | 0 |
-| Maryland | 8 | 14 | 0 |
-| Minnesota | 8 | 16 | 0 |
-| Montana | 8 | 14 | 0 |
-| Nebraska | 8 | 14 | 0 |
-| New Hampshire | 8 | 15 | 0 |
-| New Jersey | 8 | 17 | 0 |
-| Oregon | 377 | 25 | 0 |
-| Rhode Island | 7 | 13 | 0 |
-| Tennessee | 8 | 14 | 0 |
-| Texas | 424 | 25 | 0 |
-| Utah | 9 | 14 | 0 |
-| Virginia | 9 | 16 | 0 |
-| Another US state (without further detail) | 7 | 13 | 0 |
+| California | 614 | 29 | 0 |
+| Colorado | 9 | 16 | 0 |
+| Connecticut | 9 | 15 | 0 |
+| Delaware | 7 | 14 | 0 |
+| Indiana | 8 | 17 | 0 |
+| Iowa | 8 | 16 | 0 |
+| Kentucky | 8 | 15 | 0 |
+| Maryland | 8 | 15 | 0 |
+| Minnesota | 8 | 17 | 0 |
+| Montana | 8 | 15 | 0 |
+| Nebraska | 8 | 15 | 0 |
+| New Hampshire | 8 | 16 | 0 |
+| New Jersey | 8 | 18 | 0 |
+| Oregon | 377 | 26 | 0 |
+| Rhode Island | 7 | 14 | 0 |
+| Tennessee | 8 | 15 | 0 |
+| Texas | 424 | 26 | 0 |
+| Utah | 9 | 15 | 0 |
+| Virginia | 9 | 17 | 0 |
+| Another US state (without further detail) | 7 | 14 | 0 |
 | Quebec | 5 | 2 | 0 |
 | Canada, outside Quebec | 5 | 2 | 0 |
 | European Union, Norway, Iceland or Liechtenstein (without further detail) | 0 | 0 | 0 |
@@ -102,37 +102,37 @@ Use a full state name or a code such as `US-OH`.
 
 | Location | Emails | Forms | Browser or phone |
 | --- | ---: | ---: | ---: |
-| Alabama | 8 | 16 | 0 |
-| Alaska | 7 | 13 | 0 |
-| Arizona | 8 | 16 | 0 |
-| Arkansas | 8 | 15 | 0 |
-| Florida | 8 | 18 | 0 |
-| Georgia | 8 | 16 | 0 |
-| Hawaii | 8 | 13 | 0 |
-| Idaho | 8 | 14 | 0 |
-| Illinois | 8 | 16 | 0 |
-| Kansas | 8 | 14 | 0 |
-| Louisiana | 7 | 14 | 0 |
-| Maine | 8 | 14 | 0 |
-| Massachusetts | 7 | 16 | 0 |
-| Michigan | 8 | 16 | 0 |
-| Mississippi | 8 | 15 | 0 |
-| Missouri | 8 | 14 | 0 |
-| Nevada | 8 | 15 | 0 |
-| New Mexico | 8 | 15 | 0 |
-| New York | 8 | 16 | 0 |
-| North Carolina | 8 | 17 | 0 |
-| North Dakota | 8 | 14 | 0 |
-| Ohio | 8 | 17 | 0 |
-| Oklahoma | 8 | 15 | 0 |
-| Pennsylvania | 8 | 16 | 0 |
-| South Carolina | 8 | 15 | 0 |
-| South Dakota | 8 | 13 | 0 |
-| Vermont | 8 | 13 | 0 |
-| Washington | 8 | 14 | 0 |
-| West Virginia | 8 | 14 | 0 |
-| Wisconsin | 8 | 14 | 0 |
-| Wyoming | 8 | 14 | 0 |
+| Alabama | 8 | 17 | 0 |
+| Alaska | 7 | 14 | 0 |
+| Arizona | 8 | 17 | 0 |
+| Arkansas | 8 | 16 | 0 |
+| Florida | 8 | 19 | 0 |
+| Georgia | 8 | 17 | 0 |
+| Hawaii | 8 | 14 | 0 |
+| Idaho | 8 | 15 | 0 |
+| Illinois | 8 | 17 | 0 |
+| Kansas | 8 | 15 | 0 |
+| Louisiana | 7 | 15 | 0 |
+| Maine | 8 | 15 | 0 |
+| Massachusetts | 7 | 17 | 0 |
+| Michigan | 8 | 17 | 0 |
+| Mississippi | 8 | 16 | 0 |
+| Missouri | 8 | 15 | 0 |
+| Nevada | 8 | 16 | 0 |
+| New Mexico | 8 | 16 | 0 |
+| New York | 8 | 17 | 0 |
+| North Carolina | 8 | 18 | 0 |
+| North Dakota | 8 | 15 | 0 |
+| Ohio | 8 | 18 | 0 |
+| Oklahoma | 8 | 16 | 0 |
+| Pennsylvania | 8 | 17 | 0 |
+| South Carolina | 8 | 16 | 0 |
+| South Dakota | 8 | 14 | 0 |
+| Vermont | 8 | 14 | 0 |
+| Washington | 8 | 15 | 0 |
+| West Virginia | 8 | 15 | 0 |
+| Wisconsin | 8 | 15 | 0 |
+| Wyoming | 8 | 15 | 0 |
 | District of Columbia | 3 | 8 | 0 |
 
 ## EEA countries
@@ -174,7 +174,6 @@ Use a full state name or a code such as `US-OH`.
 
 These records are excluded until both coverage and a request route are established.
 
-* **arre.st** — The contact route lists narrow removal conditions. State coverage and a routine opt-out route could not both be verified.
 * **Classmates.com** — The policy describes US users and state privacy rights. A current general removal destination could not be independently confirmed for those markets.
 * **Clodura.AI** — Previously indexed contact directories now return 404. A global contact count does not identify current markets.
 * **Fastbase** — Country counts were indexed, but the directories now redirect to a different product and the cited contact policy failed to load.
