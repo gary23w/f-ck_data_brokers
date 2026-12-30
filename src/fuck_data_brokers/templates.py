@@ -32,6 +32,32 @@ TEL_FORM = ('Opt me out of the sale and sharing of my personal information and o
             'Keep my account and service as they are.')
 APP_ALL = 'This request covers everything: any account registered to the email address below, everything in it, and any other personal information you hold about me. I understand that this closes the account and cannot be undone. If you need me to confirm it from inside the account, tell me how.'
 
+# AI providers get their own erasure request, not the generic platform/access letter.
+AI_ERASE = (
+    'I expressly request erasure under Article 17(1) GDPR of all personal data concerning me, including account and indirect identifiers, prompts, outputs, uploaded files, feedback, support and safety records, device and usage telemetry, logs, and any pseudonymised or re-identifiable records linked to me. '
+    'This includes personal data in training, fine-tuning, evaluation and model-improvement datasets and derived datasets, where it is linked or linkable to me. Please erase it from those systems and from backups or archives where applicable, and notify every recipient under Article 19 GDPR. '
+    'If you retain any of it, identify the exact data, the specific legal provision relied upon, and the date when it will be deleted.'
+)
+AI_TRAINING = (
+    'Under Article 21(1) GDPR, I object to the processing of my personal data for model training, fine-tuning, evaluation, model improvement, classifier training or related research where it is based on legitimate interests. '
+    'Under Article 7(3) GDPR, I also withdraw any consent I gave for those uses. Stop all future use of my personal data for these purposes. If you rely on compelling legitimate grounds to continue, demonstrate them specifically and explain how they override my rights and freedoms. '
+    'Where Article 18 applies, restrict the processing while this request is examined.'
+)
+AI_UMBER = (
+    'Regarding the December 2026 device-inspection test reported as "Umber Finch", if my account or any of my devices was included, I request erasure of all information collected or transmitted about me: hashed or persistent device identifiers, hardware and firmware details, security settings, network and proxy information, region settings, activity counters, and any derived records. '
+    'Please confirm whether my account or device was included, when any execution occurred, and when the data was deleted, including copies in logs, backups and recipient systems. The presence of a file named Umber Finch is not, by itself, proof that data was collected; I ask you to distinguish presence, activation, execution and transmission.'
+)
+AI_ACCOUNT = (
+    'This request does not ask you to close my account. It asks you to stop the training uses above and to erase personal data where Article 17 applies. If erasure would affect a service I explicitly request, explain the legal basis and the minimum information that must be retained.'
+)
+AI_RESPONSE = (
+    'Please respond within one month of receipt under Article 12(3) GDPR, with confirmation of the action taken and its date. If you refuse any part, state the specific legal grounds and the complaint route available under Article 77 GDPR. If you need to verify my identity, ask only for information strictly necessary under Article 12(6) GDPR.'
+)
+AI_FORM = (
+    'I request erasure under Article 17 GDPR and objection under Article 21(1) GDPR to all processing of my personal data for model training, fine-tuning, evaluation or improvement, including training and derived datasets. '
+    'I also request erasure of any data concerning me collected by the reported Umber Finch device-inspection test, including device identifiers, hardware, network, security settings and activity counters. Stop future training use, notify recipients under Article 19, and explain any retained data and its legal basis. This is not a request to close my account.'
+)
+
 
 def regional_body(profile: Profile, law: str, ref: str, broker: Broker | None = None) -> str:
     """Select the minimum relevant details for this service, never optional location fields."""
@@ -150,9 +176,34 @@ def german_letter(profile: Profile, ref: str) -> tuple[str, str]:
     return GERMAN_SUBJECT + ref + ']', '\n\n'.join([*GERMAN_REQUEST, '\n'.join(found_by), *own_domain, *reply_only, *GERMAN_CLOSING, profile['name'], 'Referenz: ' + ref])
 
 
+def ai_letter(profile: Profile, broker: Broker, law: str, ref: str) -> tuple[str, str]:
+    """A formal erasure and training-objection request for an AI provider, never an access-only or account-closure letter."""
+    if law not in laws.EU_LETTER:
+        raise errors.Oops('AI provider requests are only available for GDPR/EEA profiles. Choose a GDPR jurisdiction in setup; nothing was written.')
+    subject = laws.LAW_NAME[law] + ' — training data and personal data from ' + profile['name'] + ' [' + ref + ']'
+    body = '\n\n'.join([
+        'To the privacy contact at ' + broker['name'] + ',',
+        'I am ' + profile['name'] + '. This is my own request about my own personal information.',
+        laws.request_text(law),
+        AI_ERASE,
+        AI_TRAINING,
+        AI_UMBER,
+        AI_ACCOUNT,
+        'Details, provided only so that you can locate and erase my records:\n' + '\n'.join(details(profile)),
+        *filter(None, [person.own_domain_note(profile), person.reply_only_note(profile)]),
+        'Please do not use these details for any purpose other than processing this request.',
+        AI_RESPONSE,
+        'Reference ' + ref + '.',
+        profile['name'],
+    ])
+    return subject, body
+
+
 def first_letter(profile: Profile, broker: Broker, law: str, ref: str, everything: bool | str | None = None) -> tuple[str, str]:
     """`everything` is None for a broker, True or False for a platform (all of it, or leave the account alone), and 'tel'
     for your own phone company."""
+    if broker.get('ai'):
+        return ai_letter(profile, broker, law, ref)
     if profile.get('place') in regions.PLACES:
         titles = {'listing': '申请屏蔽本人联系方式', 'device': '申请退出终端设备数据分析', 'number': '申請覆核本人號碼標記',
                   'contacts': '申請移除個人商業聯繫資料'}
@@ -273,6 +324,10 @@ def final_notice(profile: Profile, broker: Broker, law: str, request: Request) -
 
 
 def form_text(profile: Profile, law: str, ref: str, key: str = '') -> str:
+    if key.startswith('ai-'):
+        if law not in laws.EU_LETTER:
+            raise errors.Oops('AI provider forms are only available for GDPR/EEA profiles. Choose a GDPR jurisdiction in setup; nothing was written.')
+        return AI_FORM + ' Reference ' + ref + '. ' + profile['name']
     if profile.get('place') in regions.PLACES:
         return regional_body(profile, law, ref, regions.reviewed(profile['place']).get(key))
     if regions.private_form({}, key):

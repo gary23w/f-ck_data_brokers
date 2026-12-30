@@ -271,8 +271,10 @@ def do_letters(state: State, limit: int = 20, match: str | None = None, everythi
         return
     for name in telecom.not_yours(state, match):
         print('\n' + name + ' is a phone company. It is written to only once you say it is yours, with the number you have with it: telecom "' + name + '"')
-    if everything and made and not regions.region(state['profile']):
+    if everything and any(not roster.is_ai(r['broker']) for r in made) and not regions.region(state['profile']):
         print('\nYou asked for everything. A platform that gets one of these letters is asked to close your account and delete all of it. Download your data first: run "apps".')
+    if everything and any(roster.is_ai(r['broker']) for r in made):
+        print('\nAI provider requests always keep the account open. --everything does not apply to ai-*; the letter asks for erasure and objection to training.')
     if not made and limit == 0:
         print('\nNothing was written: --limit 0 asks for no letters.')
         return
@@ -937,6 +939,16 @@ def do_apps(state: State, text: str = '', off: bool = False, on: bool = False) -
     else:
         print('\nApp platforms (app-*): ON only when named with --match. Run "apps off" to avoid all app-* entries.')
     prompts.show(roster.apps(state, raw))
+
+
+def do_ai(state: State, text: str = '') -> None:
+    """List the separate AI-provider routes; writing still requires an explicit named --match."""
+    if not state.get('brokers'):
+        print('\nLoading the broker and AI-provider lists...')
+        roster.load_brokers(state)
+    prompts.show(roster.ai_providers(state, text))
+    print('\n' + roster.AI_PLATFORMS)
+    print('Run "letters --match NAME" for an email route, or "forms --match NAME" for a form-only route. Nothing is sent automatically.')
 
 
 def apps_menu(state: State) -> None:

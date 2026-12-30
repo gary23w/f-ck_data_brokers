@@ -107,7 +107,11 @@ def telecom_letter(state: State, key: str) -> Request | None:
 
 
 def app_ok(state: State, key: str, want: str) -> bool:
-    """A platform (app-*) is never written to unless named with --match, and never at all when app emails are off."""
+    """Platforms and AI providers are never written to unless named. AI requests are GDPR/EEA only."""
+    if roster.is_ai(key):
+        place = (state.get('profile') or {}).get('place', '')
+        law = laws.PLACES.get(place, ('', ''))[1]
+        return bool(want) and law in laws.EU_LETTER
     if not roster.is_app(key):
         return True
     return not roster.apps_avoided(state) and bool(want)

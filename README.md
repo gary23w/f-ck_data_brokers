@@ -102,6 +102,16 @@ pip install fuck-data-brokers
 
 Then type `fuck-data-brokers` wherever this page says `python fuck_data_brokers.py`. Update with `pip install -U fuck-data-brokers`.
 
+## AI providers: erasure and training objection
+
+The `ai_providers` list in `src/fuck_data_brokers/data/platforms.json` is separate from data brokers and from the other `app-*` platforms. It currently covers Anthropic, OpenAI and Mistral AI, using only contact routes published by the companies. AI entries use `ai-*` keys and the type `ai-provider`.
+
+Run `python fuck_data_brokers.py ai` to see their privacy routes. Nothing is sent automatically: name the provider explicitly, then use `letters --match "Anthropic"` for an email route or `forms --match "Mistral AI"` for a form-only route. These requests are available only for GDPR/EEA profiles. `--everything` does not apply to AI providers and never closes their account.
+
+The letter asks for erasure under Article 17, objection to future training and improvement uses under Article 21(1), withdrawal of consent under Article 7(3), and notification of recipients under Article 19. It covers training and derived datasets, pseudonymised or re-identifiable records, and, conditionally, data collected by the reported Umber Finch device-inspection test. It asks for an explanation of any retained data rather than promising that already-trained model weights can simply be deleted.
+
+Official background: [Anthropic's account of the December 2026 test](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude), [Anthropic's training-data rights notice](https://privacy.claude.com/en/articles/15865314-privacy-rights-requests-relating-to-anthropic-s-training-data), and [Anthropic's model-improvement controls](https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings). The MCP tool `fdb_ai` exposes the same separate list.
+
 ## Sending the letters, for free
 
 You do not need to pay for an email service. Pick whichever is easier.

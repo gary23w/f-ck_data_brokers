@@ -64,8 +64,8 @@ class BrokerListTests(FdbCase):
             self.assertTrue(all(str(value).startswith('https://') for key, value in entry.items() if key.endswith('_url')), entry['name'])
         registry.APPS_LIST = self.platforms
         found = registry.read_more()
-        self.assertEqual(len(found), len(shipped['platforms']), 'every shipped platform has a name, a way to reach it and evidence')
-        self.assertTrue(all(key.startswith('app-') and broker['source'] == 'platform, read on its own pages' for key, broker in found.items()))
+        self.assertEqual(len(found), len(shipped['platforms']) + len(shipped.get('ai_providers', [])), 'every shipped platform and AI provider has a name, a way to reach it and evidence')
+        self.assertTrue(all((key.startswith('app-') and broker['source'] == 'platform, read on its own pages') or (key.startswith('ai-') and broker['source'] == 'AI provider, read on its own pages') for key, broker in found.items()))
         self.person('eu')
         roster.take(self.state, found)
         named = next(broker for broker in found.values() if broker['email'])
@@ -99,12 +99,12 @@ class BrokerListTests(FdbCase):
         # The company's own pages are shown, and the list reports a platform as what it is.
         listed = roster.apps(self.state, named['name'])
         self.assertEqual([item['name'] for item in listed], [named['name']])
-        self.assertEqual(len(mcp_server.call_tool('fdb_apps', {})['platforms']), len(found))
+        self.assertEqual(len(mcp_server.call_tool('fdb_apps', {})['platforms']), len(shipped['platforms']))
         self.assertTrue(all(item['their_privacy_page'].startswith('https://') or item['letter'].startswith('letters') for item in roster.apps(self.state)))
         target = Path(self.folder.name, 'list.json')
         with mock.patch.object(registry, 'SOURCES', [dict(source, least=1, url='') for source in registry.SOURCES]):
             report = registry.write_list(target)
-        self.assertTrue(report['new'] and all(name.endswith('(a platform, not a broker)') for name in report['new']))
+        self.assertTrue(report['new'] and all(name.endswith('(a platform, not a broker)') or name.endswith('(an AI provider, not a broker)') for name in report['new']))
 
     def test_a_reported_broker_of_one_place_is_only_written_to_by_people_who_live_there(self):
         registry.MORE_LIST = self.more
@@ -712,8 +712,8 @@ class BrokerListTests(FdbCase):
                 self.assertRegex(bundled['sources'][source['key']]['captured'], r'^\d{4}-\d\d-\d\d$', 'a hand-refreshed registry says when it was taken')
         self.assertGreater(len(registry.usable(bundled['brokers'])), 100)
         for key, broker in bundled['brokers'].items():
-            self.assertRegex(key, r'^(ca-\d+|or-[a-z]+-\d+|tx-\d+|more-[a-z0-9-]+|app-[a-z0-9-]+|tel-[a-z0-9-]+)$')
-            self.assertEqual(sorted(k for k in broker if k not in ('same_as', 'delete_url', 'export_url', 'only', 'business', 'request_subject', 'language')), ['email', 'name', 'rights_url', 'source', 'website'])
+            self.assertRegex(key, r'^(ca-\d+|or-[a-z]+-\d+|tx-\d+|more-[a-z0-9-]+|app-[a-z0-9-]+|ai-[a-z0-9-]+|tel-[a-z0-9-]+)$')
+            self.assertEqual(sorted(k for k in broker if k not in ('same_as', 'delete_url', 'export_url', 'only', 'business', 'request_subject', 'language', 'ai')), ['email', 'name', 'rights_url', 'source', 'website'])
             if 'business' in broker:
                 self.assertIs(broker['business'], True)
                 self.assertTrue(key.startswith('more-'), 'only a hand-added entry is marked as a seller of work contacts; registry entries are unchanged')

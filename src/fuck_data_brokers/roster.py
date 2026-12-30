@@ -215,6 +215,10 @@ def is_app(key: object) -> bool:
     return str(key or '').startswith('app-')
 
 
+def is_ai(key: object) -> bool:
+    return str(key or '').startswith('ai-')
+
+
 def apps_avoided(state: State) -> bool:
     return bool(state.get('avoid_apps'))
 
@@ -262,6 +266,22 @@ def apps(state: State, text: object = '') -> list[dict[str, Any]]:
             for key, b in sorted(regions.available(state).items(), key=lambda item: item[1]['name'].lower()) if is_app(key) and str(text).strip().lower() in b['name'].lower()]
 
 
+AI_PLATFORMS = ('AI providers (ai-*) are separate from data brokers and from other app-* platforms. They are contacted only when you name one with --match, '
+                'and only for a GDPR/EEA request. The letter asks for erasure of personal data and training datasets, and objects to future model training, '
+                'fine-tuning, evaluation and improvement uses. It never asks to close the account.')
+
+
+def ai_providers(state: State, text: object = '') -> list[dict[str, Any]]:
+    """The separate AI-provider list: privacy routes and the named command, with no automatic sending."""
+    want = str(text or '').strip().lower()
+    return [{'name': b['name'],
+             'letter': ('letters --match "' + b['name'] + '"' if b.get('email') else 'forms --match "' + b['name'] + '"'),
+             'their_privacy_page': addresses.form_url(b),
+             'download_your_data_first': b.get('export_url', ''),
+             'scope': 'GDPR/EEA only: erasure and objection to training; account stays open'}
+            for key, b in sorted(regions.available(state).items(), key=lambda item: item[1]['name'].lower()) if is_ai(key) and want in b['name'].lower()]
+
+
 TEL_STATUS = 'phone company (tel-*); written to only once it is yours: telecom NAME'
 
 
@@ -272,7 +292,7 @@ def registered_keys(state: State) -> set[str]:
 
 def chosen_by_name(key: str, broker: Broker, want: str, keys: object = None) -> bool:
     """With only registered brokers wanted, a company you name in full still gets its letter, and so does the phone company you said is yours."""
-    return want == broker['name'].lower() or (key.startswith('tel-') and keys is not None)
+    return want == broker['name'].lower() or is_ai(key) or (key.startswith('tel-') and keys is not None)
 
 
 def registered(state: State, on: bool | None = None) -> dict[str, Any]:
@@ -283,7 +303,7 @@ def registered(state: State, on: bool | None = None) -> dict[str, Any]:
         state['registered'] = bool(on)
     known, removed = registered_keys(state), 0
     if on is True:
-        gone = [ref for ref, r in state['requests'].items() if r['broker'] not in known and not is_app(r['broker']) and not r['broker'].startswith('tel-')
+        gone = [ref for ref, r in state['requests'].items() if r['broker'] not in known and not is_app(r['broker']) and not is_ai(r['broker']) and not r['broker'].startswith('tel-')
                 and not r.get('sent_at') and r['state'] in ('draft', 'form', 'form_blocked')]
         removed = len(gone)
         for ref in gone:
@@ -311,6 +331,7 @@ def find_brokers(state: State, text: str = '', limit: int = 50, registered: bool
     asked.update({key: 'off the list, no further requests' for key, broker in state['brokers'].items() if broker.get('left_out')})
     later = 'not asked yet' if state.get('business') else 'sells work contacts; written to only after "business on"'
     app_status = 'platform (app-*); excluded while app emails are off' if apps_avoided(state) else 'platform (app-*); written to only when named with --match'
+    ai_status = 'AI provider (ai-*); GDPR/EEA only; written only when named with --match'
     known, only = registered_keys(state), bool(state.get('registered'))
     letters = {}  # issue 115: the reference a reply needs, when the broker rewrote the subject line
     for r in sorted(state['requests'].values(), key=lambda r: r.get('sent_at') or 0):
@@ -321,9 +342,9 @@ def find_brokers(state: State, text: str = '', limit: int = 50, registered: bool
                 return ('choose by full name, even with business on' if regions.sells_work(broker)
                         else 'use optout-all or choose by full name, even with business on')
             return 'not asked yet' if state.get('business') and key in state.get('regional_work', ()) else 'choose by full name or run business on'
-        if only and key not in known and not is_app(key) and not key.startswith('tel-'):
+        if only and key not in known and not is_app(key) and not is_ai(key) and not key.startswith('tel-'):
             return 'not on a registry; written to only by its full name, or after "registered off"'
-        return app_status if is_app(key) else TEL_STATUS if key.startswith('tel-') else later if broker.get('business') else 'not asked yet'
+        return ai_status if is_ai(key) else app_status if is_app(key) else TEL_STATUS if key.startswith('tel-') else later if broker.get('business') else 'not asked yet'
 
     found = [{'name': b['name'], 'email': b.get('email', ''), 'website': b.get('website', ''), 'from': b.get('source', ''), 'registered': key in known,
               'type': kinds.kind(key, b), 'optout': kinds.optout(key, b),

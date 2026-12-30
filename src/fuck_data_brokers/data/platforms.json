@@ -1,5 +1,5 @@
 {
- "about": "Social media, shops and other companies you may hold an account with. They are not data brokers and are never written to unless you name one. Every address and page here was read on the company's own pages on the date in \"checked\"; \"evidence\" is that page. A value the company does not publish is left out, never guessed. To add or correct one, open an issue with the link to the company's own page.",
+ "about": "Social media, shops, AI providers and other companies you may hold an account with. They are not data brokers and are never written to unless you name one. AI providers are in a separate ai_providers list and use a GDPR/EEA erasure and training-objection request. Every address and page here was read on the company's own pages on the date in \"checked\"; \"evidence\" is that page. A value the company does not publish is left out, never guessed. To add or correct one, open an issue with the link to the company's own page.",
  "platforms": [
   {
    "name": "Adobe",
@@ -482,6 +482,37 @@
    "rights_url": "https://privacyportal.onetrust.com/webform/65962359-ef0d-4399-9db4-572d06de08aa/f277f9f7-bfee-4233-815e-80e290139bc2",
    "evidence": "https://www.zoom.com/en/trust/privacy/privacy-statement/",
    "checked": "2026-11-27"
+  }
+ ],
+ "ai_providers": [
+  {
+   "name": "Anthropic",
+   "email": "privacy@anthropic.com",
+   "website": "https://www.anthropic.com",
+   "rights_url": "https://www.anthropic.com/legal/privacy",
+   "export_url": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
+   "evidence": "https://www.anthropic.com/legal/privacy",
+   "checked": "2026-12-30",
+   "only": ["eu"]
+  },
+  {
+   "name": "OpenAI",
+   "email": "dsar@openai.com",
+   "website": "https://openai.com",
+   "rights_url": "https://privacy.openai.com/",
+   "export_url": "https://help.openai.com/en/articles/7730893-data-controls-faq",
+   "evidence": "https://openai.com/policies/privacy-policy",
+   "checked": "2026-12-30",
+   "only": ["eu"]
+  },
+  {
+   "name": "Mistral AI",
+   "email": "",
+   "website": "https://mistral.ai",
+   "rights_url": "https://mistral.ai/en/contact",
+   "evidence": "https://legal.mistral.ai/terms/privacy-policy",
+   "checked": "2026-12-30",
+   "only": ["eu"]
   }
  ]
 }

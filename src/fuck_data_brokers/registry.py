@@ -156,19 +156,21 @@ def fetch(url: str, known: dict[str, Any] | None = None) -> tuple[str | None, di
 
 def read_more(problems: list[str] | None = None) -> dict[str, Broker]:
     """Companies on no registry. A reported broker needs a name, a way to reach it, and evidence. A platform (its key
-    starts with "app-") is a company you may hold an account with; what is listed was read on its own pages, linked as evidence. One that holds people of one place says so in "only"; nobody living elsewhere writes to it.
+    starts with "app-") is a company you may hold an account with; an AI provider (its key starts with "ai-") is a separate GDPR/EEA erasure and training-objection route. What is listed was read on its own pages, linked as evidence. One that holds people of one place says so in "only"; nobody living elsewhere writes to it.
     A phone company (its key starts with "tel-") says which country it serves in "country", which sets "only".
     One that sells the contact details of people at work says so with "business": nobody writes to it unless they turn that on (issue #94).
     An entry that is left out is named in `problems`, when one is given, so a bad line in the list is seen instead of vanishing silently."""
     brokers = {}
     for file, group, prefix, source in ((MORE_LIST, 'brokers', 'more-', 'reported, with evidence'), (APPS_LIST, 'platforms', 'app-', 'platform, read on its own pages'),
-                                        (TEL_LIST, 'carriers', 'tel-', 'phone company, read on its own pages')):
+                                        (APPS_LIST, 'ai_providers', 'ai-', 'AI provider, read on its own pages'), (TEL_LIST, 'carriers', 'tel-', 'phone company, read on its own pages')):
         for entry in json.loads(file.read_text(encoding='utf-8')).get(group, []) if file.exists() else []:
             name, email = ' '.join(addresses.printable(entry.get('name', '')).split()), addresses.clean_email(entry.get('email'))
             if name_key(name) and (email or addresses.web_address(entry.get('rights_url')) or addresses.web_address(entry.get('website'))) and addresses.web_address(entry.get('evidence')):
                 key = prefix + name_key(name).replace(' ', '-')
                 brokers[key] = {'name': name[:200], 'email': email, 'website': str(entry.get('website') or '')[:300], 'rights_url': str(entry.get('rights_url') or '')[:300], 'source': source,
-                                **{k: addresses.web_address(entry.get(k)) for k in ('delete_url', 'export_url') if addresses.web_address(entry.get(k))}, **({'only': sorted(set(entry.get('only') or COUNTRY_PLACES[entry['country']]) & set(laws.PLACES))} if entry.get('only') or entry.get('country') in COUNTRY_PLACES else {}), **({'business': True} if entry.get('business') is True else {})}
+                                **{k: addresses.web_address(entry.get(k)) for k in ('delete_url', 'export_url') if addresses.web_address(entry.get(k))},
+                                **({'only': sorted(set(entry.get('only') or COUNTRY_PLACES[entry['country']]) & set(laws.PLACES))} if entry.get('only') or entry.get('country') in COUNTRY_PLACES else {}),
+                                **({'business': True} if entry.get('business') is True else {}), **({'ai': True} if group == 'ai_providers' else {})}
                 # Some published email routes specify the wording to use in the subject (issue 24).
                 if group in ('brokers', 'carriers') and email and entry.get('request_subject'):
                     brokers[key]['request_subject'] = ' '.join(addresses.printable(entry['request_subject']).split())[:150]
@@ -317,7 +319,7 @@ def write_list(file: str | Path, files: dict[str, str | Path] | None = None) -> 
     if not new['brokers']:
         raise errors.Oops('No source could be reached and there is no earlier list. Nothing was written.')
     before, after = usable(old.get('brokers') or {}), usable(new['brokers'])
-    added, gone = (sorted(b[key]['name'] + ' (a platform, not a broker)' * key.startswith('app-') for key in b if key not in a) for a, b in ((before, after), (after, before)))
+    added, gone = (sorted(b[key]['name'] + (' (an AI provider, not a broker)' if key.startswith('ai-') else ' (a platform, not a broker)' if key.startswith('app-') else '') for key in b if key not in a) for a, b in ((before, after), (after, before)))
     with open(target, 'w', encoding='utf-8', newline='\n') as out:  # the same bytes on every system, so the file only changes when a registry does
         out.write(json.dumps({'credit': REGISTRY_CREDIT, **new}, indent=1, ensure_ascii=False, sort_keys=True) + '\n')
     line = 'Broker list: ' + str(len(after)) + ' brokers'
