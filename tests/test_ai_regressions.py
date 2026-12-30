@@ -4,7 +4,7 @@ import json
 import os
 from unittest import mock
 
-from fuck_data_brokers import mcp_server, registry, roster, storage, tracker
+from fuck_data_brokers import laws, mcp_server, registry, roster, storage, tracker
 
 from .support import FdbCase
 
@@ -72,6 +72,17 @@ class AIRegressionTests(FdbCase):
         self.assertNotIn('req-old-unsent', self.state['requests'])
         made = tracker.prepare(self.state, 1, 'OpenAI')
         self.assertEqual(len(made), 1)
+
+    def test_all_eu_eea_places_cover_ai_requests(self):
+        self.load_ai('germany')
+        self.assertEqual(len(laws.EU_PLACES), 31)  # generic EU choice + 27 member states + 3 EEA states
+        broker = self.state['brokers']['ai-anthropic']
+        for place in laws.EU_PLACES:
+            with self.subTest(place=place):
+                self.assertIn(place, laws.PLACES)
+                self.assertIn(laws.PLACES[place][1], laws.GDPR_LAWS)
+                self.assertTrue(laws.covers(place, broker))
+        self.assertEqual(len(tracker.prepare(self.state, 1, 'Anthropic')), 1)
 
     def test_spain_is_supported_by_the_ai_letter(self):
         self.load_ai('spain')

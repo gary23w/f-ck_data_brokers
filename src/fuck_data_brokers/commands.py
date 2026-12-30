@@ -173,7 +173,7 @@ def do_import(state: State) -> None:
 BROKER_REGIONS = {
     'Africa': {'south_africa'},
     'Asia': {'india', 'nepal', 'bhutan', 'israel', 'japan', 'turkey', 'south_korea', 'singapore', 'hong_kong', 'taiwan', 'thailand', 'vietnam', 'china', 'macao', 'philippines'},  # Türkiye with Israel under Western Asia, as the UN M49 regions place them
-    'Europe': {'eu', 'spain', 'austria', 'netherlands', 'sweden', 'france', 'uk', 'switzerland', 'albania', 'bosnia_herzegovina', 'kosovo', 'montenegro', 'north_macedonia', 'serbia', 'ukraine', 'moldova'},
+    'Europe': {*laws.EU_PLACES, 'uk', 'switzerland', 'albania', 'bosnia_herzegovina', 'kosovo', 'montenegro', 'north_macedonia', 'serbia', 'ukraine', 'moldova'},
     'North America': {*laws.US_PLACES, 'quebec', 'canada_other', 'mexico', 'costa_rica', 'el_salvador', 'nicaragua', 'panama', 'dominican_republic', 'jamaica', 'barbados', 'bahamas',
                       'belize', 'guatemala', 'honduras', 'trinidad_tobago'},
     'Oceania': {'australia', 'new_zealand'},

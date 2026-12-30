@@ -6,6 +6,40 @@ from . import clock, optouts, regions
 from .shapes import Broker
 
 
+# Every EU/EEA jurisdiction, with a national text where one already exists.
+EU_COUNTRIES = {
+    'austria': ('Austria', 'at_gdpr'),
+    'belgium': ('Belgium', 'gdpr'),
+    'bulgaria': ('Bulgaria', 'gdpr'),
+    'croatia': ('Croatia', 'gdpr'),
+    'cyprus': ('Cyprus', 'gdpr'),
+    'czechia': ('Czechia', 'gdpr'),
+    'denmark': ('Denmark', 'gdpr'),
+    'estonia': ('Estonia', 'gdpr'),
+    'finland': ('Finland', 'gdpr'),
+    'france': ('France', 'fr_gdpr'),
+    'germany': ('Germany', 'gdpr'),
+    'greece': ('Greece', 'gdpr'),
+    'hungary': ('Hungary', 'gdpr'),
+    'iceland': ('Iceland', 'gdpr'),
+    'ireland': ('Ireland', 'gdpr'),
+    'italy': ('Italy', 'gdpr'),
+    'latvia': ('Latvia', 'gdpr'),
+    'liechtenstein': ('Liechtenstein', 'gdpr'),
+    'lithuania': ('Lithuania', 'gdpr'),
+    'luxembourg': ('Luxembourg', 'gdpr'),
+    'malta': ('Malta', 'gdpr'),
+    'netherlands': ('Netherlands', 'nl_gdpr'),
+    'norway': ('Norway', 'gdpr'),
+    'poland': ('Poland', 'gdpr'),
+    'portugal': ('Portugal', 'gdpr'),
+    'romania': ('Romania', 'gdpr'),
+    'slovakia': ('Slovakia', 'gdpr'),
+    'slovenia': ('Slovenia', 'gdpr'),
+    'spain': ('Spain', 'es_gdpr'),
+    'sweden': ('Sweden', 'se_gdpr'),
+}
+
 # Where you live decides which law your letter quotes.
 PLACES = {
     'california': ('California', 'ccpa'),
@@ -31,11 +65,7 @@ PLACES = {
     'quebec': ('Quebec', 'quebec'),
     'canada_other': ('Canada, outside Quebec', 'pipeda'),
     'eu': ('European Union, Norway, Iceland or Liechtenstein', 'gdpr'),  # the GDPR applies in all of the EEA
-    'spain': ('Spain', 'es_gdpr'),
-    'austria': ('Austria', 'at_gdpr'),
-    'netherlands': ('Netherlands', 'nl_gdpr'),
-    'sweden': ('Sweden', 'se_gdpr'),
-    'france': ('France', 'fr_gdpr'),
+    **EU_COUNTRIES,
     'uk': ('United Kingdom', 'uk_gdpr'),
     'brazil': ('Brazil', 'lgpd'),
     'australia': ('Australia', 'au_privacy'),
@@ -90,6 +120,7 @@ PLACES = {
     'macao': ('Macao', 'mo_pdpa'),
     'other': ('Anywhere else', 'policy'),
 }
+EU_PLACES = frozenset({'eu', *EU_COUNTRIES})
 US_PLACES = ('california', 'colorado', 'connecticut', 'delaware', 'indiana', 'iowa', 'kentucky', 'maryland', 'minnesota', 'montana', 'nebraska', 'new_hampshire', 'new_jersey', 'oregon', 'rhode_island', 'tennessee', 'texas', 'utah', 'virginia', 'us_other')  # every US choice: an entry for "another US state" names them all, and the US tips show for each
 
 # Virginia: 45 days of receipt, which the controller may extend once by 45 more if it says so within the first 45 (Code of Virginia section 59.1-577 B 1).
@@ -461,7 +492,7 @@ def covers(place: str, entry: Broker, key: str = '') -> bool:
     if key.startswith('step-') or entry.get('regional'):
         return False
     only = entry.get('only', PLACES)
-    return place in only or (place in ('spain', 'austria', 'netherlands', 'sweden', 'france') and 'eu' in only)
+    return place in only or (place in EU_PLACES and 'eu' in only)
 
 
 def applicable(law: str) -> str:

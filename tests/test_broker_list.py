@@ -116,7 +116,7 @@ class BrokerListTests(FdbCase):
             self.assertRegex(entry['evidence'], r'^https://', entry['name'] + ' says where it was read')
             self.assertTrue(set(entry.get('only', [])) <= set(laws.PLACES), entry['name'])
             if 'eu' in entry.get('only', []):
-                for place in ('spain', 'austria', 'netherlands', 'sweden', 'france'):
+                for place in sorted(laws.EU_PLACES - {'eu'}):
                     self.assertTrue(laws.covers(place, entry), entry['name'])
                     self.assertNotIn(place, entry['only'], 'EU-wide entries need only the shared choice')
             if 'us_other' in entry.get('only', []):
@@ -174,7 +174,7 @@ class BrokerListTests(FdbCase):
         self.assertFalse([name for name in looked_at if name.startswith('Thryv Australia')], 'checked, then added: not both')
 
     def test_eu_choices_share_brokers_but_keep_local_entries_separate(self):
-        for place, expected in (('spain', {'eu', 'es'}), ('austria', {'eu', 'at'}), ('netherlands', {'eu', 'nl'}), ('sweden', {'eu', 'se'}), ('france', {'eu', 'fr'}), ('eu', {'eu'}), ('switzerland', set())):
+        for place, expected in (('spain', {'eu', 'es'}), ('austria', {'eu', 'at'}), ('netherlands', {'eu', 'nl'}), ('sweden', {'eu', 'se'}), ('france', {'eu', 'fr'}), ('germany', {'eu'}), ('iceland', {'eu'}), ('norway', {'eu'}), ('eu', {'eu'}), ('switzerland', set())):
             with self.subTest(place=place):
                 state = storage.load()
                 person.set_profile(state, 'Avery Exampleton', 'avery@example.com', 'Sampleville', '', '', place)
