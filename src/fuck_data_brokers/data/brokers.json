@@ -256,6 +256,7 @@
    "export_url": "https://help.openai.com/en/articles/7730893-data-controls-faq",
    "name": "OpenAI",
    "rights_url": "https://privacy.openai.com/",
+   "same_as": "ai-openai",
    "source": "platform, read on its own pages",
    "website": "https://openai.com"
   },
@@ -469,6 +470,7 @@
   },
   "ai-anthropic": {
    "ai": true,
+   "ai_umber_finch": true,
    "email": "privacy@anthropic.com",
    "export_url": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
    "name": "Anthropic",

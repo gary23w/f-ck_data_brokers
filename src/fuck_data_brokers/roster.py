@@ -22,10 +22,35 @@ def import_registry(state: State, text: str | None = None) -> dict[str, Any]:
     return take(state, registry.usable(found))
 
 
+def migrate_openai_key(state: State, found: dict[str, Broker]) -> None:
+    """Move the old generic OpenAI platform entry to its dedicated AI entry once."""
+    old, new = 'app-openai', 'ai-openai'
+    if old not in state['brokers'] or new not in found:
+        return
+    state['brokers'][new] = {**state['brokers'][old], **state['brokers'].get(new, {}), **found[new]}
+    state['brokers'][new].pop('same_as', None)
+    del state['brokers'][old]
+    for ref, request in list(state['requests'].items()):
+        if request['broker'] != old:
+            continue
+        if not request.get('sent_at') and request.get('state') in ('draft', 'form', 'form_blocked'):
+            del state['requests'][ref]
+            records.clear_mail(state, lambda item, ref=ref: item['ref'] == ref, sent=False)
+            continue
+        request['broker'] = new
+        request['migrated_from_app'] = True
+    state['skip'] = [new if key == old else key for key in state.get('skip', [])]
+    fixed = state.get('fixed', {})
+    if old in fixed:
+        fixed[new] = {**fixed[old], **fixed.get(new, {})}
+        del fixed[old]
+
+
 def take(state: State, found: dict[str, Broker]) -> dict[str, Any]:
     if regions.region(state.get('profile')):
         return load_regional(state)
     added = sum(1 for key in found if key not in state['brokers'])
+    migrate_openai_key(state, found)
     old_addresses = {key: broker.get('email') for key, broker in state['brokers'].items()}
     old_subjects = {key: broker.get('request_subject') for key, broker in state['brokers'].items()}
     found = dict(found)  # a newer address from a reply replaces the list's below, in this copy only
@@ -78,7 +103,7 @@ def take(state: State, found: dict[str, Broker]) -> dict[str, Any]:
                 # Only a first, unsent form can switch to a newly published address. A broker may have
                 # explicitly sent someone to a form after a letter, and a submitted form needs no second copy.
                 if (request['sent_at'] or old_addresses.get(request['broker']) != '' or request['broker'] in state.get('skip', ())
-                        or is_app(request['broker']) or (broker.get('business') and not state.get('business'))
+                        or is_app(request['broker']) or is_ai(request['broker']) or (broker.get('business') and not state.get('business'))
                         or not laws.covers(profile['place'], broker)):
                     continue
                 subject, body = templates.first_letter(profile, broker, request['law'], request['ref'])
@@ -219,6 +244,12 @@ def is_ai(key: object) -> bool:
     return str(key or '').startswith('ai-')
 
 
+def ai_named(key: object, broker: Broker, want: object) -> bool:
+    """AI opt-in is an exact provider name or stable key, never a substring."""
+    want = str(want or '').strip().lower()
+    return bool(want) and want in (broker['name'].lower(), str(key).lower(), str(broker.get('alias', '')).lower())
+
+
 def apps_avoided(state: State) -> bool:
     return bool(state.get('avoid_apps'))
 
@@ -266,9 +297,9 @@ def apps(state: State, text: object = '') -> list[dict[str, Any]]:
             for key, b in sorted(regions.available(state).items(), key=lambda item: item[1]['name'].lower()) if is_app(key) and str(text).strip().lower() in b['name'].lower()]
 
 
-AI_PLATFORMS = ('AI providers (ai-*) are separate from data brokers and from other app-* platforms. They are contacted only when you name one with --match, '
+AI_PLATFORMS = ('AI providers (ai-*) are separate from data brokers and from other app-* platforms. They are contacted only when you name one with --match using the exact full name or ai-* key, '
                 'and only for a GDPR/EEA request. The letter asks for erasure of personal data and training datasets, and objects to future model training, '
-                'fine-tuning, evaluation and improvement uses. It never asks to close the account.')
+                'fine-tuning, evaluation and improvement uses. It never asks to close the account. Scheduled auto-send excludes every ai-* letter and follow-up.')
 
 
 def ai_providers(state: State, text: object = '') -> list[dict[str, Any]]:
@@ -278,6 +309,7 @@ def ai_providers(state: State, text: object = '') -> list[dict[str, Any]]:
              'letter': ('letters --match "' + b['name'] + '"' if b.get('email') else 'forms --match "' + b['name'] + '"'),
              'their_privacy_page': addresses.form_url(b),
              'download_your_data_first': b.get('export_url', ''),
+             'mcp_action': 'fdb_write_letters' if b.get('email') else 'fdb_forms',
              'scope': 'GDPR/EEA only: erasure and objection to training; account stays open'}
             for key, b in sorted(regions.available(state).items(), key=lambda item: item[1]['name'].lower()) if is_ai(key) and want in b['name'].lower()]
 
@@ -292,7 +324,7 @@ def registered_keys(state: State) -> set[str]:
 
 def chosen_by_name(key: str, broker: Broker, want: str, keys: object = None) -> bool:
     """With only registered brokers wanted, a company you name in full still gets its letter, and so does the phone company you said is yours."""
-    return want == broker['name'].lower() or is_ai(key) or (key.startswith('tel-') and keys is not None)
+    return want == broker['name'].lower() or (is_ai(key) and ai_named(key, broker, want)) or (key.startswith('tel-') and keys is not None)
 
 
 def registered(state: State, on: bool | None = None) -> dict[str, Any]:
@@ -409,7 +441,8 @@ def skip_brokers(state: State, text: str, undo: bool = False) -> dict[str, Any]:
                     state['brokers'].setdefault(key, dict(row))
         except errors.Oops:
             pass  # An unrecognised market never disables the normal skip command.
-    keys = [request['broker']] if request else [key for key, b in regions.available(state).items() if regions.contains(b, want)]
+    keys = [request['broker']] if request else [key for key, b in regions.available(state).items()
+                                               if (ai_named(key, b, want) if is_ai(key) else regions.contains(b, want))]
     skipped = set(state.get('skip', []))
     skipped = skipped - set(keys) if undo else skipped | set(keys)
     state['skip'] = sorted(skipped)

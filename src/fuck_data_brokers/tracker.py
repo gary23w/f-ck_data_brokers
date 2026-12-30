@@ -28,8 +28,9 @@ def accept_letters_warning(state: State) -> None:
 def asked_keys(state: State, forms: bool) -> set[str]:
     """Block duplicate first requests, including another listing of the same company."""
     # Ask again after AGAIN_DAYS when a broker said "done" or "nothing here". Forms stay off the list.
-    asked = {r['broker'] for r in state['requests'].values() if forms or r['state'] not in ('done', 'no_record')
-             or r['sent_at'] > clock.now() - AGAIN_DAYS * clock.DAY}
+    asked = {r['broker'] for r in state['requests'].values()
+             if (forms or r['state'] not in ('done', 'no_record') or r['sent_at'] > clock.now() - AGAIN_DAYS * clock.DAY)
+             and not r.get('migrated_from_app')}
     return asked | ({state['brokers'][k].get('same_as') for k in asked if k in state['brokers']} - {None})
 
 
@@ -44,6 +45,7 @@ def eligible_first(state: State, key: str, broker: Broker, want: str, forms: boo
     else:
         covered = laws.covers(state['profile']['place'], broker, key)
     return (route and not broker.get('same_as') and not broker.get('left_out') and regions.contains(broker, want)
+            and (not roster.is_ai(key) or roster.ai_named(key, broker, want))
             and app_ok(state, key, want) and telecom.tel_ok(state, key)
             and covered and business_ok(state, broker, want, key))
 
@@ -111,7 +113,7 @@ def app_ok(state: State, key: str, want: str) -> bool:
     if roster.is_ai(key):
         place = (state.get('profile') or {}).get('place', '')
         law = laws.PLACES.get(place, ('', ''))[1]
-        return bool(want) and law in laws.EU_LETTER
+        return bool(want) and law in laws.GDPR_LAWS
     if not roster.is_app(key):
         return True
     return not roster.apps_avoided(state) and bool(want)
@@ -246,7 +248,9 @@ def send_queue(state: State, limit: int, first_letters: bool = True, *, first_re
     if first_refs is not None:
         items = [i for i in items if i['label'] == 'request' and i['ref'] in first_refs]
     if scheduled:
-        items = [i for i in items if i['label'] != 'request' or not state['requests'][i['ref']].get('regional_batch')]
+        items = [i for i in items
+                 if not roster.is_ai(state['requests'][i['ref']]['broker'])
+                 and (i['label'] != 'request' or not state['requests'][i['ref']].get('regional_batch'))]
     return sorted([i for i in items if i['label'] != 'request'] + ([i for i in items if i['label'] == 'request'][:max(0, limit)] if first_letters else []), key=refused)
 
 

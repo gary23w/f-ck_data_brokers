@@ -202,7 +202,7 @@ def browse_brokers(state: State) -> None:
     known_places = set().union(*BROKER_REGIONS.values())
     matches = []
     for key, broker in regions.available(state).items():
-        if key.startswith(('app-', 'tel-')) or broker.get('same_as') or broker.get('left_out'):
+        if key.startswith(('app-', 'ai-', 'tel-')) or broker.get('same_as') or broker.get('left_out'):
             continue
         places = set(broker.get('only') or ())
         if (label == 'All brokers' or places.intersection(BROKER_REGIONS.get(label, ()))
@@ -948,7 +948,7 @@ def do_ai(state: State, text: str = '') -> None:
         roster.load_brokers(state)
     prompts.show(roster.ai_providers(state, text))
     print('\n' + roster.AI_PLATFORMS)
-    print('Run "letters --match NAME" for an email route, or "forms --match NAME" for a form-only route. Nothing is sent automatically.')
+    print('Run "letters --match FULL NAME" for an email route, or "forms --match FULL NAME" for a form-only route. Use "skip FULL NAME" to opt out. Nothing is sent automatically or on a schedule.')
 
 
 def apps_menu(state: State) -> None:

@@ -325,6 +325,8 @@ LAW_TEXT['at_gdpr'] = LAW_TEXT['nl_gdpr'] = LAW_TEXT['se_gdpr'] = LAW_TEXT['fr_g
 DEADLINE_DAYS['at_gdpr'] = DEADLINE_DAYS['nl_gdpr'] = DEADLINE_DAYS['se_gdpr'] = DEADLINE_DAYS['fr_gdpr'] = DEADLINE_DAYS['gdpr']
 # These send one letter, word for word. Only the complaint route differs, so a letter that went out follows the route for where you live now.
 EU_LETTER = ('gdpr', 'at_gdpr', 'nl_gdpr', 'se_gdpr', 'fr_gdpr')
+# AI requests use GDPR wherever it applies, including Spain's distinct text.
+GDPR_LAWS = frozenset((*EU_LETTER, 'es_gdpr'))
 
 # Where to complain when a broker refuses. Read from each regulator's own pages.
 REGULATOR = {

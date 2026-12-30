@@ -33,29 +33,31 @@ TEL_FORM = ('Opt me out of the sale and sharing of my personal information and o
 APP_ALL = 'This request covers everything: any account registered to the email address below, everything in it, and any other personal information you hold about me. I understand that this closes the account and cannot be undone. If you need me to confirm it from inside the account, tell me how.'
 
 # AI providers get their own erasure request, not the generic platform/access letter.
-AI_ERASE = (
-    'I expressly request erasure under Article 17(1) GDPR of all personal data concerning me, including account and indirect identifiers, prompts, outputs, uploaded files, feedback, support and safety records, device and usage telemetry, logs, and any pseudonymised or re-identifiable records linked to me. '
-    'This includes personal data in training, fine-tuning, evaluation and model-improvement datasets and derived datasets, where it is linked or linkable to me. Please erase it from those systems and from backups or archives where applicable, and notify every recipient under Article 19 GDPR. '
-    'If you retain any of it, identify the exact data, the specific legal provision relied upon, and the date when it will be deleted.'
+AI_LEGAL = (
+    'I request examination of my personal data collected or used by you for model training. '
+    'For reasons relating to my particular situation, I object under Article 21(1) GDPR to processing based on Article 6(1)(e) or (f), including model training, fine-tuning, evaluation and improvement. '
+    'Where processing is based on consent, I withdraw it under Article 7(3) GDPR. '
+    'I request erasure under Article 17(1) GDPR where a ground in that article is met and no exception in Article 17(3) applies. '
+    'Please identify the legal basis, sources and datasets concerned, and whether the model is anonymous; if it is not, explain the proportionate measures and their calendar.'
 )
-AI_TRAINING = (
-    'Under Article 21(1) GDPR, I object to the processing of my personal data for model training, fine-tuning, evaluation, model improvement, classifier training or related research where it is based on legitimate interests. '
-    'Under Article 7(3) GDPR, I also withdraw any consent I gave for those uses. Stop all future use of my personal data for these purposes. If you rely on compelling legitimate grounds to continue, demonstrate them specifically and explain how they override my rights and freedoms. '
-    'Where Article 18 applies, restrict the processing while this request is examined.'
+AI_DATA = (
+    'This request concerns my own personal data, including, where they concern me, prompts, outputs, uploaded files, feedback, support and safety records, device and usage telemetry, logs, and any training, evaluation or improvement datasets and derived datasets. '
+    'It also covers device inspection, telemetry, fraud-prevention or safety processing concerning me, including device identifiers, hardware, network, security settings and activity counters. '
+    'Please erase the covered data where Article 17 applies, including backups or archives where applicable, and notify every recipient under Article 19 GDPR. If you retain any of it, identify the exact data, the specific legal provision and the deletion date.'
 )
 AI_UMBER = (
-    'Regarding the December 2026 device-inspection test reported as "Umber Finch", if my account or any of my devices was included, I request erasure of all information collected or transmitted about me: hashed or persistent device identifiers, hardware and firmware details, security settings, network and proxy information, region settings, activity counters, and any derived records. '
+    'For Anthropic specifically, regarding the December 2026 device-inspection test reported as "Umber Finch", if my account or any of my devices was included, I request erasure of all information collected or transmitted about me, including hashed or persistent device identifiers, hardware and firmware details, security settings, network and proxy information, region settings, activity counters, and derived records. '
     'Please confirm whether my account or device was included, when any execution occurred, and when the data was deleted, including copies in logs, backups and recipient systems. The presence of a file named Umber Finch is not, by itself, proof that data was collected; I ask you to distinguish presence, activation, execution and transmission.'
 )
 AI_ACCOUNT = (
-    'This request does not ask you to close my account. It asks you to stop the training uses above and to erase personal data where Article 17 applies. If erasure would affect a service I explicitly request, explain the legal basis and the minimum information that must be retained.'
+    'This request does not ask you to close my account. Please retain only the minimum account information strictly necessary to provide the service I explicitly request or to meet a legal obligation, and identify any such retention and its legal basis.'
 )
 AI_RESPONSE = (
     'Please respond within one month of receipt under Article 12(3) GDPR, with confirmation of the action taken and its date. If you refuse any part, state the specific legal grounds and the complaint route available under Article 77 GDPR. If you need to verify my identity, ask only for information strictly necessary under Article 12(6) GDPR.'
 )
 AI_FORM = (
-    'I request erasure under Article 17 GDPR and objection under Article 21(1) GDPR to all processing of my personal data for model training, fine-tuning, evaluation or improvement, including training and derived datasets. '
-    'I also request erasure of any data concerning me collected by the reported Umber Finch device-inspection test, including device identifiers, hardware, network, security settings and activity counters. Stop future training use, notify recipients under Article 19, and explain any retained data and its legal basis. This is not a request to close my account.'
+    'I request examination of my personal data collected or used for model training. For reasons relating to my particular situation, I object under Article 21(1) GDPR where processing is based on Article 6(1)(e) or (f), and I withdraw consent under Article 7(3) where it is the legal basis. '
+    'I request erasure under Article 17 where a ground applies and no exception applies, including training and derived datasets, device and usage telemetry, and any device-inspection or fraud-prevention data concerning me. Stop future training use, notify recipients under Article 19, and explain the legal basis and deletion date for any retained data. This is not a request to close my account.'
 )
 
 
@@ -178,16 +180,18 @@ def german_letter(profile: Profile, ref: str) -> tuple[str, str]:
 
 def ai_letter(profile: Profile, broker: Broker, law: str, ref: str) -> tuple[str, str]:
     """A formal erasure and training-objection request for an AI provider, never an access-only or account-closure letter."""
-    if law not in laws.EU_LETTER:
+    if law not in laws.GDPR_LAWS:
         raise errors.Oops('AI provider requests are only available for GDPR/EEA profiles. Choose a GDPR jurisdiction in setup; nothing was written.')
     subject = laws.LAW_NAME[law] + ' — training data and personal data from ' + profile['name'] + ' [' + ref + ']'
-    body = '\n\n'.join([
+    parts = [
         'To the privacy contact at ' + broker['name'] + ',',
         'I am ' + profile['name'] + '. This is my own request about my own personal information.',
-        laws.request_text(law),
-        AI_ERASE,
-        AI_TRAINING,
-        AI_UMBER,
+        AI_LEGAL,
+        AI_DATA,
+    ]
+    if broker.get('ai_umber_finch'):
+        parts.append(AI_UMBER)
+    parts += [
         AI_ACCOUNT,
         'Details, provided only so that you can locate and erase my records:\n' + '\n'.join(details(profile)),
         *filter(None, [person.own_domain_note(profile), person.reply_only_note(profile)]),
@@ -195,7 +199,8 @@ def ai_letter(profile: Profile, broker: Broker, law: str, ref: str) -> tuple[str
         AI_RESPONSE,
         'Reference ' + ref + '.',
         profile['name'],
-    ])
+    ]
+    body = '\n\n'.join(parts)
     return subject, body
 
 
@@ -325,9 +330,10 @@ def final_notice(profile: Profile, broker: Broker, law: str, request: Request) -
 
 def form_text(profile: Profile, law: str, ref: str, key: str = '') -> str:
     if key.startswith('ai-'):
-        if law not in laws.EU_LETTER:
+        if law not in laws.GDPR_LAWS:
             raise errors.Oops('AI provider forms are only available for GDPR/EEA profiles. Choose a GDPR jurisdiction in setup; nothing was written.')
-        return AI_FORM + ' Reference ' + ref + '. ' + profile['name']
+        text = AI_FORM + (' ' + AI_UMBER if key == 'ai-anthropic' else '')
+        return text + ' Reference ' + ref + '. ' + profile['name']
     if profile.get('place') in regions.PLACES:
         return regional_body(profile, law, ref, regions.reviewed(profile['place']).get(key))
     if regions.private_form({}, key):

@@ -493,7 +493,8 @@
    "export_url": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
    "evidence": "https://www.anthropic.com/legal/privacy",
    "checked": "2026-12-30",
-   "only": ["eu"]
+   "only": ["eu"],
+   "ai_umber_finch": true
   },
   {
    "name": "OpenAI",

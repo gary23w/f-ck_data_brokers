@@ -170,7 +170,8 @@ def read_more(problems: list[str] | None = None) -> dict[str, Broker]:
                 brokers[key] = {'name': name[:200], 'email': email, 'website': str(entry.get('website') or '')[:300], 'rights_url': str(entry.get('rights_url') or '')[:300], 'source': source,
                                 **{k: addresses.web_address(entry.get(k)) for k in ('delete_url', 'export_url') if addresses.web_address(entry.get(k))},
                                 **({'only': sorted(set(entry.get('only') or COUNTRY_PLACES[entry['country']]) & set(laws.PLACES))} if entry.get('only') or entry.get('country') in COUNTRY_PLACES else {}),
-                                **({'business': True} if entry.get('business') is True else {}), **({'ai': True} if group == 'ai_providers' else {})}
+                                **({'business': True} if entry.get('business') is True else {}), **({'ai': True} if group == 'ai_providers' else {}),
+                                **({'ai_umber_finch': True} if entry.get('ai_umber_finch') is True else {})}
                 # Some published email routes specify the wording to use in the subject (issue 24).
                 if group in ('brokers', 'carriers') and email and entry.get('request_subject'):
                     brokers[key]['request_subject'] = ' '.join(addresses.printable(entry['request_subject']).split())[:150]

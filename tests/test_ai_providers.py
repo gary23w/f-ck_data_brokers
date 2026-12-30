@@ -11,10 +11,12 @@ from .support import FdbCase
 
 
 class AIProviderTests(FdbCase):
-    def load_ai(self):
+    def load_ai(self, place='eu'):
         registry.APPS_LIST = self.platforms
-        found = registry.read_more()
-        self.person('eu')
+        old = json.loads(registry.BUNDLED_LIST.read_text(encoding='utf-8'))
+        data, _ = registry.gather(old, fetcher=lambda url, known=None: (None, known))
+        found = registry.usable(data['brokers'])
+        self.person(place)
         roster.take(self.state, found)
         return found
 
@@ -49,9 +51,9 @@ class AIProviderTests(FdbCase):
         body = request['body']
         self.assertIn('Article 17', request['subject'])
         self.assertIn('training data', request['subject'])
-        self.assertIn('I expressly request erasure', body)
+        self.assertIn('I request examination', body)
         self.assertIn('Article 21(1)', body)
-        self.assertIn('withdraw any consent', body)
+        self.assertIn('Article 7(3)', body)
         self.assertIn('training, fine-tuning, evaluation', body)
         self.assertIn('derived datasets', body)
         self.assertIn('Umber Finch', body)
@@ -59,17 +61,14 @@ class AIProviderTests(FdbCase):
         self.assertIn('does not ask you to close my account', body)
         self.assertNotIn('This request covers everything', body)
         self.assertNotIn('closes the account and cannot be undone', body)
-        self.assertIn('privacy@anthropic.com', Path(request['draft']).read_text(encoding='utf-8'))
+        self.assertIn(self.state['brokers']['ai-anthropic']['email'], Path(request['draft']).read_text(encoding='utf-8'))
         broker = self.state['brokers']['ai-anthropic']
         profile = self.state['profile']
         self.assertEqual(templates.first_letter(profile, broker, 'gdpr', 'req-ai-test', True),
                          templates.first_letter(profile, broker, 'gdpr', 'req-ai-test', False))
 
     def test_ai_requests_are_gdpr_only(self):
-        registry.APPS_LIST = self.platforms
-        found = registry.read_more()
-        self.person('california')
-        roster.take(self.state, found)
+        self.load_ai('california')
         self.assertEqual(tracker.prepare(self.state, 5, 'Anthropic'), [])
         self.assertEqual(tracker.prepare_forms(self.state, 5, 'Mistral AI'), [])
         with self.assertRaises(errors.Oops):
@@ -86,6 +85,6 @@ class AIProviderTests(FdbCase):
         self.assertEqual(request['via'], 'form')
         self.assertIn('Article 17', request['body'])
         self.assertIn('Article 21(1)', request['body'])
-        self.assertIn('Umber Finch', request['body'])
+        self.assertNotIn('Umber Finch', request['body'])
         self.assertIn('not a request to close my account', request['body'])
         self.assertNotIn('This request covers everything', request['body'])
