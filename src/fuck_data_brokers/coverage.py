@@ -62,6 +62,10 @@ def choice(text: object) -> dict[str, str]:
     key = plain(text)
     place = regions.alias(text) or next((k for k, (name, _) in laws.PLACES.items() if key in (plain(k), plain(name))), '')
     if place:
+        if place in laws.EU_PLACES and place not in markets()['places']:
+            code = country_names().get(key) or country_names().get(plain(laws.PLACES[place][0]))
+            if code in EEA:
+                return {'place': 'eu', 'batch_country': code}
         return {'place': place}
     code = country_names().get(key)
     if code and code in markets()['countries'] and code not in ('US', 'CA'):
@@ -114,6 +118,8 @@ def resolve(place: Any, country: Any, region: Any) -> str:
             return code
         raise errors.Oops(CHECK)
     expected = markets()['places'].get(place)
+    if not expected and place in laws.EU_PLACES:
+        expected = country_names().get(plain(laws.PLACES[place][0]), '')
     if not expected or (code and code != expected):
         raise errors.Oops(CHECK)
     return expected

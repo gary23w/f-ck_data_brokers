@@ -256,6 +256,7 @@
    "export_url": "https://help.openai.com/en/articles/7730893-data-controls-faq",
    "name": "OpenAI",
    "rights_url": "https://privacy.openai.com/",
+   "same_as": "ai-openai",
    "source": "platform, read on its own pages",
    "website": "https://openai.com"
   },
@@ -466,6 +467,42 @@
    "rights_url": "https://privacyportal.onetrust.com/webform/65962359-ef0d-4399-9db4-572d06de08aa/f277f9f7-bfee-4233-815e-80e290139bc2",
    "source": "platform, read on its own pages",
    "website": "https://www.zoom.com"
+  },
+  "ai-anthropic": {
+   "ai": true,
+   "ai_umber_finch": true,
+   "email": "privacy@anthropic.com",
+   "export_url": "https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings",
+   "name": "Anthropic",
+   "only": [
+    "eu"
+   ],
+   "rights_url": "https://www.anthropic.com/legal/privacy",
+   "source": "AI provider, read on its own pages",
+   "website": "https://www.anthropic.com"
+  },
+  "ai-mistral-ai": {
+   "ai": true,
+   "email": "",
+   "name": "Mistral AI",
+   "only": [
+    "eu"
+   ],
+   "rights_url": "https://mistral.ai/en/contact",
+   "source": "AI provider, read on its own pages",
+   "website": "https://mistral.ai"
+  },
+  "ai-openai": {
+   "ai": true,
+   "email": "dsar@openai.com",
+   "export_url": "https://help.openai.com/en/articles/7730893-data-controls-faq",
+   "name": "OpenAI",
+   "only": [
+    "eu"
+   ],
+   "rights_url": "https://privacy.openai.com/",
+   "source": "AI provider, read on its own pages",
+   "website": "https://openai.com"
   },
   "ca-1000": {
    "email": "privacy@01advertising.com",

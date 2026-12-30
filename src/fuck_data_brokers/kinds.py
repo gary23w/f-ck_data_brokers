@@ -24,6 +24,7 @@ TYPES = {
     'risk': 'identity checks, fraud, credit, background and debt tracing',
     'health': 'sell data about patients, health or care professionals',
     'platform': 'social media, shops and big tech you may have an account with',
+    'ai-provider': 'AI providers: GDPR erasure and objection to model training',
     'phone-company': 'phone carriers',
     'other': 'sell data in another way',
     'unsorted': 'not settled from the company\'s own pages yet',
@@ -47,6 +48,8 @@ def shipped() -> dict[str, Any]:
 
 
 def kind(key: str, broker: Broker) -> str:
+    if key.startswith('ai-'):
+        return 'ai-provider'
     if key.startswith('app-'):
         return 'platform'
     if key.startswith('tel-'):

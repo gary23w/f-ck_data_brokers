@@ -102,6 +102,16 @@ pip install fuck-data-brokers
 
 Then type `fuck-data-brokers` wherever this page says `python fuck_data_brokers.py`. Update with `pip install -U fuck-data-brokers`.
 
+## AI providers: erasure and training objection
+
+The `ai_providers` list in `src/fuck_data_brokers/data/platforms.json` is separate from data brokers and from the other `app-*` platforms. It currently covers Anthropic, OpenAI and Mistral AI, using only contact routes published by the companies. AI entries use `ai-*` keys and the type `ai-provider`.
+
+Run `python fuck_data_brokers.py ai` to see their privacy routes. For writing, use the **exact full provider name or stable `ai-*` key**; partial matches are not accepted. Use `letters --match "Anthropic"` for an email route or `forms --match "Mistral AI"` for a form-only route. Use `skip "Full provider name"` to opt out. Nothing is sent automatically, and `auto --send` excludes all `ai-*` letters and follow-ups; review and send manually if you choose. These requests are available for every EU/EEA jurisdiction, using the national text where available and the generic GDPR text otherwise. `--everything` does not apply to AI providers and never closes their account.
+
+The letter asks for erasure under Article 17 where a ground applies, objection to future training and improvement uses under Article 21(1), withdrawal of consent under Article 7(3), and notification of recipients under Article 19. It covers your own data, training and derived datasets, device and usage telemetry, and device-inspection or fraud-prevention data. The Umber Finch paragraph is included only for Anthropic. The letter asks for the legal basis, sources and datasets, the model's anonymity status, and proportionate measures if it is not anonymous; it does not promise that already-trained model weights can simply be deleted.
+
+Official background: [Anthropic's account of the December 2026 test](https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude), [Anthropic's training-data rights notice](https://privacy.claude.com/en/articles/15865314-privacy-rights-requests-relating-to-anthropic-s-training-data), and [Anthropic's model-improvement controls](https://privacy.claude.com/en/articles/12109829-how-do-i-change-my-model-improvement-privacy-settings). The MCP tool `fdb_ai` exposes the same separate list.
+
 ## Sending the letters, for free
 
 You do not need to pay for an email service. Pick whichever is easier.
@@ -370,6 +380,31 @@ Pick where you live in setup. The tool uses that choice to select local brokers 
 | Netherlands | GDPR, Articles 17, 19 and 21 | [Autoriteit Persoonsgegevens (AP)](https://www.autoriteitpersoonsgegevens.nl/een-tip-of-klacht-indienen-bij-de-ap) |
 | Sweden | GDPR, Articles 17, 19 and 21 | [Integritetsskyddsmyndigheten (IMY)](https://www.imy.se/en/individuals/forms-and-e-services/report-incorrect-processing-of-your-personal-data/) |
 | France | GDPR, Articles 17, 19 and 21 | [Commission nationale de l'informatique et des libertés (CNIL)](https://www.cnil.fr/fr/adresser-une-plainte) |
+| Belgium | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Bulgaria | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Croatia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Cyprus | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Czechia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Denmark | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Estonia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Finland | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Germany | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Greece | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Hungary | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Iceland | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Ireland | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Italy | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Latvia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Liechtenstein | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Lithuania | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Luxembourg | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Malta | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Norway | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Poland | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Portugal | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Romania | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Slovakia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
+| Slovenia | GDPR, Articles 17, 19 and 21 | Your national data protection authority |
 | United Kingdom | UK GDPR, Articles 17, 19 and 21 | Information Commission's Office (ICO) |
 | Brazil | LGPD, Article 18 | ANPD |
 | Australia | Privacy Act 1988, Australian Privacy Principles 7 and 11 | Office of the Australian Information Commissioner |
