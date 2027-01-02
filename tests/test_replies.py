@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import re
 import textwrap
 import time
 from pathlib import Path
@@ -2330,3 +2331,46 @@ class ReplyTests(FdbCase):
                      'At this time, Example Maps is subject to state omnibus privacy statutes in Connecticut, Nebraska, and Texas. As described in our Privacy Policy, '
                      'we honor verified requests to exercise privacy rights received from residents of these states.'):
             self.assertEqual(replies.classify(text), 'unclear', text)
+
+    def test_a_later_answer_about_what_was_deleted_is_no_deletion(self):
+        first = ('Thank you for your request. As a first step, we have added the email details you gave us to our suppression list, which blocks them from use in our marketing. '
+                 'The rest of your request will take longer. ')
+        longer = 'Because of that complexity, we are extending the time for our full response by up to two months. '
+        tells = 'That letter will tell you whether we held any data about you, what we deleted, and our answer to the other points in your request.'
+        for text in (first + longer + tells, first + tells, first + longer):
+            self.assertEqual(replies.classify(text), 'suppressed', text)
+        for text in ('Our full answer will set out what we deleted.', 'We will inform you which records we have deleted.', 'Our next letter will explain how we deleted your data.',
+                     'We have deleted your data from our main system. We are extending the deadline for the remaining systems by two months.',
+                     'We found no records matching your email address. We need to extend the response period by two months to search our backups.'):
+            self.assertNotIn(replies.classify(text), ('done', 'no_record'), text)
+        for text in ('We have deleted your data. This email will tell you nothing else.', 'We have deleted your data and will inform you of any change.',
+                     'We extended the deadline in May. We have now deleted your data.'):
+            self.assertEqual(replies.classify(text), 'done', text)
+
+    def test_no_data_relating_to_you_is_on_record(self):
+        start = 'In response to your request, received at our address bajas@example.com / dpo@example.com, we inform you that, after checking our systems against the details provided, '
+        end = (' The information provided in your communication will be retained solely to demonstrate that your request has been duly dealt with. '
+               'The data will be retained for as long as necessary to deal with any claims. You may contact our Data Protection Officer or request further information on data protection by writing to dpo@example.com.')
+        for text in ('no personal data relating to you is on record.', 'no personal data about you is currently stored in our systems.', 'no records concerning you were found.',
+                     'no information on you has been found in our databases.', 'no personal data relating to you is held by us.'):
+            self.assertEqual(replies.classify(start + text + end), 'no_record', text)
+        for text in ('If no personal data relating to you is on record, we will close your request.', 'We cannot confirm that no personal data relating to you is on record.',
+                     'So far, no personal data relating to you was found.', 'We will tell you once no personal data relating to you is on record.',
+                     'No personal data relating to you is held longer than necessary.', 'No personal data relating to you is held in our marketing database.',
+                     'No personal data relating to you is on record other than your email address.', 'No personal data relating to you is stored outside the EU.',
+                     'An initial search shows that no personal data relating to you is on record.', 'You asked us to confirm that no personal data relating to you is on record.',
+                     'No personal data relating to you was found. We are still searching our archives.', 'No records of your request were found.',
+                     'Is it true that no personal data relating to you is on record?'):
+            self.assertNotIn(replies.classify(text), ('no_record', 'done'), text)
+        self.assertEqual(replies.classify('No personal data relating to you is on record. Please send us a copy of your ID so we can search again.'), 'wants_id')
+
+    def test_the_rules_for_later_answers_and_nothing_on_record_read_long_replies_in_time(self):
+        for text in ('no personal data relating to you is ' * 3000, 'a. ' * 30000, 'we are extending the time ' * 4000, 'will tell you ' * 7000, 'no data about you is held ' * 4000):
+            started = time.monotonic()
+            replies.classify(text)
+            self.assertLess(time.monotonic() - started, timed_budget(5, 20), text[:60])
+        for text in ('a.b' * 30000, 'a. ' * 30000, 'no data about you is held ' * 4000, 'we are extending the ' * 4000):
+            started = time.monotonic()
+            for rule in (replies.NONE_ON_RECORD, replies.EXTENDED, replies.WILL_TELL):
+                re.sub(rule, ' ', text)
+            self.assertLess(time.monotonic() - started, timed_budget(2, 8), text[:60])
