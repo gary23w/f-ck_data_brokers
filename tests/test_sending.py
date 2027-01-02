@@ -10,7 +10,7 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-from fuck_data_brokers import clock, commands, errors, laws, mcp_server, menu, outbound, pages, person, prompts, records, replies, roster, storage, templates, tracker
+from fuck_data_brokers import clock, commands, errors, laws, mcp_server, menu, outbound, pages, person, prompts, records, regions, replies, roster, storage, templates, tracker
 
 from .support import FdbCase, REGISTRY
 
@@ -253,6 +253,21 @@ class BrokerAddressTests(FdbCase):
         self.assertEqual(sorted(m['From'] for m in seen['messages']), sorted(froms.values()))
         self.assertTrue(all(m['Message-ID'].endswith('@optout.example.net>') for m in seen['messages']))
         self.assertTrue(all(m['Bcc'] == 'avery@example.com' for m in seen['messages']), 'you get your own copy')
+
+    def test_brokers_with_no_latin_letters_in_their_name_do_not_share_an_address(self):
+        # Seven companies on the China list take letters by email and are named in Chinese only: all seven were written from broker@.
+        person.set_profile(self.state, 'Avery Exampleton', 'avery@example.com', '', '', '', 'china', alias_domain='optout.example.net')
+        roster.load_regional(self.state)
+        named = [b['name'] for b in regions.reviewed('china').values() if b.get('email') and not any(c.isascii() and c.isalnum() for c in b['name'])]
+        self.assertGreater(len(named), 1)
+        froms = {}
+        for name in named:
+            request, = tracker.prepare(self.state, 1, name)
+            froms[name] = next(line for line in Path(request['draft']).read_text(encoding='utf-8').splitlines() if line.startswith('From: '))
+        self.assertEqual(len(set(froms.values())), len(named), froms)
+        self.assertEqual(froms['启信宝'], 'From: qixin-com@optout.example.net', 'named after the domain they answer at')
+        profile = self.state['profile']
+        self.assertEqual(person.for_broker(profile, {'name': '启信宝', 'email': ''})['email'], 'broker@optout.example.net', 'nothing to name it after')
 
     def test_without_a_domain_nothing_changes_and_a_bad_domain_is_refused(self):
         self.person()
