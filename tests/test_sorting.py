@@ -199,6 +199,48 @@ class SortTests(FdbCase):
         self.assertIn('Filed.done', boxes)
         self.assertEqual(list(boxes['INBOX']), [])
 
+    def test_folder_path_rejects_empty_or_conflicting_delimiter(self):
+        self.assertEqual(mailsort.folder_path('Data brokers', 'done', ''), '')
+        self.assertEqual(mailsort.folder_path('Data.brokers', 'done', '.'), '')
+        self.assertEqual(mailsort.folder_path('Data.', 'done', '.'), '')
+        self.assertEqual(mailsort.folder_path('Data:brokers', 'done', ':'), '')
+        self.assertEqual(mailsort.folder_path('Data.brokers', 'done', '/'), 'Data.brokers/done')
+
+    def test_a_parent_containing_the_servers_delimiter_files_nothing_and_leaves_nested_folders_alone(self):
+        request = self.sent_request()
+        sender = self.state['brokers'][request['broker']]['email']
+        self.enable('Data.brokers')
+        existing = self.raw_mail('news@example.org', 'Existing', 'Stay put.', '<keep@example.com>')
+        Mailbox, boxes, calls = self.mailbox({
+            'INBOX': {b'1': self.raw_mail(sender, 'Re: ' + request['ref'], 'We have deleted your data.', '<sep@example.com>')},
+            'Data.brokers.done': {b'1': existing},
+        }, delimiter='.')
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        report = {}
+        found = inbound.inbox(self.state, 'app-password-for-test', Mailbox, report=report)
+        self.assertEqual([item['kind'] for item in found], ['done'])
+        self.assertEqual(report['filed'], 0)
+        self.assertEqual(len(report['sort_notes']), 1, report['sort_notes'])
+        self.assertIn('Data.brokers', report['sort_notes'][0])
+        self.assertIn('"."', report['sort_notes'][0])
+        self.assertEqual(list(boxes['INBOX']), [b'1'])
+        self.assertEqual(list(boxes['Data.brokers.done']), [b'1'])
+        self.assertFalse(any(call[0] == 'create' or call[:2] == ('uid', 'MOVE') for call in calls))
+        self.assertFalse(any(call[0] == 'select' and call[1] == 'Data.brokers.done' for call in calls))
+
+    def test_a_parent_with_a_dot_still_files_when_the_server_uses_slashes(self):
+        request = self.sent_request()
+        sender = self.state['brokers'][request['broker']]['email']
+        self.enable('Data.brokers')
+        Mailbox, boxes, _ = self.mailbox({'INBOX': {b'1': self.raw_mail(sender, 'Re: ' + request['ref'], 'We have deleted your data.', '<slash@example.com>')}}, delimiter='/')
+        os.environ['FDB_IMAP_HOST'] = 'imap.example.com'
+        report = {}
+        inbound.inbox(self.state, 'app-password-for-test', Mailbox, report=report)
+        self.assertEqual(report['filed'], 1)
+        self.assertEqual(report['sort_notes'], [])
+        self.assertIn('Data.brokers/done', boxes)
+        self.assertEqual(list(boxes['INBOX']), [])
+
     def test_already_read_mail_you_must_read_stays_in_the_inbox(self):
         request = self.sent_request()
         raw = self.raw_mail('other@somewhere-else.example', 'Re: ' + request['ref'], 'Please reply.', '<odd-later@example.com>')

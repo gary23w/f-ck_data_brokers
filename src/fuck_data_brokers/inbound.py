@@ -772,6 +772,8 @@ def imap_root(box: imaplib.IMAP4, offers: set[str], parent: str, delim: str, lis
         told, root, delim = imap_namespace(box, delim)
     if not delim:
         return '', ''
+    if delim in parent:
+        return root, delim
     below = 'INBOX' + delim
     others = [name for name in names if name != 'INBOX']
     if not told and delim == '.' and others and all(name.startswith(below) for name in others):
@@ -1188,19 +1190,33 @@ def inbox(state: State, password: str | None = None, connect: Callable[..., imap
             def file_all(memory, offers, root, delim, is_status, made):
                 nonlocal filed
                 parent = root + sorting['parent']
+                want_file = False
                 by_folder: dict[str, list[tuple[str, str, str, str]]] = {}  # source -> (uid, validity, destination, key)
                 for (source, uid, validity), item, key, _inside in filing:
                     if not mailsort.to_file(item, is_status(mailbox_key(source))):
                         continue
-                    dest = mailsort.folder_path(sorting['parent'], mailsort.status_folder(state, item), delim)
+                    leaf = mailsort.status_folder(state, item)
+                    if not leaf:
+                        continue
+                    want_file = True
+                    dest = mailsort.folder_path(sorting['parent'], leaf, delim)
                     dest = root + dest if dest else ''
                     if dest and mailbox_key(source) != dest:
                         by_folder.setdefault(source, []).append((uid, validity, dest, key))
+                if not want_file:
+                    return
+                if not delim:
+                    note('Your mail server has no subfolders, so no mail was filed. It was left where it is.')
+                    return
+                if delim in sorting['parent']:
+                    note(
+                        'The folder name "' + addresses.printable(sorting['parent'])
+                        + '" contains this mail server\'s folder separator ("' + addresses.printable(delim)
+                        + '"), so no mail was filed. Choose another folder with "sort --folder" or FDB_SORT_FOLDER.'
+                    )
+                    return
                 if by_folder and not offers & {'MOVE', 'IMAP4REV2'}:  # RFC 6851, and part of IMAP4rev2
                     note('Your mail server does not offer the MOVE command, so no mail was filed. It was left where it is.')
-                    return
-                if by_folder and not delim:
-                    note('Your mail server has no subfolders, so no mail was filed. It was left where it is.')
                     return
                 for source, moves in by_folder.items():
                     validity, shown = moves[0][1], addresses.printable(plain_mailbox(source))
@@ -1258,12 +1274,18 @@ def inbox(state: State, password: str | None = None, connect: Callable[..., imap
                         delim, listed = listed_mailboxes(box)
                         offers = imap_offers(box)
                         root, delim = imap_root(box, offers, sorting['parent'], delim, listed)
+                        parent_has_delim = bool(delim) and delim in sorting['parent']
                         filed_into = root + sorting['parent']
                         prefix = filed_into + delim
                         wanted_leaves = set(mailsort.status_keys())
 
                         def is_status(key):
-                            return bool(delim) and key.startswith(prefix) and key[len(prefix):] in wanted_leaves
+                            return (
+                                bool(delim)
+                                and not parent_has_delim
+                                and key.startswith(prefix)
+                                and key[len(prefix):] in wanted_leaves
+                            )
                         done_with = {mailbox_key(wire) for _name, wire in folders}
                         for wire in listed:
                             key = mailbox_key(wire)

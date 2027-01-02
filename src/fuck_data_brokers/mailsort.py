@@ -118,9 +118,12 @@ def status_folder(state: State, item: dict[str, Any]) -> str:
 
 
 def folder_path(parent: str, leaf: str, delimiter: str = '/') -> str:
-    if not LEAF.fullmatch(leaf):
+    if not delimiter or not LEAF.fullmatch(leaf):
         return ''
-    return parent_name(parent) + delimiter + leaf
+    clean = parent_name(parent)
+    if delimiter in clean:
+        return ''
+    return clean + delimiter + leaf
 
 
 def status_keys() -> tuple[str, ...]:
