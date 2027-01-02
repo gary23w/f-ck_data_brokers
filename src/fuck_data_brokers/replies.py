@@ -216,6 +216,17 @@ NOTHING_LOCATED = (
     r'|\b(?:we|i|but|and) do not have (?:these|those|your) (?:personal )?(?:details|data|information|records?) (?:in|on|within) our (?:systems?|records|databases?|files)'
     r'|\b(?:we|i) have not been able to (?:locate|find|identify)(?: or (?:locate|find|identify|verify))? any personal(?:ly identifiable)? (?:information|data) (?:associated with|relating to|about|on) you)'
     r'(?: (?:in|on|within) (?:our|its|their) (?:systems?|records|databases?|files))?(?= *(?:[.!;]|$))')
+# "We inform you that, after checking our systems against the details provided, no personal data relating to you is on record":
+# the noun first and you named outright. The whole sentence has to say it flatly: one with a condition, a doubt, an exception
+# or a search still going on closes nothing, nor does "is held longer than necessary" or "is held in our marketing database".
+# A point inside an address or a number ("dpo@example.com") does not end the sentence.
+IN_SENTENCE = r'(?:[^.!?;]|\.(?=\w))'
+NONE_ON_RECORD = (
+    r'(?:^|(?<=[.!?;] ))(?!' + IN_SENTENCE + r'{0,500}?\b(?:if|whether|unless|until|once|when|where|while|before|without|because|since|yet|so far|still|only|but|except|apart|aside|other|although|though'
+    r'|should|would|could|may|might|must|will|cannot|can ?not|not|unable|n[o\'’]t|believe|think|assum\w*|claim\w*|ask\w*|assur\w*|ensur\w*|verif\w*|please|preliminary|initial|first)\b)'
+    + IN_SENTENCE + r'{0,400}?\bno (?:personal )?(?:data|information|records?) (?:relating to|related to|about|concerning|regarding|pertaining to|of|on|for|associated with|linked to|matching|belonging to) (?:you|your person)'
+    r' (?:(?:is|are|was|were) (?:currently |presently )?|(?:has|have) been )(?:held|stored|kept|found|located|identified|recorded|registered|on (?:record|file))'
+    r'(?: (?:in|on|within|by) (?:us|(?:any of )?(?:our|its|their) (?:systems?|records|databases?|files)))?(?= *(?:[!;]|\.(?!\w)|$))')
 # Issue 199: "Because [company] acts solely as a service provider with respect to this information, we are not able to act on
 # your request directly, and we have forwarded your request to the relevant organizations". It read as done, but nothing was
 # deleted. Only said outright of your request: "where we act as a service provider, we cannot act on your request" stands under
@@ -362,6 +373,7 @@ REPLY_RULES = [
                   r'(?: (?:that )?(?:you (?:have )?)?(?:provided|gave|supplied|sent))? (?:is|are|was|were) (?:currently |presently )?' + KEPT + r'(?:(?:, (?:(?:or|and) )?| (?:or|and) )' + KEPT + r')*'
                   r'(?: by (?:us|(?:the|our) (?:company|organi[sz]ation)(?: (?!(?:for|after|before|beyond|but|except|in|longer|only|other|outside|than|unless|with|without)\b)[\w&\'’-]+){0,5}))?'
                   r'(?: (?:in|on|within) (?:our|its|their) (?:systems?|records|databases?|files))?(?= *(?:[.!?;]|$)|,? and (?:no|we|your|there)\b)'),
+    ('no_record', NONE_ON_RECORD),
     # Issue 199: "[Company] does not maintain any report related to you or that includes your personal information", and
     # "we do not have a name-based consumer record that can be located, deleted, or placed on a permanent suppression list
     # using the personal identifiers provided in your request". A report or record about you, to the end of the sentence, or
@@ -612,6 +624,10 @@ SEARCH_CONTINUES = (r'\b(?:we(?: are|[\'’]re)|our team is) (?:still )?(?:check
                     r'(?! (?:your|the|any|this|that) (?:concerns?|appeals?|objections?|complaints?|disputes?)\b)'
                     r'|\b(?:search|investigation|review) (?:continues|is (?:still )?(?:ongoing|in progress|underway))\b'
                     r'|\b(?:request|case) (?:remains|is still) open\b')
+# "We are extending the time for our full response by up to two months": whatever else the reply says is done or not found, they
+# say themselves that the answer is still to come. Only said of now: "we extended the deadline in May" may be over.
+EXTENDED = (r'\b(?:we(?: are|[\'’]re| hereby| must| need to| have to| will(?: need to)?|[\'’]ll(?: need to)?)|(?:we )?(?:are|is) (?:therefore|hereby|also|now)|i am) (?:therefore |hereby |also |now )?'
+            r'extend(?:ing)? (?:the|our|this|your) (?:[\w-]+ ){0,3}?(?:time(?:frame|line|limit)?|deadline|period|response|term)\b')
 # "If you received an SMS on an Italian number, reply with that number. We will check which campaign it belongs to": a check
 # that waits for something you may send is an offer, not a search going on. It counts as an offer only when the sentence
 # just before asks you to send something to check (a number, an ID, details) and the check opens the next sentence. "If you
@@ -643,6 +659,10 @@ NEXT_TIME = r'\b(?:for|in|with) (?:any |all )?(?:future|further|other|new|subseq
 # Set aside from the promise to the end of its sentence; "we can confirm it has been deleted" and "it has been deleted,
 # and you will receive a confirmation" still say it happened.
 WILL_TELL = r'\b(?:will|[\'’]ll|shall) (?:send|e-?mail|notify|write|confirm|let you know|receive)\b[^.!?;]*'
+# "That letter will tell you whether we held any data about you, what we deleted, and our answer to the other points" tells what
+# a later letter will say: it read as done, and nothing had been deleted.
+WILL_TELL += (r'|\b(?:will|[\'’]ll|shall) (?:also |then )?(?:tell|inform|advise|show|update) you\b[^.!?;]*'
+              r'|\b(?:will|[\'’]ll|shall) (?:also |then )?(?:set out|explain|detail|describe|list|state|say|specify|outline|include|cover) (?:whether|if|what|which|how)\b[^.!?;]*')
 # An out-of-office note says "unable to respond" or "cannot process email" about the sender's week, not about the request.
 AUTOMATIC = r'(?:(?:re|fwd?|aw|tr) ?: ?)*(?:auto(?:matic)?[- ]?(?:reply|response)|out of (?:the )?office) ?:'
 # Separate thanks and optional offers from a new request for a postal identifier.
@@ -770,7 +790,7 @@ ONLY_RESIDENTS = r'\brequests?\b[^.!?;]{0,120}?\b(?:received |submitted |made )?
 # where the address goes, so the reply asks for the form and not for an answer with the address in it.
 FORM_ASKS = (r'(?:^|(?<=[.!?;:] ))please (?:complete|fill (?:in|out)|submit) (?:our|the) (?:[\w-]+ ){0,3}?(?:request|opt[- ]?out|deletion|removal) form '
              r'(?:using|via|through|at) (?:the|this) (?:following )?(?:link|page)(?: below)? and (?:provide|include|enter|give) your\b')
-NOT_IF = {'received': ONLY_RESIDENTS, 'wants_details': FORM_ASKS + '|' + NOT_BY_EMAIL, 'done': DENIED + '|' + HEDGED + '|' + NOTHING_TO_DELETE + '|' + ONLY_A_PROVIDER, 'no_record': HEDGED + '|' + SEARCH_CONTINUES,
+NOT_IF = {'received': ONLY_RESIDENTS, 'wants_details': FORM_ASKS + '|' + NOT_BY_EMAIL, 'done': DENIED + '|' + HEDGED + '|' + NOTHING_TO_DELETE + '|' + ONLY_A_PROVIDER + '|' + EXTENDED, 'no_record': HEDGED + '|' + SEARCH_CONTINUES + '|' + EXTENDED,
           'suppressed': DENIED + '|' + HEDGED + r'|' + STILL_OPEN_WORDS
                         + r'|\b(?:unsuccessful|failed|not (?:yet )?(?:been )?(?:blocked|opted out|successful))\b'
                         + r'|' + SUPPRESSION + r'(?: of [^.!?;]{0,120}?)? *(?:\?|(?:only )?(?:if|once|when|after|unless)\b)'}
