@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from . import errors, laws, regions
+from . import addresses, errors, laws, regions
 from .shapes import Broker, Profile, State
 
 
@@ -193,7 +193,8 @@ def for_broker(profile: Profile, broker: Broker) -> Profile:
     if not profile.get('alias_domain'):
         return profile
     words = [w for w in re.findall(r'[a-z0-9]+', str(broker.get('name', '')).lower().replace('.', '')) if w not in LEGAL]
-    local = '-'.join(words[:3])[:40].strip('-') or 'broker'
+    # A name with no Latin letters, such as 启信宝, leaves no words: the domain the broker answers at tells it apart.
+    local = ('-'.join(words[:3]) or addresses.email_domain(broker.get('email')).replace('.', '-'))[:40].strip('-') or 'broker'
     return {**profile, 'email': local + '@' + profile['alias_domain'], 'email2': ', '.join(lookup_emails(profile)), 'reply_only': True}
 
 
